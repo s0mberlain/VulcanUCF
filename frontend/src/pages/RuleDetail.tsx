@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, type L3, type RefItem, type RefKind } from "../api";
+import { api, ApiError, type L3, type RefItem, type RefKind } from "../api";
 import { useAuth } from "../auth";
 import ConfigPanel from "../components/ConfigPanel";
 import LifecyclePanel from "../components/LifecyclePanel";
@@ -54,6 +54,18 @@ interface Form {
   risk: string;
   target: string;
   comments: string;
+}
+
+const ATTACK_ID = /^T\d{4}(\.\d{3})?$/;
+
+/** ATT&CK IDs from the text field: separated by ",", ";" or spaces, e.g. "T1003,T1059.001" (#87). */
+export function parseAttackIds(text: string): { ids: string[]; invalid: string[] } {
+  const tokens = text
+    .split(/[\s,;]+/)
+    .map((x) => x.trim().toUpperCase())
+    .filter(Boolean);
+  const ids = [...new Set(tokens.filter((x) => ATTACK_ID.test(x)))];
+  return { ids, invalid: tokens.filter((x) => !ATTACK_ID.test(x)) };
 }
 
 function toForm(r: L3): Form {
@@ -116,7 +128,11 @@ export default function RuleDetail() {
   useEffect(() => {
     if (!rule.data) return;
     const next = toForm(rule.data);
-    setForm((f) => (f && base.current !== null && JSON.stringify(f) !== base.current ? f : next));
+    // read the ref now: the updater runs on the next render, after base.current is set below.
+    // Reading it there made a save never take over the stored values, so a value the server
+    // normalises ("T1,T2" -> "T1, T2", trimmed name) stayed "unsaved" forever (issues #77, #87).
+    const prev = base.current;
+    setForm((f) => (f && prev !== null && JSON.stringify(f) !== prev ? f : next));
     base.current = JSON.stringify(next);
   }, [rule.data]);
   useEffect(() => {
@@ -124,7 +140,9 @@ export default function RuleDetail() {
   }, [code]);
 
   const isDirty = !!form && !!rule.data && JSON.stringify(form) !== JSON.stringify(toForm(rule.data));
-  useUnsavedGuard(isDirty);
+  // the configuration editor has its own unsaved text; one guard covers both (one router blocker)
+  const [configDirty, setConfigDirty] = useState(false);
+  useUnsavedGuard(isDirty || configDirty);
   const backup = useDraftBackup(`magma-draft:l3:${code}`, form, isDirty, rule.data?.updated_at ?? null);
 
   if (rule.error) return <ErrorNote error={rule.error} />;
@@ -142,6 +160,7 @@ export default function RuleDetail() {
   const weight = assessed ? e * i * c : null;
   const potential = assessed ? e - weight! : null;
   const dirty = isDirty;
+  const attackInvalid = parseAttackIds(form.attack).invalid;
   const discard = () => {
     setForm(toForm(r));
     setError(null);
@@ -151,6 +170,15 @@ export default function RuleDetail() {
   async function save(ev: FormEvent) {
     ev.preventDefault();
     if (!form) return;
+    const attack = parseAttackIds(form.attack);
+    if (attack.invalid.length) {
+      setError(
+        t("Not an ATT&CK technique ID: {ids}. Use IDs like T1059 or T1059.001, separated by , or ;", {
+          ids: attack.invalid.join(", "),
+        }),
+      );
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -163,10 +191,7 @@ export default function RuleDetail() {
         log_sources: form.log_sources,
         detection_technologies: form.detection_technologies,
         scopes: form.scopes,
-        attack_techniques: form.attack
-          .split(/[\s,;]+/)
-          .map((tt) => tt.trim().toUpperCase())
-          .filter(Boolean),
+        attack_techniques: attack.ids,
         siem_rule_ids: form.siem
           .split(/[;\n]+/)
           .map((x) => x.trim())
@@ -199,7 +224,32 @@ export default function RuleDetail() {
     );
     if (!ok) return;
     try {
-      await api.deleteL3(code);
+      try {
+        await api.deleteL3(code);
+      } catch (err) {
+        const systems = err instanceof ApiError && err.status === 409 ? (err.data as { systems?: string[] })?.systems : null;
+        if (!systems?.length) throw err;
+        const sure = await confirmDialog(
+          t("{code} is linked to {n} systems through their interviews. Deleting it removes these links, and their coverage changes.", {
+            code,
+            n: systems.length,
+          }),
+          {
+            title: t("Rule is linked to systems"),
+            confirmLabel: t("Delete and remove links"),
+            danger: true,
+            body: (
+              <ul className="confirm-list">
+                {systems.map((x) => (
+                  <li key={x}>{x}</li>
+                ))}
+              </ul>
+            ),
+          },
+        );
+        if (!sure) return;
+        await api.deleteL3(code, true);
+      }
       flushSync(() => setForm(toForm(r))); // nothing left to save: no "unsaved changes" question
       navigate(`/usecases?l2=${r.l2_code}`);
     } catch (err) {
@@ -540,12 +590,21 @@ export default function RuleDetail() {
                 <label className="field">
                   {t("ATT&CK techniques")}
                   <input
-                    className="input mono"
+                    className={"input mono" + (attackInvalid.length ? " is-invalid" : "")}
                     placeholder="T1003, T1059.001"
                     disabled={!editor}
                     value={form.attack}
+                    aria-invalid={attackInvalid.length > 0}
+                    aria-describedby={attackInvalid.length ? "rule-attack-error" : undefined}
                     onChange={(ev) => set({ attack: ev.target.value })}
                   />
+                  {attackInvalid.length > 0 && (
+                    <span id="rule-attack-error" className="field-error">
+                      {t("Not an ATT&CK technique ID: {ids}. Use IDs like T1059 or T1059.001, separated by , or ;", {
+                        ids: attackInvalid.join(", "),
+                      })}
+                    </span>
+                  )}
                 </label>
                 <label className="field">
                   {t("SIEM rule IDs")}
@@ -652,7 +711,7 @@ export default function RuleDetail() {
 
             <OutputPanel code={code} editor={editor} />
 
-            <ConfigPanel level="l3" code={code} editor={editor} />
+            <ConfigPanel level="l3" code={code} editor={editor} onDirtyChange={setConfigDirty} />
           </div>
         </div>
         {editor && dirty && (
