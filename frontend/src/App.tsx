@@ -26,6 +26,7 @@ const QuickTests = lazyPage(() => import("./pages/QuickTests"));
 const References = lazyPage(() => import("./pages/References"));
 const RuleDetail = lazyPage(() => import("./pages/RuleDetail"));
 const Settings = lazyPage(() => import("./pages/Settings"));
+const SsoSettings = lazyPage(() => import("./pages/SsoSettings"));
 const StrideMappingPage = lazyPage(() => import("./pages/StrideMappingPage"));
 const SystemDetail = lazyPage(() => import("./pages/SystemDetail"));
 const Systems = lazyPage(() => import("./pages/Systems"));
@@ -89,6 +90,14 @@ export default function App() {
             element={
               <RequireAuth roles={["admin"]}>
                 <Settings />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="admin/sso"
+            element={
+              <RequireAuth roles={["admin"]}>
+                <SsoSettings />
               </RequireAuth>
             }
           />

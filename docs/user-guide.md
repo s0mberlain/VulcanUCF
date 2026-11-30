@@ -791,6 +791,7 @@ These pages are for admins (the audit log also for auditors).
 |---|---|
 | **Users** | Add local users with a role (**Add local user**), change roles, disable or delete accounts, reset passwords and two-factor login. Red team accounts have an end date: fixed, or following the end of their campaigns. SSO accounts get their role from the identity provider |
 | **Audit log** | Every sign-in and change with old and new values, imports, settings changes and the client address |
+| **Single sign-on** | Sign-in through Microsoft Entra ID or another OpenID Connect provider: the values your IAM team needs (with a text to copy into a ticket), tenant or issuer, client ID and secret, **Check connection**, which IdP roles or groups give which app role, and **Test sign-in** |
 | **Settings** | The **SIEM name** format of rules, such as `$companyName:$ucID:$ucName`, with your own variables (`companyName = MYCORP`). Built-in variables: `$ucID`, `$ucName`, `$l2ID`, `$l1ID`. The default **interval for log source checks**. Also shows the space used by interview evidence |
 | **STRIDE mapping** | Which L2 use cases each STRIDE category proposes in interviews, the **proposal threshold** (1–25) and the **log source filter**. Lists L2 use cases no category proposes. **Restore default mapping** resets it |
 | **Reference lists** | Threat actors, log sources, detection technologies and scopes (analysts too) |
@@ -798,9 +799,22 @@ These pages are for admins (the audit log also for auditors).
 | **Integrations** | **API tokens** for the SIEM (*SIEM push only*, *Read only* or both), the SIEM rule inventory, SIEM rules without a use case (with suggestions by ATT&CK technique) and rules disabled in the SIEM but operational in the app |
 | **Import / Export** | Replace imports, git sync and, where enabled, loading demo data |
 
-**Single sign-on.** When OIDC is set up, the sign-in page shows a button for the identity
-provider. Users are created on their first sign-in, and their role follows their IdP group at
-every sign-in. Setup is described in the README.
+**Single sign-on.** Set it up under *Administration → Single sign-on* in four steps:
+
+1. **Information for your IAM team.** The redirect URI, flow, scopes and roles the identity provider
+   needs. **Copy as text for a ticket** puts it all into one text.
+2. **Connection.** For *Microsoft Entra ID* enter the directory (tenant) ID, the application (client)
+   ID and the client secret; for another OpenID Connect provider the issuer URL instead.
+   **Check connection** shows whether the provider is reachable and the client ID and secret work.
+3. **Roles.** Map the IdP's app roles or groups to admin, analyst or auditor, and choose whether
+   people without a match get no access or a default role. Red team accounts are always local.
+4. **Test and turn on.** **Test sign-in** signs you in at the IdP and shows what it sent and which role
+   that gives, without creating an account. Then turn on the sign-in button and save.
+
+After that the sign-in page shows *Sign in with Microsoft* (or your own label). Users are created
+on their first sign-in, and their role follows the IdP at every sign-in. The client secret is
+stored encrypted and never shown again. When SSO is set in the server's environment (`OIDC_*`),
+the page only shows those values. The Entra ID steps for your IAM team are in the README.
 
 ---
 
