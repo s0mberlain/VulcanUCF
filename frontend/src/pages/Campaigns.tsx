@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, type CampaignAccount, type CampaignRow } from "../api";
 import { useAuth } from "../auth";
 import { ErrorNote, Modal, useLoad } from "../components/ui";
@@ -11,7 +11,8 @@ export default function Campaigns() {
   const { user, can } = useAuth();
   const editor = can("admin", "analyst");
   const list = useLoad<CampaignRow[]>(() => api.campaigns());
-  const [creating, setCreating] = useState(false);
+  const [params] = useSearchParams();
+  const [creating, setCreating] = useState(params.get("new") === "1" && editor);
   const red = user?.role === "red_team";
   return (
     <>

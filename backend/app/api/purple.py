@@ -14,7 +14,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, File, HTTPException, Query, UploadFile, status
 from fastapi.responses import Response
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
@@ -31,6 +31,7 @@ from app.models import (
     Role,
     TestAttachment,
     TestCase,
+    TestEvent,
     TestOutcome,
     TestRule,
     TestStatus,
@@ -98,6 +99,9 @@ def _red_owns_open(user: User, t: TestCase) -> bool:
     if _blue_visible(user, t):
         return t.outcome is None
     return t.exec_status != TestStatus.executed and t.outcome is None
+
+
+CLOSED_TEST = "This test is closed. Reopen it to change it."
 
 
 def _shown_status(user: User, t: TestCase) -> str:
@@ -182,12 +186,17 @@ class TestOut(BaseModel):
     red_version: int
     blue_version: int
     status: str = "open"
+    tactics: list[str] = []
     round_count: int = 1
     open_gaps: int = 0
     can_edit_definition: bool = False
     can_record_red: bool = False
     can_record_blue: bool = False
     can_delete: bool = False
+    # PROJ-8: closed on its own or with its campaign; who closed it and when (own close only)
+    closed: bool = False
+    closed_by: str | None = None
+    closed_at: datetime | None = None
 
 
 class TestIn(BaseModel):
@@ -247,6 +256,18 @@ class AccountOut(BaseModel):
     display_name: str
 
 
+class Turns(BaseModel):
+    red: int = 0
+    blue: int = 0
+    # PROJ-8: red and blue are done, the test is not closed yet
+    ready: int = 0
+
+
+class FollowUpOf(BaseModel):
+    id: int
+    name: str
+
+
 class CampaignOut(BaseModel):
     id: int
     name: str
@@ -260,6 +281,11 @@ class CampaignOut(BaseModel):
     open_points: int
     accounts: list[AccountOut]
     can_delete: bool = False
+    # PROJ-7: finished tests, tests waiting for the red / the blue team, last change, origin
+    progress: int = 0
+    turns: Turns = Field(default_factory=Turns)
+    updated_at: datetime | None = None
+    follow_up_of: FollowUpOf | None = None
 
 
 class CampaignDetail(CampaignOut):
@@ -401,8 +427,9 @@ def out_test(
 ) -> TestOut:
     red = _red(user)
     blue_ok = _blue_visible(user, t)
-    running = t.campaign is None or t.campaign.status == CampaignStatus.running
-    editable = t.campaign is None or t.campaign.status != CampaignStatus.closed
+    open_ = t.closed_at is None  # PROJ-8: a closed test is locked until it is reopened
+    running = (t.campaign is None or t.campaign.status == CampaignStatus.running) and open_
+    editable = (t.campaign is None or t.campaign.status != CampaignStatus.closed) and open_
     own = _red_owns_open(user, t)
     return TestOut(
         id=t.id,
@@ -436,12 +463,16 @@ def out_test(
         red_version=t.red_version,
         blue_version=t.blue_version,
         status=_shown_status(user, t),
+        tactics=attack.tactics(t.technique),
         round_count=len(t.rounds),
         open_gaps=1 if gap_tests is not None and t.id in gap_tests and blue_ok else 0,
         can_edit_definition=editable and (_editor(user) or own),
         can_record_red=running and (_editor(user) or red) and not user.role == Role.auditor,
         can_record_blue=running and _editor(user),
         can_delete=editable and t.outcome is None and (_editor(user) or own),
+        closed=purple.is_closed(t),
+        closed_by=t.closed_by,
+        closed_at=t.closed_at,
     )
 
 
@@ -453,8 +484,19 @@ def _counts(c: Campaign) -> dict[str, int]:
     return n
 
 
-def out_campaign(user: User, c: Campaign) -> CampaignOut:
+def _turns(user: User, c: Campaign) -> tuple[int, Turns]:
+    """Closed tests (PROJ-8) and who is up for the rest; the status already hides blue results
+    from a red team account while the blue side is hidden."""
+    closed = [t for t in c.tests if purple.is_closed(t)]
+    states = [_shown_status(user, t) for t in c.tests if not purple.is_closed(t)]
+    return len(closed), Turns(
+        red=states.count("open"), blue=states.count("waiting"), ready=states.count("done")
+    )
+
+
+def out_campaign(user: User, c: Campaign, activity: datetime | None = None) -> CampaignOut:
     show = not _red(user) or c.status == CampaignStatus.closed or c.collaboration == "open"
+    progress, turns = _turns(user, c)
     return CampaignOut(
         id=c.id,
         name=c.name,
@@ -474,6 +516,12 @@ def out_campaign(user: User, c: Campaign) -> CampaignOut:
         ],
         can_delete=user.role == Role.admin
         and (c.status == CampaignStatus.planned or not any(t.outcome for t in c.tests)),
+        progress=progress,
+        turns=turns,
+        updated_at=max(filter(None, (c.updated_at, activity)), key=as_utc),
+        follow_up_of=FollowUpOf(id=c.follow_up_of.id, name=c.follow_up_of.name)
+        if c.follow_up_of
+        else None,
     )
 
 
@@ -663,14 +711,22 @@ def list_campaigns(user: Reader, db: DB) -> list[CampaignOut]:
         .options(
             selectinload(Campaign.accounts),
             selectinload(Campaign.tests).selectinload(TestCase.rules),
+            selectinload(Campaign.tests).selectinload(TestCase.rounds),
+            selectinload(Campaign.follow_up_of),
         )
         .order_by(Campaign.planned_start.desc(), Campaign.id.desc())
     )
-    return [
-        out_campaign(user, c)
-        for c in rows
-        if not _red(user) or any(a.id == user.id for a in c.accounts)
-    ]
+    rows = [c for c in rows if not _red(user) or any(a.id == user.id for a in c.accounts)]
+    last = {
+        cid: at
+        for cid, at in db.execute(
+            select(TestCase.campaign_id, func.max(TestEvent.at))
+            .join(TestEvent, TestEvent.test_id == TestCase.id)
+            .where(TestCase.campaign_id.in_([c.id for c in rows]))
+            .group_by(TestCase.campaign_id)
+        )
+    }
+    return [out_campaign(user, c, None if _red(user) else last.get(c.id)) for c in rows]
 
 
 def _accounts(db, ids: list[int]) -> list[User]:
@@ -787,6 +843,52 @@ def set_status(cid: int, body: StatusIn, user: Editor, db: DB) -> CampaignOut:
     return out_campaign(user, c)
 
 
+@router.post("/campaigns/{cid}/follow-up", response_model=CampaignOut, status_code=201)
+def follow_up(cid: int, user: Editor, db: DB) -> CampaignOut:
+    """Copy a campaign as a planned follow-up: the same tests and rule links, no results."""
+    src = _campaign(db, user, cid)
+    names = set(db.scalars(select(func.lower(Campaign.name))))
+    base = f"{src.name} – follow-up"
+    name, n = base, 1
+    while name.lower() in names:
+        n += 1
+        name = f"{base} {n}"
+    start = date.today()
+    c = Campaign(
+        name=name[:200],
+        description=src.description,
+        planned_start=start,
+        planned_end=start + (src.planned_end - src.planned_start),
+        created_by=user.username,
+        collaboration=src.collaboration,
+        accounts=list(src.accounts),
+        follow_up_of=src,
+    )
+    db.add(c)
+    db.flush()
+    for t in src.tests:
+        links = []
+        for r in t.rules:
+            rule = db.get(L3UseCase, r.l3_id) if r.l3_id else None
+            if rule:
+                have = set(purple.rule_scopes(rule))
+                links.append((rule, [x for x in (r.scopes or []) if x in have]))
+        body = TestIn(
+            title=t.title,
+            technique=t.technique,
+            description=t.description,
+            procedure=t.procedure,
+            tools=t.tools,
+            prerequisites=t.prerequisites,
+            expected_detection=t.expected_detection,
+            template_id=None,
+        )
+        _new_test(db, user, body, c, links)
+    audit.record(db, user, "create", "campaign", c.name, {"follow_up_of": src.name})
+    db.commit()
+    return out_campaign(user, c)
+
+
 @router.post("/campaigns/{cid}/proposals", response_model=ProposalsOut)
 def proposals(cid: int, body: ProposalsIn, user: Editor, db: DB) -> ProposalsOut:
     c = _campaign(db, user, cid)
@@ -869,6 +971,8 @@ def _must_edit_definition(db, user: User, t: TestCase) -> None:
         raise HTTPException(403, "Your role does not allow this action")
     if t.campaign is not None and t.campaign.status == CampaignStatus.closed:
         raise HTTPException(409, "A closed campaign cannot be changed; reopen it first")
+    if t.closed_at is not None:
+        raise HTTPException(409, CLOSED_TEST)
     if _red(user) and not _red_owns_open(user, t):
         if not _blue_visible(user, t):
             raise HTTPException(403, "You can only change tests you created, until they are run")
@@ -949,6 +1053,8 @@ def _may_attach(user: User, t: TestCase) -> str:
         raise HTTPException(403, "Your role does not allow this action")
     if t.campaign is not None and t.campaign.status != CampaignStatus.running:
         raise HTTPException(409, "Files can only be added while the campaign is running")
+    if t.closed_at is not None:
+        raise HTTPException(409, CLOSED_TEST)
     return "red" if _red(user) else "blue"
 
 
@@ -1045,6 +1151,8 @@ def delete_attachment(aid: int, user: Reader, db: DB) -> None:
         raise HTTPException(403, "You can only remove your own files")
     if t.campaign is not None and t.campaign.status != CampaignStatus.running:
         raise HTTPException(409, "Files can only be removed while the campaign is running")
+    if t.closed_at is not None:
+        raise HTTPException(409, CLOSED_TEST)
     number = next((r.number for r in t.rounds if r.id == a.round_id), None)
     purple.add_event(
         db, t, "file_removed", a.side, user.username, number, data={"file": a.filename}

@@ -13,12 +13,13 @@ from datetime import date, datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import select
 
 from app import attack, audit, purple
 from app.api.deps import DB, SettingsDep
 from app.api.purple import (
+    CLOSED_TEST,
     AttachmentOut,
     QuickIn,
     TestOut,
@@ -65,6 +66,17 @@ Notes = Annotated[str, StringConstraints(max_length=10000)]
 # ------------------------------------------------------------------ schemas
 
 
+class EndpointIn(BaseModel):
+    """A source or target of an attack: free text, not linked to an asset (PROJ-7)."""
+
+    label: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    address: Annotated[str, StringConstraints(strip_whitespace=True, max_length=255)] = ""
+
+
+RuleHit = Literal["hit", "no_hit"]
+MAX_ENDPOINTS = 50
+
+
 class DetectionOut(BaseModel):
     name: str
     item_id: int | None
@@ -86,6 +98,9 @@ class RoundOut(BaseModel):
     outcome: TestOutcome | None
     detected_at: datetime | None
     detected_by: list[DetectionOut]
+    rule_hits: dict[str, RuleHit]
+    sources: list[EndpointIn]
+    targets: list[EndpointIn]
     blue_notes: str | None
     blue_by: str | None
     blue_at: datetime | None
@@ -121,6 +136,9 @@ class TestDetail(TestOut):
     can_comment: bool
     can_open_round: bool
     max_rounds: int = MAX_ROUNDS
+    # PROJ-8: red and blue are done and this account may close / reopen the test
+    can_close: bool = False
+    can_reopen: bool = False
 
 
 class RoundRedIn(BaseModel):
@@ -129,6 +147,9 @@ class RoundRedIn(BaseModel):
     ended_at: datetime | None = None
     executed_what: Notes = ""
     red_notes: Notes = ""
+    # None keeps what is saved
+    sources: list[EndpointIn] | None = Field(default=None, max_length=MAX_ENDPOINTS)
+    targets: list[EndpointIn] | None = Field(default=None, max_length=MAX_ENDPOINTS)
     expected_version: int | None = None
 
 
@@ -138,6 +159,8 @@ class RoundBlueIn(BaseModel):
     detected_by: list[
         Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
     ] = []
+    # rule code -> hit | no_hit; None keeps what is saved
+    rule_hits: dict[str, RuleHit] | None = None
     blue_notes: Notes = ""
     expected_version: int | None = None
 
@@ -177,6 +200,8 @@ def _may_write(user: User, t: TestCase, *, blue_only: bool = False) -> None:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "This can only be changed while the campaign is running"
         )
+    if t.closed_at is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, CLOSED_TEST)
 
 
 def _event_visible(user: User, t: TestCase, e: TestEvent) -> bool:
@@ -215,7 +240,7 @@ def _detections(r: TestRound) -> list[DetectionOut]:
 
 def out_round(user: User, t: TestCase, r: TestRound) -> RoundOut:
     blue_ok = _blue_visible(user, t)
-    running = _running(t)
+    running = _running(t) and t.closed_at is None
     latest = purple.latest_round(t)
     empty = (
         r.exec_status == TestStatus.not_run
@@ -241,6 +266,9 @@ def out_round(user: User, t: TestCase, r: TestRound) -> RoundOut:
         outcome=r.outcome if blue_ok else None,
         detected_at=r.detected_at if blue_ok else None,
         detected_by=_detections(r) if blue_ok else [],
+        rule_hits=dict(r.rule_hits or {}) if blue_ok else {},
+        sources=[EndpointIn(**x) for x in r.sources or []],
+        targets=[EndpointIn(**x) for x in r.targets or []],
         blue_notes=r.blue_notes if blue_ok else None,
         blue_by=r.blue_by if blue_ok else None,
         blue_at=r.blue_at if blue_ok else None,
@@ -289,7 +317,12 @@ def out_detail(db, user: User, t: TestCase, gap_tests: set[int] | None = None) -
     base = out_test(db, user, t, gap_tests)
     events, more = _events(db, user, t)
     latest = purple.latest_round(t)
-    commenting = user.role != Role.auditor and (_editor(user) or _red(user)) and _running(t)
+    commenting = (
+        user.role != Role.auditor
+        and (_editor(user) or _red(user))
+        and _running(t)
+        and t.closed_at is None
+    )
     return TestDetail(
         **base.model_dump(),
         rounds=[out_round(user, t, r) for r in t.rounds],
@@ -302,6 +335,8 @@ def out_detail(db, user: User, t: TestCase, gap_tests: set[int] | None = None) -
         and latest is not None
         and purple.round_done(latest)
         and len(t.rounds) < MAX_ROUNDS,
+        can_close=_editor(user) and _running(t) and purple.can_close_test(t),
+        can_reopen=_editor(user) and _running(t) and t.closed_at is not None,
     )
 
 
@@ -320,6 +355,8 @@ def apply_red(
     what: str,
     notes: str,
     expected_version: int | None,
+    sources: list[EndpointIn] | None = None,
+    targets: list[EndpointIn] | None = None,
 ) -> None:
     if expected_version is not None:
         lock_row(db, r)
@@ -341,8 +378,14 @@ def apply_red(
     first = r.exec_status == TestStatus.not_run
     r.exec_status, r.started_at, r.ended_at = exec_status, started_at, ended_at
     r.executed_what, r.red_notes = what, notes
+    if sources is not None:
+        r.sources = [x.model_dump() for x in sources]
+    if targets is not None:
+        r.targets = [x.model_dump() for x in targets]
     r.red_by, r.red_at = user.username, purple.utcnow()
     r.red_version += 1
+    if first and exec_status == TestStatus.not_run:
+        return  # only sources, targets or notes were saved: nothing was executed yet
     purple.add_event(
         db,
         t,
@@ -365,6 +408,7 @@ def apply_blue(
     detected_by: list[str],
     notes: str,
     expected_version: int | None,
+    rule_hits: dict[str, str] | None = None,
 ) -> None:
     if expected_version is not None:
         lock_row(db, r)
@@ -391,6 +435,12 @@ def apply_blue(
             422,
             "Unknown detection technology: " + ", ".join(unknown) + ". Add it to the list first.",
         )
+    if rule_hits is not None:
+        linked = {x.rule_code for x in t.rules}
+        stray = sorted(set(rule_hits) - linked)
+        if stray:
+            raise HTTPException(422, "Not a rule of this test: " + ", ".join(stray))
+        r.rule_hits = dict(rule_hits)
     old = r.outcome
     r.detections.clear()
     db.flush()
@@ -492,6 +542,8 @@ def record_round_red(
         what=body.executed_what,
         notes=body.red_notes,
         expected_version=body.expected_version,
+        sources=body.sources,
+        targets=body.targets,
     )
     audit.record(
         db,
@@ -524,6 +576,7 @@ def record_round_blue(
         detected_by=body.detected_by,
         notes=body.blue_notes,
         expected_version=body.expected_version,
+        rule_hits=body.rule_hits,
     )
     audit.record(
         db,
@@ -534,6 +587,52 @@ def record_round_blue(
         {"round": number, "outcome": body.outcome.value if body.outcome else None},
     )
     _after(db, settings, t, before)
+    db.commit()
+    return out_detail(db, user, t, _open_gap_tests(db, t.technique))
+
+
+# ------------------------------------------------------------------ close and reopen (PROJ-8)
+
+
+@router.post("/tests/{tid}/close", response_model=TestDetail)
+def close_test(tid: int, user: Editor, db: DB) -> TestDetail:
+    """Red and blue are done: lock the test. No new rounds, entries, files or comments."""
+    t = _test(db, user, tid)
+    lock_row(db, t)
+    _may_write(user, t, blue_only=True)
+    latest = purple.latest_round(t)
+    if not purple.can_close_test(t) or latest is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "A test can be closed once the red team has executed it and the blue team has "
+            "recorded the outcome",
+        )
+    t.closed_at, t.closed_by = purple.utcnow(), user.username
+    # a system entry: the red team sees it even while the blue side is hidden
+    purple.add_event(db, t, "test_closed", "system", user.username, latest.number)
+    audit.record(db, user, "close", "test", f"{t.id}: {t.title}", {"round": latest.number})
+    db.commit()
+    return out_detail(db, user, t, _open_gap_tests(db, t.technique))
+
+
+@router.post("/tests/{tid}/reopen", response_model=TestDetail)
+def reopen_test(tid: int, user: Editor, db: DB) -> TestDetail:
+    t = _test(db, user, tid)
+    if user.role == Role.auditor:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Your role does not allow this action")
+    if not _running(t):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "This can only be changed while the campaign is running"
+        )
+    lock_row(db, t)
+    if t.closed_at is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The test is not closed")
+    t.closed_at = t.closed_by = None
+    latest = purple.latest_round(t)
+    purple.add_event(
+        db, t, "test_reopened", "system", user.username, latest.number if latest else None
+    )
+    audit.record(db, user, "reopen", "test", f"{t.id}: {t.title}")
     db.commit()
     return out_detail(db, user, t, _open_gap_tests(db, t.technique))
 
@@ -646,6 +745,33 @@ def set_collaboration(cid: int, body: CollabIn, user: Editor, db: DB) -> dict[st
         )
     db.commit()
     return {"collaboration": c.collaboration}
+
+
+class ActivityOut(EventOut):
+    test_id: int
+    test_title: str
+
+
+ACTIVITY_PAGE = 100
+# these are written once per test; the campaign feed would show them again and again
+_PER_TEST_ONLY = ("collaboration", "campaign_status")
+
+
+@router.get("/campaigns/{cid}/activity", response_model=list[ActivityOut])
+def campaign_activity(cid: int, user: Reader, db: DB) -> list[ActivityOut]:
+    """The latest history entries of all tests of a campaign, newest first (PROJ-7)."""
+    c = _campaign(db, user, cid)
+    rows = [
+        (t, e)
+        for t in c.tests
+        for e in t.events
+        if e.kind not in _PER_TEST_ONLY and _event_visible(user, t, e)
+    ]
+    rows.sort(key=lambda x: (as_utc(x[1].at), x[1].id), reverse=True)
+    return [
+        ActivityOut(**out_event(user, e).model_dump(), test_id=t.id, test_title=t.title)
+        for t, e in rows[:ACTIVITY_PAGE]
+    ]
 
 
 __all__ = ["attack", "date", "_links", "_defaults"]

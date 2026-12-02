@@ -295,3 +295,34 @@ def test_sso_username_is_normalised():
     assert sso_username("Jane Doe <jane@x>") == "Jane_Doe_jane@x"
     assert sso_username("ok.name-1") == "ok.name-1"
     assert sso_username("??").startswith("sso_") and len(sso_username("x" * 200)) == 64
+
+
+def test_next_must_stay_inside_the_app():  # open redirect after sign-in
+    ok = ["/", "/usecases", "/verification/tests/3?tab=x#y", "/a//b"]
+    for target in ok:
+        assert oidc._safe_next(target) == target, target
+    bad = [
+        None,
+        "",
+        "usecases",
+        "//evil.example",
+        "/\\evil.example",
+        "/\\/evil.example",
+        "\\\\evil.example",
+        "/\t/evil.example",
+        "/\n/evil.example",
+        "https://evil.example",
+        "/\x00x",
+    ]
+    for target in bad:
+        assert oidc._safe_next(target) == "/", repr(target)
+
+
+def test_sign_in_with_a_foreign_next_lands_on_the_start_page(sso_client, idp):
+    r = sign_in(
+        sso_client,
+        idp,
+        {"sub": "u-9", "preferred_username": "nina", "groups": ["Audit"]},
+        next_="/\\evil.example",
+    )
+    assert r.status_code == 303 and r.headers["location"] == "/"

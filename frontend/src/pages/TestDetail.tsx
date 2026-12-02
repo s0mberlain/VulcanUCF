@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   api,
   type TestDetail as Detail,
+  type RuleHit,
+  type TestEndpoint,
   type TestEvent,
   type TestOutcome,
   type TestRound,
@@ -10,25 +12,45 @@ import {
 } from "../api";
 import { useAuth } from "../auth";
 import { confirmDialog, ErrorNote, MultiSelect, useLoad } from "../components/ui";
-import { Markdown } from "../components/Markdown";
-import { OutcomePill, Technique } from "../components/TestParts";
-import { fmtSize, fmtTime, refHref } from "../lib/format";
+import { Markdown, MarkdownField } from "../components/Markdown";
+import { EndpointList } from "../components/campaign/SourcesTargets";
+import { RuleHitList } from "../components/campaign/RuleHitList";
+import { RoundStepper } from "../components/campaign/RoundStepper";
+import { Mark } from "../components/campaign/Mark";
+import { tacticName } from "../lib/campaign";
+import { OutcomePill, TestDialog } from "../components/TestParts";
+import { asUtc, fmtDate, fmtSize, fmtTime, refHref } from "../lib/format";
 import {
-  CAMPAIGN_LABEL,
   EXEC_LABEL,
   fmtTtd,
   fromInput,
   OUTCOMES,
   OUTCOME_HINT,
   OUTCOME_LABEL,
-  OUTCOME_PILL,
-  ROUND_LABEL,
-  ROUND_PILL,
   toInput,
 } from "../lib/tests";
-import { t } from "../i18n";
+import { eventText } from "../lib/tests";
+import { locale, t } from "../i18n";
 
-/** One test: its definition, the rounds (red and blue side by side) and the history. */
+/** The header's "Save outcome" button submits the blue form of the latest round. */
+const BLUE_FORM = "vc-blue-form";
+
+/**
+ * Labels of the outcome control (design E). Outcome names stay English in every language,
+ * like OUTCOME_LABEL; "None" is the design's name for "Not detected".
+ */
+const SEG_LABEL: Record<TestOutcome, string> = {
+  blocked: OUTCOME_LABEL.blocked,
+  alerted: OUTCOME_LABEL.alerted,
+  logged: OUTCOME_LABEL.logged,
+  not_detected: "None",
+};
+const SEG_TONE: Record<TestOutcome, string> = { blocked: "good", alerted: "good", logged: "fair", not_detected: "poor" };
+const isGap = (o: TestOutcome | null | "") => o === "logged" || o === "not_detected";
+/** "12 Nov": the date of an older round in its folded card. */
+const DAY_FMT = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short" });
+
+/** One test: header, stepper, the latest round in three columns (run, red, blue) and the history. */
 export default function TestDetail() {
   const { id } = useParams();
   const tid = Number(id);
@@ -36,6 +58,7 @@ export default function TestDetail() {
   const load = useLoad<Detail>(() => api.testDetail(tid), [tid]);
   const [d, setD] = useState<Detail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [editTest, setEditTest] = useState(false);
   useEffect(() => {
     if (load.data) setD(load.data);
   }, [load.data]);
@@ -53,12 +76,22 @@ export default function TestDetail() {
   }
 
   if (!d) return <><ErrorNote error={load.error} />{!load.error && <p className="muted">{t("Loading…")}</p>}</>;
-  const back = d.campaign_id
-    ? { to: `/verification/campaigns/${d.campaign_id}`, label: d.campaign_name ?? t("Campaigns") }
-    : { to: "/verification/quick-tests", label: t("Quick tests") };
+  const latest = d.rounds[d.rounds.length - 1];
+  const older = d.rounds.slice(0, -1).reverse();
+  const tactic = d.tactics[0];
+  const editor = user?.role === "admin" || user?.role === "analyst";
+  const canLinkRule = d.can_edit_definition && user?.role !== "red_team";
+  const blueForm = latest.can_record_blue && !latest.blue_hidden && latest.exec_status === "executed";
 
   async function newRound() {
     await run(() => api.openRound(tid));
+  }
+  async function closeTest() {
+    if (!(await confirmDialog(t("Close this test? It is locked until an admin or analyst reopens it."), { confirmLabel: t("Close test") }))) return;
+    await run(() => api.closeTest(tid));
+  }
+  async function reopenTest() {
+    await run(() => api.reopenTest(tid));
   }
   async function dropRound(n: number) {
     if (!(await confirmDialog(t("Delete round {n}? It has no entries yet.", { n }), { danger: true, confirmLabel: t("Delete") }))) return;
@@ -68,134 +101,311 @@ export default function TestDetail() {
   return (
     <>
       <nav className="crumbs" aria-label={t("Breadcrumb")}>
-        <Link to={back.to}>{back.label}</Link> / <span>{d.title}</span>
+        <Link to="/verification">{t("Verification")}</Link>
+        <span aria-hidden="true">›</span>
+        {d.campaign_id ? (
+          <>
+            <Link to="/verification/campaigns">{t("Campaigns")}</Link>
+            <span aria-hidden="true">›</span>
+            <Link to={`/verification/campaigns/${d.campaign_id}`}>{d.campaign_name ?? t("Campaigns")}</Link>
+          </>
+        ) : (
+          <Link to="/verification/quick-tests">{t("Quick tests")}</Link>
+        )}
+        {tactic && (
+          <>
+            <span aria-hidden="true">›</span>
+            <span>{tacticName(tactic)}</span>
+          </>
+        )}
       </nav>
-      <header className="page-header">
-        <div>
+      <header className="page-header vc-test-head">
+        <div className="vc-title-row">
           <h1>{d.title}</h1>
-          <div className="subtitle test-meta">
-            <Technique id={d.technique} name={d.technique_name} />
-            {d.collaboration && user?.role !== "red_team" && (
-              <span className="muted">
-                {d.collaboration === "open" ? t("Blue team results are visible to the red team") : t("Blue team results are hidden from the red team until the campaign is closed")}
-              </span>
-            )}
-          </div>
+          <span className="chip chip-info mono" title={d.technique_name ?? undefined}>{d.technique}</span>
+          <span className="chip vc-round-chip">{t("Round {n}", { n: latest.number })}</span>
+          {d.closed && <span className="chip vc-closed-chip">{t("Closed")}</span>}
+        </div>
+        <div className="row-actions">
+          {d.can_open_round && (
+            <button type="button" className="btn" onClick={() => void newRound()}>
+              {t("Start round {n}", { n: latest.number + 1 })}
+            </button>
+          )}
+          {d.can_reopen && (
+            <button type="button" className="btn" onClick={() => void reopenTest()}>
+              {t("Reopen test")}
+            </button>
+          )}
+          {blueForm && (
+            <button type="submit" form={BLUE_FORM} className={"btn" + (d.can_close ? "" : " btn-primary")}>
+              {t("Save outcome")}
+            </button>
+          )}
+          {d.can_close && (
+            <button type="button" className="btn btn-primary" onClick={() => void closeTest()}>
+              {t("Close test")}
+            </button>
+          )}
         </div>
       </header>
       <ErrorNote error={error ?? load.error} />
-      <div className="test-meta small muted">
-        {d.links.length > 0
-          ? d.links.map((l) => (
-              <span key={l.l3_code} className="test-rule">
-                {l.deleted ? t("Rule deleted: {code}", { code: l.l3_code }) : <Link to={`/usecases/l3/${l.l3_code}`} className="mono">{l.l3_code}</Link>}
-                {l.scopes.length > 0 && <span> ({l.scopes.join(", ")})</span>}
-              </span>
-            ))
-          : user?.role !== "red_team" && <span>{t("No rule linked")}</span>}
+
+      <RoundStepper round={latest} closed={d.closed} closedBy={d.closed_by} />
+      <StatusNote d={d} editor={editor} />
+
+      <div className="vc-test-grid">
+        <div className="vc-test-col">
+          <RunCard d={d} r={latest} run={run} onDelete={() => void dropRound(latest.number)} />
+          {d.expected_detection && (
+            <section className="card vc-col-card" aria-labelledby="vc-expected">
+              <h3 id="vc-expected" className="vc-eyebrow">{t("Expected detection")}</h3>
+              <p className="pre-line vc-text">{d.expected_detection}</p>
+            </section>
+          )}
+          {older.map((r) => (
+            <PrevRound key={r.number} d={d} r={r} run={run} onDelete={() => void dropRound(r.number)} onReload={() => void load.reload()} />
+          ))}
+        </div>
+        <div className="vc-test-col">
+          <RedCard d={d} r={latest} run={run} />
+          <Evidence d={d} r={latest} side="red" onChanged={() => void load.reload()} />
+        </div>
+        <div className="vc-test-col">
+          <BlueCard d={d} r={latest} run={run} onLinkRule={canLinkRule ? () => setEditTest(true) : undefined} />
+          {!latest.blue_hidden && <Evidence d={d} r={latest} side="blue" onChanged={() => void load.reload()} />}
+        </div>
       </div>
 
-      <StatusRow d={d} onNewRound={() => void newRound()} editor={user?.role === "admin" || user?.role === "analyst"} />
-
-      <DefinitionFold d={d} />
-
-      <section className="stack" aria-labelledby="roundsh">
-        <div className="section-head">
-          <h2 id="roundsh">{t("Rounds ({n})", { n: d.rounds.length })}</h2>
-        </div>
-        {[...d.rounds].reverse().map((r) => (
-          <RoundCard key={r.number} d={d} r={r} run={run} onDelete={() => void dropRound(r.number)} onReload={() => void load.reload()} />
-        ))}
-      </section>
-
       <History d={d} run={run} />
+
+      {editTest && (
+        <TestDialog test={d} campaignId={d.campaign_id ?? 0} onClose={() => setEditTest(false)} onSaved={() => void load.reload()} />
+      )}
     </>
   );
 }
 
-/** Where the test stands and the one thing to do next. */
-function StatusRow({ d, onNewRound, editor }: { d: Detail; onNewRound: () => void; editor: boolean }) {
+/** What the stepper does not say: closed or ready to close, a gap to review, the collaboration mode. */
+function StatusNote({ d, editor }: { d: Detail; editor: boolean }) {
+  const { user } = useAuth();
   const latest = d.rounds[d.rounds.length - 1];
-  const gap = d.outcome === "logged" || d.outcome === "not_detected";
-  const hint =
-    latest.state === "waiting"
-      ? t("Waiting for the blue team to record the result.")
-      : latest.state === "open"
-        ? t("The red team records the execution.")
-        : gap
-          ? t("The last result is a gap. Run another round once the detection is fixed, or accept the gap.")
-          : d.outcome
-            ? t("The last result verifies the rule.")
-            : t("This round is closed without a result.");
+  const gap = isGap(d.outcome);
+  const hint = d.closed
+    ? d.closed_by
+      ? t("Closed by {user} on {date}. Reopen the test to change it.", { user: d.closed_by, date: fmtTime(d.closed_at) })
+      : t("Closed with the campaign.")
+    : latest.state !== "done"
+      ? null
+      : gap
+        ? t("The last result is a gap. Run another round once the detection is fixed, or accept the gap.")
+        : d.outcome
+          ? t("The last result verifies the rule.")
+          : t("This round is closed without a result.");
+  const collab =
+    d.collaboration && user?.role !== "red_team"
+      ? d.collaboration === "open"
+        ? t("Blue team results are visible to the red team")
+        : t("Blue team results are hidden from the red team until the campaign is closed")
+      : null;
+  const ready = d.can_close ? t("Red and blue are done: close the test to lock it, or start another round.") : null;
+  if (!hint && !collab && !ready) return null;
   return (
-    <section className="status-row" aria-label={t("Status")}>
-      <div className="status-main">
-        <span className="status-round">{t("Round {n}", { n: latest.number })}</span>
-        <span className={`pill ${ROUND_PILL[latest.state]}`}>{ROUND_LABEL[latest.state]}</span>
-        {d.outcome && (
-          <span className="status-result">
-            {t("Last result")} <OutcomePill outcome={d.outcome} />
-          </span>
+    <p className="vc-status-note small muted">
+      {hint && <span>{hint}</span>}
+      {hint && gap && editor && d.open_gaps > 0 && (
+        <Link to="/verification/gaps">{t("Review gap")}</Link>
+      )}
+      {ready && <span className="vc-ready">{ready}</span>}
+      {collab && <span>{collab}</span>}
+    </p>
+  );
+}
+
+type Run = (call: () => Promise<Detail>) => Promise<boolean>;
+
+// ------------------------------------------------------------------ latest round: three columns
+
+/** Left column: timeline of the round, sources and targets. */
+function RunCard({ d, r, run, onDelete }: { d: Detail; r: TestRound; run: Run; onDelete: () => void }) {
+  const red = r.can_record_red;
+  const saveEndpoints = (patch: { sources?: TestEndpoint[]; targets?: TestEndpoint[] }) =>
+    run(() =>
+      api.recordRoundRed(d.id, r.number, {
+        exec_status: r.exec_status,
+        started_at: r.started_at,
+        ended_at: r.ended_at,
+        executed_what: r.executed_what,
+        red_notes: r.red_notes,
+        expected_version: r.red_version,
+        ...patch,
+      }),
+    );
+  const duration = r.started_at && r.ended_at ? Math.round((new Date(asUtc(r.ended_at)).getTime() - new Date(asUtc(r.started_at)).getTime()) / 1000) : null;
+  return (
+    <section className="card vc-col-card" aria-labelledby="vc-run">
+      <h3 id="vc-run" className="vc-eyebrow">{t("Run")}</h3>
+      <ol className="vc-timeline plain-list">
+        {r.started_at ? (
+          <li className="vc-tl-red">
+            <strong>{t("Attack started")}</strong>
+            <span className="small muted">{fmtTime(r.started_at)}</span>
+          </li>
+        ) : (
+          <li className="vc-tl-wait">
+            <strong>{r.exec_status === "not_executable" ? t("Not executable") : t("Not started yet")}</strong>
+          </li>
         )}
-        <span className="muted small">{hint}</span>
-      </div>
-      <div className="row-actions">
-        {d.can_open_round && (
-          <button type="button" className="btn btn-primary" onClick={onNewRound}>
-            {t("+ New round")}
+        {r.ended_at && (
+          <li className="vc-tl-good">
+            <strong>{t("Attack completed")}</strong>
+            <span className="small muted">
+              {fmtTime(r.ended_at)}
+              {duration !== null && ` · ${fmtTtd(duration)}`}
+            </span>
+          </li>
+        )}
+        {r.state === "waiting" && (
+          <li className="vc-tl-wait">
+            <strong className="vc-blue-ink">{t("Waiting for Blue")}</strong>
+            <span className="small muted">{t("Time to detect starts here")}</span>
+          </li>
+        )}
+        {r.state === "done" && r.outcome && (
+          <li className="vc-tl-blue">
+            <strong>{t("Result recorded")}</strong>
+            <span className="small muted">{r.detected_at ? fmtTime(r.detected_at) : r.blue_at ? fmtTime(r.blue_at) : ""}</span>
+          </li>
+        )}
+      </ol>
+      <hr className="vc-divider" />
+      <EndpointList title={t("Sources")} value={r.sources} readOnly={!red} note={false} onChange={(v) => void saveEndpoints({ sources: v })} />
+      <EndpointList title={t("Targets")} value={r.targets} readOnly={!red} onChange={(v) => void saveEndpoints({ targets: v })} />
+      {r.can_delete && (
+        <div className="row-actions start">
+          <button type="button" className="btn btn-sm btn-danger" onClick={onDelete}>
+            {t("Delete round")}
           </button>
-        )}
-        {gap && editor && d.open_gaps > 0 && (
-          <Link className="btn" to="/verification/gaps">
-            {t("Review gap")}
-          </Link>
-        )}
-      </div>
+        </div>
+      )}
     </section>
   );
 }
 
-function DefinitionFold({ d }: { d: Detail }) {
-  const has = d.description || d.procedure || d.tools || d.prerequisites || d.expected_detection;
-  if (!has) return null;
+/** Middle column: what the red team runs, and the execution it records. */
+function RedCard({ d, r, run }: { d: Detail; r: TestRound; run: Run }) {
+  const [edit, setEdit] = useState(false);
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(d.procedure);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* clipboard not available: the text stays selectable */
+    }
+  }
   return (
-    <details className="fold">
-      <summary>{t("Test definition")}</summary>
-      <div className="stack-sm">
-        {d.description && <Markdown text={d.description} className="test-description" />}
-        {d.procedure && <pre className="code-block test-procedure">{d.procedure}</pre>}
+    <section className="card vc-col-card" aria-label={t("Red team")}>
+      <header className="side-head">
+        <h2 className="vc-team vc-team-red"><span className="vc-dot" aria-hidden="true" />{t("Red team")}</h2>
+        <span className={`pill ${r.exec_status === "executed" ? "pill-good" : "pill-none"}`}>{EXEC_LABEL[r.exec_status]}</span>
+      </header>
+      {d.description && (
+        <section className="vc-sub">
+          <h3 className="vc-eyebrow">{t("Description")}</h3>
+          <Markdown text={d.description} className="test-description vc-text" />
+        </section>
+      )}
+      <section className="vc-sub">
+        <h3 className="vc-eyebrow">{t("Technique & phase")}</h3>
+        <div className="chips">
+          <span className="chip vc-chip-tech">
+            <span className="mono">{d.technique}</span>
+            {d.technique_name ? ` ${d.technique_name}` : ""}
+          </span>
+          {d.tactics.map((x) => (
+            <span key={x} className="chip vc-chip-outline">{tacticName(x)}</span>
+          ))}
+        </div>
+      </section>
+      {d.procedure && (
+        <section className="vc-sub">
+          <h3 className="vc-eyebrow">{t("Operator guidance")}</h3>
+          <div className="vc-code">
+            <div className="vc-code-head">
+              <span className="small muted">{d.tools}</span>
+              <button type="button" className="vc-copy" onClick={() => void copy()}>
+                {copied ? t("Copied") : t("Copy")}
+              </button>
+            </div>
+            <pre className="test-procedure vc-code-body">{d.procedure}</pre>
+          </div>
+        </section>
+      )}
+      {((d.tools && !d.procedure) || d.prerequisites) && (
         <dl className="facts">
-          {d.tools && (<><dt>{t("Tools")}</dt><dd>{d.tools}</dd></>)}
+          {d.tools && !d.procedure && (<><dt>{t("Tools")}</dt><dd>{d.tools}</dd></>)}
           {d.prerequisites && (<><dt>{t("Prerequisites and cleanup")}</dt><dd className="pre-line">{d.prerequisites}</dd></>)}
-          {d.expected_detection && (<><dt>{t("Expected detection")}</dt><dd>{d.expected_detection}</dd></>)}
         </dl>
-      </div>
-    </details>
+      )}
+      <section className="vc-sub">
+        <div className="side-head">
+          <h3 className="vc-eyebrow">{t("Execution")}</h3>
+          {r.can_record_red && !edit && (
+            <button type="button" className={"btn btn-sm" + (r.exec_status !== "not_run" ? "" : " btn-primary")} onClick={() => setEdit(true)}>
+              {r.exec_status !== "not_run" ? t("Edit") : t("Record execution")}
+            </button>
+          )}
+        </div>
+        {edit ? <RedForm d={d} r={r} run={run} onDone={() => setEdit(false)} /> : <RedView r={r} />}
+      </section>
+    </section>
   );
 }
 
-// ------------------------------------------------------------------ one round
+/** Right column: the blue team sets the outcome and the hit per rule right here. */
+function BlueCard({ d, r, run, onLinkRule }: { d: Detail; r: TestRound; run: Run; onLinkRule?: () => void }) {
+  return (
+    <section className="card vc-col-card" aria-label={t("Blue team")}>
+      <header className="side-head">
+        <h2 className="vc-team vc-team-blue"><span className="vc-dot" aria-hidden="true" />{t("Blue team")}</h2>
+        {r.state === "waiting" && <span className="pill pill-ok">{r.can_record_blue ? t("Your turn") : t("Blue's turn")}</span>}
+      </header>
+      {r.blue_hidden ? (
+        <p className="muted small">{t("Hidden until the campaign is closed.")}</p>
+      ) : r.can_record_blue ? (
+        <BlueForm key={r.number} d={d} r={r} run={run} formId={BLUE_FORM} onLinkRule={onLinkRule} />
+      ) : (
+        <>
+          <BlueView r={r} />
+          <section className="vc-sub">
+            <h3 className="vc-eyebrow">{t("Detection rules")}</h3>
+            <RuleHitList links={d.links} value={r.rule_hits} readOnly onChange={() => undefined} />
+          </section>
+        </>
+      )}
+    </section>
+  );
+}
 
-type Run = (call: () => Promise<Detail>) => Promise<boolean>;
+// ------------------------------------------------------------------ older rounds
 
-function RoundCard({ d, r, run, onDelete, onReload }: { d: Detail; r: TestRound; run: Run; onDelete: () => void; onReload: () => void }) {
+/** An earlier round as a folded card in the left column; open, it stays editable as before. */
+function PrevRound({ d, r, run, onDelete, onReload }: { d: Detail; r: TestRound; run: Run; onDelete: () => void; onReload: () => void }) {
   const [editRed, setEditRed] = useState(false);
   const [editBlue, setEditBlue] = useState(false);
-  const latest = r.number === d.rounds[d.rounds.length - 1].number;
+  const showMark = !r.blue_hidden || r.state !== "done";
   return (
-    <article className={"round-card" + (latest ? " is-latest" : "")} aria-label={t("Round {n}", { n: r.number })}>
-      <div className="round-head">
-        <h3>{t("Round {n}", { n: r.number })}</h3>
-        <span className={`pill ${ROUND_PILL[r.state]}`}>{ROUND_LABEL[r.state]}</span>
-        <span className="muted small">{t("opened by {user}", { user: r.opened_by })} · {fmtTime(r.opened_at)}</span>
-        <span className="grow" />
-        {r.can_delete && (
-          <button type="button" className="btn btn-sm btn-danger" onClick={onDelete}>
-            {t("Delete round")}
-          </button>
-        )}
-      </div>
-      <div className="round-cols">
+    <details className="card vc-prev">
+      <summary>
+        <span className="vc-prev-title">
+          {t("Round {n}", { n: r.number })} · <span title={fmtDate(r.opened_at)}>{DAY_FMT.format(new Date(asUtc(r.opened_at)))}</span>
+        </span>
+        {showMark && <Mark test={{ outcome: r.outcome, status: r.state, exec_status: r.exec_status }} />}
+      </summary>
+      <div className="vc-prev-body">
+        <p className="muted small">{t("opened by {user}", { user: r.opened_by })} · {fmtTime(r.opened_at)}</p>
         <section className="side side-red" aria-label={t("Red team")}>
           <header className="side-head">
             <h4>{t("Red team")}</h4>
@@ -205,17 +415,13 @@ function RoundCard({ d, r, run, onDelete, onReload }: { d: Detail; r: TestRound;
               </button>
             )}
           </header>
-          {editRed ? (
-            <RedForm d={d} r={r} run={run} onDone={() => setEditRed(false)} />
-          ) : (
-            <RedView r={r} />
-          )}
-          <Files d={d} r={r} side="red" onChanged={onReload} />
+          {editRed ? <RedForm d={d} r={r} run={run} onDone={() => setEditRed(false)} /> : <RedView r={r} />}
+          <Evidence d={d} r={r} side="red" onChanged={onReload} compact />
         </section>
         <section className="side side-blue" aria-label={t("Blue team")}>
           <header className="side-head">
             <h4>{t("Blue team")}</h4>
-            {r.can_record_blue && !editBlue && (
+            {r.can_record_blue && !editBlue && !r.blue_hidden && (
               <button type="button" className={"btn btn-sm" + (r.blue_by ? "" : " btn-primary")} onClick={() => setEditBlue(true)}>
                 {r.blue_by ? t("Edit") : t("Record result")}
               </button>
@@ -228,12 +434,21 @@ function RoundCard({ d, r, run, onDelete, onReload }: { d: Detail; r: TestRound;
           ) : (
             <BlueView r={r} />
           )}
-          {!r.blue_hidden && <Files d={d} r={r} side="blue" onChanged={onReload} />}
+          {!r.blue_hidden && <Evidence d={d} r={r} side="blue" onChanged={onReload} compact />}
         </section>
+        {r.can_delete && (
+          <div className="row-actions start">
+            <button type="button" className="btn btn-sm btn-danger" onClick={onDelete}>
+              {t("Delete round")}
+            </button>
+          </div>
+        )}
       </div>
-    </article>
+    </details>
   );
 }
+
+// ------------------------------------------------------------------ views and forms
 
 function RedView({ r }: { r: TestRound }) {
   if (r.exec_status === "not_run") return <p className="muted small">{t("Not run yet.")}</p>;
@@ -244,7 +459,7 @@ function RedView({ r }: { r: TestRound }) {
       {r.started_at && (<><dt>{t("Started")}</dt><dd>{fmtTime(r.started_at)}</dd></>)}
       {r.ended_at && (<><dt>{t("Ended")}</dt><dd>{fmtTime(r.ended_at)}</dd></>)}
       {r.executed_what && (<><dt>{t("What was executed")}</dt><dd className="pre-line">{r.executed_what}</dd></>)}
-      {r.red_notes && (<><dt>{t("Red team notes")}</dt><dd className="pre-line">{r.red_notes}</dd></>)}
+      {r.red_notes && (<><dt>{t("Red team notes")}</dt><dd><Markdown text={r.red_notes} /></dd></>)}
       {r.red_by && (<><dt>{t("Recorded by")}</dt><dd>{r.red_by}{r.red_at ? ` · ${fmtTime(r.red_at)}` : ""}</dd></>)}
     </dl>
   );
@@ -272,7 +487,7 @@ function BlueView({ r }: { r: TestRound }) {
           </dd>
         </>
       )}
-      {r.blue_notes && (<><dt>{t("Blue team notes")}</dt><dd className="pre-line">{r.blue_notes}</dd></>)}
+      {r.blue_notes && (<><dt>{t("Blue team notes")}</dt><dd><Markdown text={r.blue_notes} /></dd></>)}
       {r.blue_by && (<><dt>{t("Recorded by")}</dt><dd>{r.blue_by}{r.blue_at ? ` · ${fmtTime(r.blue_at)}` : ""}</dd></>)}
     </dl>
   );
@@ -327,10 +542,7 @@ function RedForm({ d, r, run, onDone }: { d: Detail; r: TestRound; run: Run; onD
         {t("What was executed")}
         <textarea className="input textarea" rows={3} maxLength={10000} value={what} onChange={(e) => setWhat(e.target.value)} />
       </label>
-      <label className="field">
-        {t("Red team notes")}
-        <textarea className="input textarea" rows={3} maxLength={10000} value={notes} onChange={(e) => setNotes(e.target.value)} />
-      </label>
+      <MarkdownField label={t("Red team notes")} value={notes} onChange={setNotes} maxLength={10000} />
       <div className="row-actions">
         <button type="button" className="btn btn-sm" onClick={onDone}>{t("Cancel")}</button>
         <button type="submit" className="btn btn-sm btn-primary" disabled={busy}>{t("Save")}</button>
@@ -339,95 +551,152 @@ function RedForm({ d, r, run, onDone }: { d: Detail; r: TestRound; run: Run; onD
   );
 }
 
-function BlueForm({ d, r, run, onDone }: { d: Detail; r: TestRound; run: Run; onDone: () => void }) {
+/**
+ * The blue side of a round. With `formId` it is the always-open form of the latest round,
+ * submitted by the header's "Save outcome" button; without, it has its own Cancel / Save.
+ */
+function BlueForm({
+  d,
+  r,
+  run,
+  onDone,
+  formId,
+  onLinkRule,
+}: {
+  d: Detail;
+  r: TestRound;
+  run: Run;
+  onDone?: () => void;
+  formId?: string;
+  onLinkRule?: () => void;
+}) {
   const refs = useLoad(() => api.refs("detection_technology"), []);
   const [outcome, setOutcome] = useState<TestOutcome | "">(r.outcome ?? "");
   const [at, setAt] = useState(toInput(r.detected_at));
   const [by, setBy] = useState<string[]>(r.detected_by.map((x) => x.name));
   const [notes, setNotes] = useState(r.blue_notes ?? "");
+  const [hits, setHits] = useState<Record<string, RuleHit>>(r.rule_hits);
   const [busy, setBusy] = useState(false);
   const executed = r.exec_status === "executed";
+  const na = r.exec_status === "not_executable";
   const names = new Set((refs.data ?? []).map((x) => x.name));
   // an entry that is no longer in the list stays selectable so it is not dropped by accident
   const options = [...(refs.data ?? []).map((x) => ({ value: x.name, label: x.name })), ...by.filter((n) => !names.has(n)).map((n) => ({ value: n, label: n }))];
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (busy || !executed) return;
     setBusy(true);
     const ok = await run(() =>
       api.recordRoundBlue(d.id, r.number, {
         outcome: outcome || null,
         detected_at: outcome === "blocked" || outcome === "alerted" ? fromInput(at) : null,
         detected_by: by,
+        rule_hits: hits,
         blue_notes: notes,
         expected_version: r.blue_version,
       }),
     );
     setBusy(false);
-    if (ok) onDone();
+    if (ok) onDone?.();
   }
   return (
-    <form className="stack-sm" onSubmit={submit}>
-      {!executed && <p className="note-box">{t("A result needs an executed round. The red team records the execution first.")}</p>}
-      <fieldset className="fieldset">
-        <legend>{t("Result")}</legend>
-        <div className="result-choices" role="radiogroup" aria-label={t("Result")}>
+    <form id={formId} className="stack-sm vc-blue-form" onSubmit={submit}>
+      <section className="vc-sub">
+        <h3 className="vc-eyebrow" id={`outcome-${r.number}`}>{t("Outcome")}</h3>
+        <div className="segmented vc-outcome" role="radiogroup" aria-labelledby={`outcome-${r.number}`}>
           {OUTCOMES.map((o) => (
-            <label key={o} className={"result-choice" + (outcome === o ? " is-on" : "")}>
-              <input type="radio" name={`outcome-${r.number}`} checked={outcome === o} onChange={() => setOutcome(o)} />
-              <span className={`pill ${OUTCOME_PILL[o]}`}>{OUTCOME_LABEL[o]}</span>
-              <span className="small muted">{OUTCOME_HINT[o]}</span>
+            <label key={o} className={"segment" + (outcome === o ? ` is-on vc-seg-${SEG_TONE[o]}` : "") + (executed ? "" : " is-disabled")} title={OUTCOME_HINT[o]}>
+              <input type="radio" name={`outcome-${r.number}`} checked={outcome === o} disabled={!executed} onChange={() => setOutcome(o)} />
+              {SEG_LABEL[o]}
             </label>
           ))}
+          <label className={"segment is-disabled" + (na ? " is-on vc-seg-none" : "")} title={t("Set by the red team: the test could not be executed.")}>
+            <input type="radio" name={`outcome-${r.number}`} checked={na} disabled readOnly />
+            N/A
+          </label>
         </div>
-      </fieldset>
+        {na ? (
+          <p className="small muted">{t("The red team marked this round as not executable. No outcome is needed.")}</p>
+        ) : !executed ? (
+          <p className="small muted">{t("A result needs an executed round. The red team records the execution first.")}</p>
+        ) : outcome && isGap(outcome) ? (
+          <p className="small vc-gap-hint">{t("{outcome} creates an entry under Detection gaps.", { outcome: SEG_LABEL[outcome] })}</p>
+        ) : outcome ? (
+          <p className="small muted">{OUTCOME_HINT[outcome]}</p>
+        ) : null}
+      </section>
       {(outcome === "blocked" || outcome === "alerted") && (
         <label className="field">
           {t("Detected at")}
           <input className="input" type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} />
         </label>
       )}
-      <MultiSelect
-        label={t("Detected by")}
-        hint={t("Detection technologies from the reference list.")}
-        options={options}
-        value={by}
-        onChange={setBy}
-        onCreate={async (name) => {
-          const item = await api.createRef("detection_technology", { name, description: "" });
-          await refs.reload();
-          return item.name;
-        }}
-      />
-      <label className="field">
-        {t("Blue team notes")}
-        <textarea className="input textarea" rows={3} maxLength={10000} value={notes} onChange={(e) => setNotes(e.target.value)} />
-      </label>
-      <div className="row-actions">
-        <button type="button" className="btn btn-sm" onClick={onDone}>{t("Cancel")}</button>
-        <button type="submit" className="btn btn-sm btn-primary" disabled={busy || !executed}>{t("Save")}</button>
-      </div>
+      {(outcome === "blocked" || outcome === "alerted" || by.length > 0) && (
+        <MultiSelect
+          label={t("Detected by")}
+          hint={t("Detection technologies from the reference list.")}
+          options={options}
+          value={by}
+          onChange={setBy}
+          onCreate={async (name) => {
+            const item = await api.createRef("detection_technology", { name, description: "" });
+            await refs.reload();
+            return item.name;
+          }}
+        />
+      )}
+      <MarkdownField label={t("Notes")} value={notes} onChange={setNotes} maxLength={10000} />
+      {(d.links.length > 0 || onLinkRule) && (
+        <section className="vc-sub">
+          <h3 className="vc-eyebrow">{t("Detection rules")}</h3>
+          <RuleHitList links={d.links} value={hits} onChange={setHits} />
+          {onLinkRule && (
+            <div>
+              <button type="button" className="vc-link-add" onClick={onLinkRule}>+ {t("Link rule")}</button>
+            </div>
+          )}
+        </section>
+      )}
+      {!formId && (
+        <div className="row-actions">
+          <button type="button" className="btn btn-sm" onClick={onDone}>{t("Cancel")}</button>
+          <button type="submit" className="btn btn-sm btn-primary" disabled={busy || !executed}>{t("Save")}</button>
+        </div>
+      )}
     </form>
   );
 }
 
-function Files({ d, r, side, onChanged }: { d: Detail; r: TestRound; side: "red" | "blue"; onChanged: () => void }) {
+// ------------------------------------------------------------------ evidence
+
+const ACCEPT = ".pdf,.png,.jpg,.jpeg,.vsd,.vsdx,.dia,.excalidraw,.tm7";
+const fileKind = (name: string) => (name.includes(".") ? name.split(".").pop()!.slice(0, 4).toUpperCase() : "FILE");
+
+/**
+ * Files of one side of a round. As a card (latest round) with a drop zone and typed rows;
+ * `compact` keeps the plain list with an "Attach file" button inside a folded older round.
+ */
+function Evidence({ d, r, side, onChanged, compact = false }: { d: Detail; r: TestRound; side: "red" | "blue"; onChanged: () => void; compact?: boolean }) {
   const { user } = useAuth();
   const file = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [over, setOver] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const mine = side === "red" ? r.can_record_red : r.can_record_blue;
+  // the server files an upload under the uploader's side: red for red-team accounts, else blue
+  const red = user?.role === "red_team";
+  const mine = side === "red" ? r.can_record_red && red : r.can_record_blue && !red;
   const items = r.attachments.filter((a) => a.side === side);
   if (!items.length && !mine) return null;
-  async function upload(f: File) {
+  async function upload(list: FileList | File[]) {
     setBusy(true);
     setError(null);
     try {
-      await api.uploadTestAttachment(d.id, f, r.number);
-      onChanged();
+      for (const f of Array.from(list)) await api.uploadTestAttachment(d.id, f, r.number);
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
+      onChanged();
     }
   }
   async function remove(id: number) {
@@ -438,76 +707,104 @@ function Files({ d, r, side, onChanged }: { d: Detail; r: TestRound; side: "red"
       setError((e as Error).message);
     }
   }
+  function drop(e: DragEvent) {
+    e.preventDefault();
+    setOver(false);
+    if (mine && !busy && e.dataTransfer.files.length) void upload(e.dataTransfer.files);
+  }
+  const input = (
+    <input
+      ref={file}
+      type="file"
+      hidden
+      multiple
+      accept={ACCEPT}
+      onChange={(e) => {
+        if (e.target.files?.length) void upload(e.target.files);
+        e.target.value = "";
+      }}
+    />
+  );
+
+  if (compact) {
+    return (
+      <div className="stack-sm">
+        <ErrorNote error={error} />
+        {items.length > 0 && (
+          <ul className="plain-list test-files">
+            {items.map((a) => (
+              <li key={a.id}>
+                <a href={api.testAttachmentUrl(a.id, !a.viewable)} target="_blank" rel="noopener noreferrer">{a.filename}</a>{" "}
+                <span className="muted small">· {fmtSize(a.size)} · {a.uploaded_by}</span>
+                {a.uploaded_by === user?.username && mine && (
+                  <button type="button" className="link-btn small" style={{ marginLeft: 8 }} onClick={() => void remove(a.id)}>{t("Remove")}</button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {mine && (
+          <>
+            {input}
+            <div className="row-actions start">
+              <button type="button" className="btn btn-sm" disabled={busy} onClick={() => file.current?.click()}>{t("Attach file")}</button>
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <div className="stack-sm">
+    <section className="card vc-col-card vc-evidence" aria-label={`${t("Evidence")} · ${side === "red" ? t("Red team") : t("Blue team")}`}>
+      <header className="side-head">
+        <h3 className="vc-eyebrow">{t("Evidence")}</h3>
+        <span className="small muted">{items.length === 1 ? t("1 file") : t("{n} files", { n: items.length })}</span>
+      </header>
       <ErrorNote error={error} />
+      {mine && (
+        <div
+          className={"vc-drop" + (over ? " is-over" : "")}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setOver(true);
+          }}
+          onDragLeave={() => setOver(false)}
+          onDrop={drop}
+        >
+          {input}
+          <button type="button" className="vc-drop-btn" disabled={busy} onClick={() => file.current?.click()}>
+            <strong>{busy ? t("Uploading…") : t("Drop files here or browse")}</strong>
+            <span className="small muted">{t("PDF, images (PNG, JPG) and diagram files · up to 20 MB")}</span>
+          </button>
+        </div>
+      )}
       {items.length > 0 && (
-        <ul className="plain-list test-files">
-          {items.map((a) => (
-            <li key={a.id}>
-              <a href={api.testAttachmentUrl(a.id, !a.viewable)} target="_blank" rel="noopener noreferrer">{a.filename}</a>{" "}
-              <span className="muted small">· {fmtSize(a.size)} · {a.uploaded_by}</span>
-              {a.uploaded_by === user?.username && mine && (
-                <button type="button" className="link-btn small" style={{ marginLeft: 8 }} onClick={() => void remove(a.id)}>{t("Remove")}</button>
-              )}
-            </li>
-          ))}
+        <ul className="plain-list vc-files">
+          {items.map((a) => {
+            const kind = fileKind(a.filename);
+            return (
+              <li key={a.id} className="vc-file">
+                <span className={`vc-file-badge vc-file-${kind.toLowerCase()}`} aria-hidden="true">{kind}</span>
+                <a href={api.testAttachmentUrl(a.id, !a.viewable)} target="_blank" rel="noopener noreferrer" title={`${a.uploaded_by} · ${fmtTime(a.uploaded_at)}`}>
+                  {a.filename}
+                </a>
+                <span className="small muted vc-file-size">{fmtSize(a.size)}</span>
+                {a.uploaded_by === user?.username && mine ? (
+                  <button type="button" className="chip-x" aria-label={t("Remove {name}", { name: a.filename })} onClick={() => void remove(a.id)}>×</button>
+                ) : (
+                  <span />
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
-      {mine && (
-        <>
-          <input
-            ref={file}
-            type="file"
-            hidden
-            accept=".pdf,.png,.jpg,.jpeg,.vsd,.vsdx,.dia,.excalidraw,.tm7"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void upload(f);
-              e.target.value = "";
-            }}
-          />
-          <div className="row-actions start">
-            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => file.current?.click()}>{t("Attach file")}</button>
-          </div>
-        </>
-      )}
-    </div>
+    </section>
   );
 }
 
 // ------------------------------------------------------------------ history
-
-function eventText(e: TestEvent): string {
-  const to = (e.data.new ?? e.data.to) as string | undefined;
-  switch (e.kind) {
-    case "round_opened":
-      return t("opened the round");
-    case "round_deleted":
-      return t("deleted the round");
-    case "execution":
-      return e.data.status === "not_executable"
-        ? t("recorded: not executable")
-        : e.data.first ? t("recorded the execution") : t("changed the execution");
-    case "result":
-      return t("recorded the result {result}", { result: OUTCOME_LABEL[to as TestOutcome] ?? "" });
-    case "result_changed":
-      return t("changed the result from {old} to {new}", {
-        old: OUTCOME_LABEL[e.data.old as TestOutcome] ?? "",
-        new: OUTCOME_LABEL[to as TestOutcome] ?? "",
-      });
-    case "collaboration":
-      return to === "open" ? t("made the blue team results visible to the red team") : t("hid the blue team results from the red team");
-    case "campaign_status":
-      return t("set the campaign to {status}", { status: CAMPAIGN_LABEL[to as keyof typeof CAMPAIGN_LABEL] ?? String(to) });
-    case "file_added":
-      return t("added the file {file}", { file: String(e.data.file ?? "") });
-    case "file_removed":
-      return t("removed the file {file}", { file: String(e.data.file ?? "") });
-    default:
-      return e.kind;
-  }
-}
 
 function History({ d, run }: { d: Detail; run: Run }) {
   const [text, setText] = useState("");
@@ -567,10 +864,7 @@ function History({ d, run }: { d: Detail; run: Run }) {
       </ol>
       {d.can_comment ? (
         <form className="stack-sm" onSubmit={send}>
-          <label className="field">
-            {t("Comment")}
-            <textarea className="input textarea" rows={3} maxLength={10000} required value={text} onChange={(e) => setText(e.target.value)} />
-          </label>
+          <MarkdownField label={t("Comment")} value={text} onChange={setText} maxLength={10000} />
           <div className="row-actions">
             <select className="input" aria-label={t("Round")} style={{ width: "auto" }} value={round} onChange={(e) => setRound(e.target.value === "" ? "" : Number(e.target.value))}>
               <option value="">{t("No round")}</option>
@@ -580,7 +874,9 @@ function History({ d, run }: { d: Detail; run: Run }) {
           </div>
         </form>
       ) : (
-        <p className="muted small">{t("Comments can be added while the campaign is running.")}</p>
+        <p className="muted small">
+          {d.closed_at ? t("The test is closed. Reopen it to add comments.") : t("Comments can be added while the campaign is running.")}
+        </p>
       )}
     </section>
   );

@@ -152,7 +152,16 @@ def redirect_uri(settings: Settings) -> str:
 
 
 def _safe_next(target: str | None) -> str:
-    return target if target and target.startswith("/") and not target.startswith("//") else "/"
+    """A path inside the app, else "/". Browsers read a backslash as "/" and drop tabs and
+    newlines, so a backslash or control character could turn the path into "//other.site"."""
+    if not target or not target.startswith("/") or "\\" in target:
+        return "/"
+    if any(ord(c) < 0x20 or ord(c) == 0x7F for c in target):
+        return "/"
+    parts = urlparse(target)
+    if parts.scheme or parts.netloc or target.startswith("//"):
+        return "/"
+    return target
 
 
 def _fail(code: str) -> RedirectResponse:

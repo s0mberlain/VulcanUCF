@@ -1,5 +1,6 @@
-import type { CampaignStatus, RoundState, RuleTestState, TestOutcome, TestStatus } from "../api";
+import type { CampaignStatus, RoundState, RuleTestState, TestEvent, TestOutcome, TestStatus } from "../api";
 import { t } from "../i18n";
+import { asUtc } from "./format";
 
 export const OUTCOMES: TestOutcome[] = ["blocked", "alerted", "logged", "not_detected"];
 
@@ -69,7 +70,9 @@ export const SCOPE_STATUS_LABEL = {
 /** Value of a datetime-local input for an ISO time (local time). */
 export function toInput(iso: string | null | undefined): string {
   if (!iso) return "";
-  const d = new Date(iso);
+  // the API may send UTC without a zone (SQLite); read it as UTC like fmtTime does, or every
+  // save through a form would shift the time by the browser's UTC offset
+  const d = new Date(asUtc(iso));
   if (Number.isNaN(d.getTime())) return "";
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
@@ -104,3 +107,39 @@ export const ROUND_PILL: Record<RoundState, string> = {
   waiting: "pill-fair",
   done: "pill-ok",
 };
+
+/** One line for an automatic entry of a test's history. */
+export function eventText(e: TestEvent): string {
+  const to = (e.data.new ?? e.data.to) as string | undefined;
+  switch (e.kind) {
+    case "round_opened":
+      return t("opened the round");
+    case "round_deleted":
+      return t("deleted the round");
+    case "execution":
+      return e.data.status === "not_executable"
+        ? t("recorded: not executable")
+        : e.data.first ? t("recorded the execution") : t("changed the execution");
+    case "result":
+      return t("recorded the result {result}", { result: OUTCOME_LABEL[to as TestOutcome] ?? "" });
+    case "result_changed":
+      return t("changed the result from {old} to {new}", {
+        old: OUTCOME_LABEL[e.data.old as TestOutcome] ?? "",
+        new: OUTCOME_LABEL[to as TestOutcome] ?? "",
+      });
+    case "collaboration":
+      return to === "open" ? t("made the blue team results visible to the red team") : t("hid the blue team results from the red team");
+    case "campaign_status":
+      return t("set the campaign to {status}", { status: CAMPAIGN_LABEL[to as keyof typeof CAMPAIGN_LABEL] ?? String(to) });
+    case "file_added":
+      return t("added the file {file}", { file: String(e.data.file ?? "") });
+    case "file_removed":
+      return t("removed the file {file}", { file: String(e.data.file ?? "") });
+    case "test_closed":
+      return t("closed the test");
+    case "test_reopened":
+      return t("reopened the test");
+    default:
+      return e.kind;
+  }
+}

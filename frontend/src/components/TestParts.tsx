@@ -373,10 +373,7 @@ function ExecFields({
           </label>
         )}
       </div>
-      <label className="field">
-        {t("Red team notes")}
-        <textarea className="input textarea" rows={3} maxLength={10000} value={notes} onChange={(e) => set({ notes: e.target.value })} />
-      </label>
+      <MarkdownField label={t("Red team notes")} value={notes} onChange={(v) => set({ notes: v })} maxLength={10000} />
     </>
   );
 }
@@ -412,10 +409,7 @@ function ResultFields({
           <input className="input" type="datetime-local" value={detectedAt} onChange={(e) => set({ detectedAt: e.target.value })} />
         </label>
       )}
-      <label className="field">
-        {t("Blue team notes")}
-        <textarea className="input textarea" rows={3} maxLength={10000} value={notes} onChange={(e) => set({ notes: e.target.value })} />
-      </label>
+      <MarkdownField label={t("Blue team notes")} value={notes} onChange={(v) => set({ notes: v })} maxLength={10000} />
     </>
   );
 }
@@ -623,7 +617,15 @@ export function TestCard({
         <Technique id={test.technique} name={test.technique_name} />
         <span className="grow" />
         {test.round_count > 1 && <span className="pill pill-none">{t("{n} rounds", { n: test.round_count })}</span>}
-        <span className={`pill ${ROUND_PILL[test.status]}`}>{ROUND_LABEL[test.status]}</span>
+        {test.closed ? (
+          <span className="pill pill-good">{t("Closed")}</span>
+        ) : test.status === "done" && editor ? (
+          <span className={`pill ${ROUND_PILL.done}`} title={t("Red and blue are done: close the test to lock it, or start another round.")}>
+            {t("Ready to close")}
+          </span>
+        ) : (
+          <span className={`pill ${ROUND_PILL[test.status]}`}>{ROUND_LABEL[test.status]}</span>
+        )}
         {test.outcome && <OutcomePill outcome={test.outcome} />}
         {test.open_gaps > 0 && <span className="pill pill-poor">{t("Gap")}</span>}
       </div>
