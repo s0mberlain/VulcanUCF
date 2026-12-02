@@ -1081,6 +1081,7 @@ async def upload(
         db,
         settings,
         types_message="This file type is not accepted. Allowed: PDF, JPG, PNG and diagram files",
+        kinds=files.TEST_KINDS,
     )
     if len(t.attachments) >= MAX_TEST_FILES:
         raise HTTPException(422, f"A test can have at most {MAX_TEST_FILES} files")

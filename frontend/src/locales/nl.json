@@ -1042,7 +1042,6 @@
   "Evidence": "Bewijsstukken",
   "Uploading…": "Uploaden…",
   "+ Add files": "+ Bestanden toevoegen",
-  "PDF, images (JPG, PNG), diagrams (Visio, Dia, Excalidraw) and Threat Modeling Tool files (.tm7), up to 20 MB each. PDFs and images can be viewed here.": "PDF, afbeeldingen (JPG, PNG), diagrammen (Visio, Dia, Excalidraw) en Threat Modeling Tool-bestanden (.tm7), elk tot 20 MB. PDF's en afbeeldingen zijn hier te bekijken.",
   "added {time} by {user}": "toegevoegd {time} door {user}",
   "Download": "Downloaden",
   "No evidence files.": "Geen bewijsstukken.",
@@ -2029,5 +2028,7 @@
   "commented": "heeft gereageerd",
   "1 test": "1 test",
   "Red team · up next": "Red team · hierna aan de beurt",
-  "Blue team · up next": "Blue team · hierna aan de beurt"
+  "Blue team · up next": "Blue team · hierna aan de beurt",
+  "PDF, images (JPG, PNG), diagrams (Visio, Dia, Excalidraw), Threat Modeling Tool files (.tm7) and PowerPoint presentations (.pptx), up to 20 MB each. PDFs and images can be viewed here.": "PDF, afbeeldingen (JPG, PNG), diagrammen (Visio, Dia, Excalidraw), Threat Modeling Tool-bestanden (.tm7) en PowerPoint-presentaties (.pptx), elk tot 20 MB. PDF's en afbeeldingen zijn hier te bekijken.",
+  "Presentation": "Presentatie"
 }

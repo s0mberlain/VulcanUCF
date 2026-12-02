@@ -40,7 +40,7 @@ class AttachmentOut(BaseModel):
     uploaded_by: str
     uploaded_at: datetime
     viewable: bool
-    kind: Literal["pdf", "image", "diagram", "threat_model"]
+    kind: Literal["pdf", "image", "diagram", "threat_model", "presentation"]
     signoff: bool = False
 
 
@@ -51,6 +51,8 @@ def _kind(ext: str) -> str:
         return "image"
     if ext == "tm7":
         return "threat_model"
+    if ext == "pptx":
+        return "presentation"
     return "diagram"
 
 
@@ -125,7 +127,7 @@ async def upload_attachment(
         db,
         settings,
         types_message="This file type is not accepted. Allowed: PDF, JPG, PNG, Visio (.vsd, "
-        ".vsdx), Dia, Excalidraw and Threat Modeling Tool (.tm7) files",
+        ".vsdx), Dia, Excalidraw, Threat Modeling Tool (.tm7) and PowerPoint (.pptx) files",
         full_hint="; ask an admin to remove old files or raise EVIDENCE_MAX_TOTAL_MB",
         viewable_message="A sign-off must be a PDF, JPG or PNG file" if signoff else None,
     )

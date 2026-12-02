@@ -1123,7 +1123,7 @@ export interface InterviewAttachment {
   uploaded_by: string;
   uploaded_at: string;
   viewable: boolean;
-  kind: "pdf" | "image" | "diagram" | "threat_model";
+  kind: "pdf" | "image" | "diagram" | "threat_model" | "presentation";
   /** the business owner's sign-off (#42) */
   signoff?: boolean;
 }

@@ -1042,7 +1042,6 @@
   "Evidence": "Nachweise",
   "Uploading…": "Wird hochgeladen…",
   "+ Add files": "+ Dateien hinzufügen",
-  "PDF, images (JPG, PNG), diagrams (Visio, Dia, Excalidraw) and Threat Modeling Tool files (.tm7), up to 20 MB each. PDFs and images can be viewed here.": "PDF, Bilder (JPG, PNG), Diagramme (Visio, Dia, Excalidraw) und Threat-Modeling-Tool-Dateien (.tm7), je bis 20 MB. PDFs und Bilder lassen sich hier anzeigen.",
   "added {time} by {user}": "hinzugefügt {time} von {user}",
   "Download": "Herunterladen",
   "No evidence files.": "Keine Nachweise.",
@@ -2029,5 +2028,7 @@
   "commented": "hat kommentiert",
   "1 test": "1 Test",
   "Red team · up next": "Red Team · als Nächstes",
-  "Blue team · up next": "Blue Team · als Nächstes"
+  "Blue team · up next": "Blue Team · als Nächstes",
+  "PDF, images (JPG, PNG), diagrams (Visio, Dia, Excalidraw), Threat Modeling Tool files (.tm7) and PowerPoint presentations (.pptx), up to 20 MB each. PDFs and images can be viewed here.": "PDF, Bilder (JPG, PNG), Diagramme (Visio, Dia, Excalidraw), Threat-Modeling-Tool-Dateien (.tm7) und PowerPoint-Präsentationen (.pptx), je bis 20 MB. PDFs und Bilder lassen sich hier anzeigen.",
+  "Presentation": "Präsentation"
 }
