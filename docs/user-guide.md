@@ -486,8 +486,8 @@ threats that apply (highest risk first), the use cases by state and the detectio
 without log sources; click an entry to go there.
 
 **1 · Interview.** Interview date, participants and notes (Markdown). Attach **evidence** such as
-architecture diagrams, PDFs, images or Threat Modeling Tool files (up to 20 MB each) by drag and
-drop or **+ Add files**.
+architecture diagrams, PDFs, images, Threat Modeling Tool files or PowerPoint presentations
+(.pptx; up to 20 MB each) by drag and drop or **+ Add files**.
 
 **2 · Components.** Split the system into a few **components** (for example web front end, API,
 database, admin access) and choose the **log sources** each one sends to the SIEM. Proposed use

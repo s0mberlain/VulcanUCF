@@ -860,7 +860,7 @@ function StepContext({
 
 /* ------------------------------------------------------------------ evidence (#34) */
 
-const EVIDENCE_ACCEPT = ".pdf,.png,.jpg,.jpeg,.vsd,.vsdx,.dia,.excalidraw,.tm7";
+const EVIDENCE_ACCEPT = ".pdf,.png,.jpg,.jpeg,.vsd,.vsdx,.dia,.excalidraw,.tm7,.pptx";
 const EVIDENCE_MAX = 20 * 1024 * 1024;
 
 
@@ -869,6 +869,7 @@ const KIND_LABEL: Record<InterviewAttachment["kind"], string> = {
   image: t("Image"),
   diagram: t("Diagram"),
   threat_model: t("Threat model"),
+  presentation: t("Presentation"),
 };
 
 function Evidence({
@@ -973,7 +974,7 @@ function Evidence({
         )}
       </div>
       <p className="muted small" style={{ margin: 0 }}>
-        {t("PDF, images (JPG, PNG), diagrams (Visio, Dia, Excalidraw) and Threat Modeling Tool files (.tm7), up to 20 MB each. PDFs and images can be viewed here.")}
+        {t("PDF, images (JPG, PNG), diagrams (Visio, Dia, Excalidraw), Threat Modeling Tool files (.tm7) and PowerPoint presentations (.pptx), up to 20 MB each. PDFs and images can be viewed here.")}
       </p>
       {editable && (
         <div className={"evidence-drop" + (dragging ? " is-over" : "")} aria-hidden="true">

@@ -3,12 +3,15 @@
 The extension decides the type; the first bytes must fit it, so a renamed file of another kind is
 refused. PDFs and images can be shown in the app (served inline); every other type is only
 offered as a download. Both kinds of files share one storage limit (EVIDENCE_MAX_TOTAL_MB).
+PowerPoint files are interview evidence only (issue #86); test attachments keep the other types.
 """
 
 import hashlib
+import io
 import json
 import re
 import unicodedata
+import zipfile
 from urllib.parse import quote
 
 from fastapi import HTTPException, UploadFile
@@ -36,7 +39,15 @@ TYPES: dict[str, tuple[str, tuple[bytes, ...] | str, bool]] = {
     "dia": ("application/x-dia-diagram", "dia", False),
     "excalidraw": ("application/vnd.excalidraw+json", "json", False),
     "tm7": ("application/vnd.ms-threatmodel+xml", "xml", False),
+    "pptx": (
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "pptx",
+        False,
+    ),
 }
+
+# test attachments (PROJ-3) take every type except presentations
+TEST_KINDS = frozenset(TYPES) - {"pptx"}
 
 # a file shown inside the app (same origin) can never run anything
 SANDBOX_CSP = (
@@ -72,6 +83,16 @@ def content_ok(kind: str, data: bytes) -> bool:
         return data.startswith(b"\x1f\x8b") or _text_start(data).startswith("<")
     if check == "xml":
         return _text_start(data).startswith("<")
+    if check == "pptx":
+        # an Office Open XML presentation: a ZIP with ppt/presentation.xml. Only the directory
+        # is read, nothing is unpacked, so a crafted archive cannot blow up in memory.
+        if not data.startswith(ZIP):
+            return False
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                return "ppt/presentation.xml" in z.namelist()
+        except (zipfile.BadZipFile, ValueError, OSError):
+            return False
     if check == "json":
         try:
             doc = json.loads(data.decode("utf-8-sig"))
@@ -106,14 +127,16 @@ async def read_upload(
     types_message: str,
     full_hint: str = "",
     viewable_message: str | None = None,
+    kinds: frozenset[str] | None = None,
 ) -> tuple[str, str, bytes, str]:
     """Check an upload and read it: (clean name, extension, bytes, sha256).
 
+    `kinds`: the accepted extensions (default: all of TYPES);
     `viewable_message`: only PDFs and images are accepted (with this error otherwise);
     `full_hint` follows the "storage is full" error."""
     name = safe_name(file.filename or "")
     kind = ext(name)
-    if kind not in TYPES or not name[: -len(kind) - 1]:
+    if kind not in (kinds if kinds is not None else TYPES) or not name[: -len(kind) - 1]:
         raise HTTPException(422, types_message)
     data = await file.read(MAX_FILE + 1)
     if len(data) > MAX_FILE:
