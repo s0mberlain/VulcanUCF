@@ -964,6 +964,10 @@ class Campaign(Base):
     collaboration: Mapped[str] = mapped_column(
         String(16), default="hidden", server_default="hidden"
     )
+    # PROJ-7: the campaign this one was copied from ("Copy as follow-up")
+    follow_up_of_id: Mapped[int | None] = mapped_column(
+        ForeignKey("campaigns.id", ondelete="SET NULL"), index=True
+    )
     created_by: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
@@ -971,6 +975,7 @@ class Campaign(Base):
     )
 
     accounts: Mapped[list[User]] = relationship(secondary=campaign_accounts)
+    follow_up_of: Mapped["Campaign | None"] = relationship(remote_side="Campaign.id")
     tests: Mapped[list["TestCase"]] = relationship(
         back_populates="campaign", cascade="all, delete-orphan", order_by="TestCase.id"
     )
@@ -1019,6 +1024,9 @@ class TestCase(Base):
     version: Mapped[int] = mapped_column(Integer, default=1)
     red_version: Mapped[int] = mapped_column(Integer, default=1)
     blue_version: Mapped[int] = mapped_column(Integer, default=1)
+    # PROJ-8: closed by the blue side once red and blue are done; locked until reopened
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    closed_by: Mapped[str | None] = mapped_column(String(64))
 
     campaign: Mapped[Campaign | None] = relationship(back_populates="tests")
     rules: Mapped[list["TestRule"]] = relationship(
@@ -1128,6 +1136,11 @@ class TestRound(Base):
     blue_notes: Mapped[str] = mapped_column(Text, default="")
     blue_by: Mapped[str | None] = mapped_column(String(64))
     blue_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # PROJ-7: [{"label": ..., "address": ...}] entered by the red team (free text, no asset link)
+    sources: Mapped[list[dict]] = mapped_column(JSON, default=list, server_default="[]")
+    targets: Mapped[list[dict]] = mapped_column(JSON, default=list, server_default="[]")
+    # PROJ-7: rule code -> "hit" | "no_hit", entered by the blue team (informational)
+    rule_hits: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
     red_version: Mapped[int] = mapped_column(Integer, default=1)
     blue_version: Mapped[int] = mapped_column(Integer, default=1)
 

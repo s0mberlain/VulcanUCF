@@ -43,7 +43,7 @@ configuration and operations.
 | **Priorities** | Risk level and target implementation per use case; rules sorted by gap to target × risk × driver boost |
 | **Drivers** | Business and compliance drivers linked to L2 use cases, driver coverage and gaps |
 | **Threat modelling** | Systems with their business owner, step-by-step STRIDE interviews per component, risk grid, risk / coverage matrix, use case board and details, detection requests, evidence and owner sign-off |
-| **Purple team tests** | Campaigns, quick tests and a test library; multi-round red / blue team results that verify rules and turn misses into detection gaps; limited red team accounts |
+| **Purple team tests** | Campaigns, quick tests and a test library; multi-round red / blue team results that verify rules and turn misses into detection gaps; hit per rule, evidence files, Markdown notes and comments; tests are closed once red and blue are done; limited red team accounts |
 | **ATT&CK coverage** | Bundled MITRE ATT&CK Enterprise data, coverage heatmap, Navigator layer export, remap of revoked IDs |
 | **Output metrics** | Alerts, incidents, false positives and false negatives per rule and month; CSV import, Microsoft Sentinel / Defender XDR incident export import, SIEM push API |
 | **History and reports** | Snapshots and trends, lifecycle change log, management PDF report |
@@ -238,9 +238,18 @@ scopes they cover.
 - **Campaigns** (planned → running → closed) group the tests of a scenario; tests can be proposed
   from the ATT&CK techniques of chosen use cases or taken from the **test library**. **Quick
   tests** cover a single test without planning.
-- Each test runs in **rounds**: the red team records the execution (what, when), the blue team the
-  result (*Blocked*, *Alerted*, *Logged*, *Not detected*) with detection time and detecting rules.
-  Time to detect is shown per test.
+- The **Verification** page lists the running campaigns (share of closed tests, results, whose
+  turn it is) and the open gaps. A campaign shows its figures, its tests by ATT&CK tactic, a result
+  matrix, the team and an activity feed, and can be copied as a follow-up. Rule re-verification is
+  under **Verification → Rule verification**.
+- Each test runs in **rounds**. The test page shows the latest round in three columns: *Run*
+  (timeline, sources and targets of the attack), *Red team* (description, operator guidance,
+  execution) and *Blue team* (outcome, notes, hit or no hit per linked rule, evidence files). The
+  red team records the execution, the blue team the result (*Blocked*, *Alerted*, *Logged*, *Not
+  detected*) with detection time and detecting technologies. Time to detect is shown per test.
+  Notes and comments are Markdown.
+- Once red and blue are done, an admin or analyst **closes** the test: it is locked until it is
+  reopened, and campaign progress counts closed tests.
 - *Blocked* and *Alerted* verify the covered scopes of each linked rule for the rule's
   verification interval. *Logged* and *Not detected* become **detection gaps** until a later round
   succeeds or someone accepts the gap with a reason.

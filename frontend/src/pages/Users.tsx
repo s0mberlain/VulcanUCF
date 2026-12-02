@@ -3,11 +3,12 @@ import { api, type Role, type User } from "../api";
 import { ROLE_LABEL, useAuth } from "../auth";
 import { confirmDialog, ErrorNote, Modal } from "../components/ui";
 import { locale, t } from "../i18n";
+import { asUtc } from "../lib/format";
 
 const ROLES: Role[] = ["admin", "analyst", "auditor", "red_team"];
 
 function fmt(ts: string | null): string {
-  return ts ? new Date(ts).toLocaleString(locale()) : t("never");
+  return ts ? new Date(asUtc(ts)).toLocaleString(locale()) : t("never");
 }
 
 export default function Users() {

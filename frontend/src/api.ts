@@ -1585,6 +1585,8 @@ export const api = {
   createCampaign: (b: CampaignInput) => request<CampaignRow>("POST", "/api/campaigns", b),
   updateCampaign: (id: number, b: CampaignInput) => request<CampaignRow>("PUT", `/api/campaigns/${id}`, b),
   deleteCampaign: (id: number) => request<void>("DELETE", `/api/campaigns/${id}`),
+  campaignActivity: (id: number) => request<CampaignActivity[]>("GET", `/api/campaigns/${id}/activity`),
+  followUpCampaign: (id: number) => request<CampaignRow>("POST", `/api/campaigns/${id}/follow-up`),
   setCampaignStatus: (id: number, status: CampaignStatus) =>
     request<CampaignRow>("POST", `/api/campaigns/${id}/status`, { status }),
   proposals: (id: number, b: { l2_codes: string[]; l3_codes: string[] }) =>
@@ -1597,6 +1599,8 @@ export const api = {
   testEvents: (id: number, before: number) =>
     request<TestEvent[]>("GET", `/api/tests/${id}/events?before=${before}`),
   openRound: (id: number) => request<TestDetail>("POST", `/api/tests/${id}/rounds`),
+  closeTest: (id: number) => request<TestDetail>("POST", `/api/tests/${id}/close`),
+  reopenTest: (id: number) => request<TestDetail>("POST", `/api/tests/${id}/reopen`),
   deleteRound: (id: number, n: number) => request<TestDetail>("DELETE", `/api/tests/${id}/rounds/${n}`),
   recordRoundRed: (id: number, n: number, b: RoundRedInput) =>
     request<TestDetail>("PUT", `/api/tests/${id}/rounds/${n}/red`, b),
@@ -1671,6 +1675,13 @@ export interface TestLink {
   rule_scopes: string[];
 }
 
+/** A source or target of an attack: free text, not linked to an asset (PROJ-7). */
+export interface TestEndpoint {
+  label: string;
+  address: string;
+}
+export type RuleHit = "hit" | "no_hit";
+
 export interface TestAttachmentInfo {
   id: number;
   side: "red" | "blue";
@@ -1700,6 +1711,8 @@ export interface TestCaseOut {
   links: TestLink[];
   needs_rules: boolean;
   status: RoundState;
+  /** short names of the ATT&CK tactics of the technique, e.g. "execution" */
+  tactics: string[];
   round_count: number;
   exec_status: TestStatus;
   executed_at: string | null;
@@ -1721,6 +1734,11 @@ export interface TestCaseOut {
   can_record_red: boolean;
   can_record_blue: boolean;
   can_delete: boolean;
+  /** PROJ-8: closed on its own or with its campaign */
+  closed: boolean;
+  /** who closed the test and when; empty when only the campaign is closed */
+  closed_by: string | null;
+  closed_at: string | null;
 }
 
 export interface RoundDetection {
@@ -1745,6 +1763,10 @@ export interface TestRound {
   outcome: TestOutcome | null;
   detected_at: string | null;
   detected_by: RoundDetection[];
+  /** rule code -> hit; empty while the blue side is hidden from this account */
+  rule_hits: Record<string, RuleHit>;
+  sources: TestEndpoint[];
+  targets: TestEndpoint[];
   blue_notes: string | null;
   blue_by: string | null;
   blue_at: string | null;
@@ -1780,6 +1802,9 @@ export interface TestDetail extends TestCaseOut {
   can_comment: boolean;
   can_open_round: boolean;
   max_rounds: number;
+  /** PROJ-8: red and blue are done and this account may close / reopen the test */
+  can_close: boolean;
+  can_reopen: boolean;
 }
 
 export interface RoundRedInput {
@@ -1788,6 +1813,9 @@ export interface RoundRedInput {
   ended_at: string | null;
   executed_what: string;
   red_notes: string;
+  /** left out: unchanged */
+  sources?: TestEndpoint[];
+  targets?: TestEndpoint[];
   expected_version: number;
 }
 
@@ -1795,6 +1823,8 @@ export interface RoundBlueInput {
   outcome: TestOutcome | null;
   detected_at: string | null;
   detected_by: string[];
+  /** left out: unchanged */
+  rule_hits?: Record<string, RuleHit>;
   blue_notes: string;
   expected_version: number;
 }
@@ -1856,10 +1886,22 @@ export interface CampaignRow {
   open_points: number;
   accounts: CampaignAccount[];
   can_delete: boolean;
+  /** tests that are finished (PROJ-7) */
+  progress: number;
+  /** tests waiting for the red / the blue team */
+  /** ready: red and blue are done, the test is not closed yet (PROJ-8) */
+  turns: { red: number; blue: number; ready: number };
+  updated_at: string | null;
+  follow_up_of: { id: number; name: string } | null;
 }
 
 export interface CampaignDetail extends CampaignRow {
   test_cases: TestCaseOut[];
+}
+
+export interface CampaignActivity extends TestEvent {
+  test_id: number;
+  test_title: string;
 }
 
 export interface CampaignInput {

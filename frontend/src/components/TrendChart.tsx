@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { asUtc } from "../lib/format";
 import { useId, useState } from "react";
 
 export interface TrendDatum {
@@ -14,7 +15,8 @@ const PAD = { l: 34, r: 10, t: 10, b: 20 };
 
 const SHORT = new Intl.DateTimeFormat(undefined, { month: "short", year: "2-digit" });
 function shortDate(iso: string) {
-  const d = new Date(iso);
+  // a plain date is a local calendar day; a time without zone comes from the API in UTC
+  const d = new Date(iso.length === 10 ? iso + "T00:00:00" : asUtc(iso));
   return Number.isNaN(d.getTime()) ? iso : SHORT.format(d);
 }
 

@@ -37,7 +37,7 @@ function kpiTiles(k: Kpis): { main: Tile[]; more: Tile[] } {
         label: t("Verification health"),
         value: k.verification_health,
         sub: t("{a} of {b} rules overdue", { a: k.verification_overdue, b: k.operational_rules }),
-        to: "/verification",
+        to: "/verification/rules",
       },
     ],
     more: [
@@ -122,7 +122,7 @@ function Attention({
   ready: boolean;
 }) {
   const items = [
-    { n: overdue, label: t("rules never verified or overdue"), to: "/verification", action: t("Verify") },
+    { n: overdue, label: t("rules never verified or overdue"), to: "/verification/rules", action: t("Verify") },
     { n: requests, label: t("open or in-progress detection requests"), to: "/usecases/requests", action: t("Show requests") },
     { n: gaps, label: t("gaps in systems"), to: "/systems", action: t("Show systems") },
     { n: interviews, label: t("interviews due"), to: "/systems?due=1", action: t("Show systems") },
@@ -293,7 +293,7 @@ export default function Dashboard() {
           <section className="card stack-sm" aria-labelledby="vh">
             <div className="section-head">
               <h2 id="vh">{t("Verification due")}</h2>
-              <Link to="/verification" className="small">
+              <Link to="/verification/rules" className="small">
                 {t("All")} {due.data?.length ?? ""}
               </Link>
             </div>

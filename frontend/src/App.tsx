@@ -37,6 +37,7 @@ const TestLibrary = lazyPage(() => import("./pages/TestLibrary"));
 const UseCases = lazyPage(() => import("./pages/UseCases"));
 const Users = lazyPage(() => import("./pages/Users"));
 const Verification = lazyPage(() => import("./pages/Verification"));
+const VerificationRules = lazyPage(() => import("./pages/VerificationRules"));
 
 export default function App() {
   return (
@@ -56,6 +57,7 @@ export default function App() {
           <Route path="usecases/l3/:code" element={<RuleDetail />} />
           <Route path="usecases/requests" element={<DetectionRequests />} />
           <Route path="verification" element={<Verification />} />
+          <Route path="verification/rules" element={<VerificationRules />} />
           <Route path="verification/campaigns" element={<Campaigns />} />
           <Route path="verification/campaigns/:id" element={<CampaignDetail />} />
           <Route path="verification/quick-tests" element={<QuickTests />} />

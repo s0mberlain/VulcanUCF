@@ -92,14 +92,14 @@ export default function Layout() {
     const n =
       item.path === "/usecases/requests"
         ? counts.requests
-        : item.path === "/verification"
+        : item.path === "/verification/rules"
           ? counts.overdue
           : item.path === "/tasks"
             ? counts.tasks
             : 0;
     if (!n) return null;
     const text =
-      item.path === "/verification"
+      item.path === "/verification/rules"
         ? t("{n} overdue", { n })
         : item.path === "/tasks"
           ? t("{n} assigned to you", { n })

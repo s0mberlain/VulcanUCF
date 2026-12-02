@@ -87,3 +87,18 @@ export function fmtSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
+
+const REL_FMT = new Intl.RelativeTimeFormat(locale(), { numeric: "auto" });
+
+/** "2 hours ago", "yesterday", "3 days ago" (older than a month: the date). */
+export function fmtAgo(iso: string | null | undefined): string {
+  if (!iso) return "–";
+  const ms = new Date(asUtc(iso)).getTime() - Date.now();
+  if (Number.isNaN(ms)) return "–";
+  const min = Math.round(ms / 60000);
+  if (Math.abs(min) < 60) return REL_FMT.format(min, "minute");
+  const h = Math.round(min / 60);
+  if (Math.abs(h) < 24) return REL_FMT.format(h, "hour");
+  const d = Math.round(h / 24);
+  return Math.abs(d) <= 30 ? REL_FMT.format(d, "day") : fmtDate(iso);
+}

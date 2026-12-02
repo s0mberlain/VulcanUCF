@@ -377,6 +377,9 @@ def new_round(number: int, opened_by: str, what: str = "") -> TestRound:
         executed_what=what,
         red_notes="",
         blue_notes="",
+        sources=[],
+        targets=[],
+        rule_hits={},
         red_version=1,
         blue_version=1,
     )
@@ -389,6 +392,19 @@ def latest_round(t: TestCase) -> TestRound | None:
 def round_done(r: TestRound) -> bool:
     """A round is finished once it has a result, or its execution is not possible."""
     return r.outcome is not None or r.exec_status == TestStatus.not_executable
+
+
+def is_closed(t: TestCase) -> bool:
+    """Closed on its own (PROJ-8), or locked together with its closed campaign."""
+    return t.closed_at is not None or (
+        t.campaign is not None and t.campaign.status == CampaignStatus.closed
+    )
+
+
+def can_close_test(t: TestCase) -> bool:
+    """Red and blue are done: the latest round is finished and the test is not closed yet."""
+    r = latest_round(t)
+    return t.closed_at is None and r is not None and round_done(r)
 
 
 def test_status(t: TestCase) -> str:

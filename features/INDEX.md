@@ -1,6 +1,6 @@
 # Features
 
-Nächste freie ID: PROJ-7
+Nächste freie ID: PROJ-9
 
 | ID | Feature | Status | Ordner |
 |----|---------|--------|--------|
@@ -10,3 +10,5 @@ Nächste freie ID: PROJ-7
 | PROJ-4 | Mehrstufige Testrunden und Verlauf (Purple Teaming) | Done | features/PROJ-4-mehrstufige-testrunden-und-verlauf/ |
 | PROJ-5 | Aufgaben an Use Cases und Regeln (Issue #74) | Done | features/PROJ-5-aufgaben-an-use-cases/ |
 | PROJ-6 | Verifikation von Log Sources (Issue #75) | Done | features/PROJ-6-log-source-verifikation/ |
+| PROJ-7 | Verification-Oberfläche (Landing, Testtabelle, Ergebnismatrix, Testdetail) | In Progress | features/PROJ-7-Verification/ |
+| PROJ-8 | Test abschließen, wenn Red und Blue fertig sind | In Review | features/PROJ-8-test-abschliessen/ |

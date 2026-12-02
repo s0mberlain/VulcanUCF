@@ -182,7 +182,7 @@ The sidebar is grouped by what you do:
 
 | Group | Pages |
 |---|---|
-| **Daily work** | Dashboard, Use cases (with Detection requests), Verification (with Campaigns, Quick tests, Detection gaps, Test library, Log sources), Tasks, Priorities, Threat modelling |
+| **Daily work** | Dashboard, Use cases (with Detection requests), Verification (with Campaigns, Quick tests, Detection gaps, Test library, Log sources, Rule verification), Tasks, Priorities, Threat modelling |
 | **Analysis** | ATT&CK coverage, Output metrics, History & trends |
 | **Setup** | Business drivers, STRIDE mapping, Reference lists, Import / Export, Integrations |
 | **Administration** | Audit log, Users, Settings |
@@ -319,13 +319,26 @@ badge.
 
 To record that a rule was tested (for example by replaying logs):
 
-1. Click **Verify now** on the rule page, in the table view or on the **Verification** page.
+1. Click **Verify now** on the rule page, in the table view or on the **Verification → Rule
+   verification** page.
 2. Choose the **result**: *Works as expected* or *Issues found*.
 3. Add a note and, if the test was not today, the date. Click **Save verification**.
 
-The **Verification** page lists the operational and maintenance rules that are overdue or due
-soon (window: overdue only, next 30 or next 90 days), with verification health and the rules whose
-last check failed. From there you can also plan a campaign or start a quick test.
+The **Rule verification** page (under **Verification**) lists the operational and maintenance
+rules that are overdue or due soon (window: overdue only, next 30 or next 90 days), with
+verification health and the rules whose last check failed. From there you can also plan a campaign
+or start a quick test.
+
+The **Verification** page itself is the landing page for tests:
+
+- **Running campaigns** as cards: the share of closed tests, the results so far (detected,
+  logged, missed) and how many tests wait for the red team, wait for the blue team or are ready to
+  close. A card opens the campaign; **All campaigns** lists the planned and closed ones too.
+- **Open detection gaps** that tests found, up to ten, with technique, result (*Not detected* or
+  *Logged*), campaign, rule and date. A row opens the test that found the gap; **Show all n gaps**
+  opens *Detection gaps*.
+
+Red team accounts go straight to their campaigns instead.
 
 ![Verification](screenshots/verification.png)
 
@@ -610,14 +623,33 @@ A **campaign** groups the tests of one scenario.
    - **Add from use cases**: choose L2 use cases; the app proposes one test per ATT&CK technique of
      their rules, uses a library template for that technique if there is one, and asks which
      scopes each test covers.
-   - **+ New test**: enter title, technique, description, procedure, tools, expected detection,
+   - **+ Add test**: enter title, technique, description, procedure, tools, expected detection,
      prerequisites and cleanup, or start from a library template. Link the rules and choose the
      covered scopes.
 4. Choose the **collaboration** mode:
    - *Hidden*: the red team sees the blue team's results and comments only after the campaign is
      closed (blind test).
    - *Open*: the red team sees them at once.
+
+   You can change the mode later on the **Team & collaboration** tab.
 5. Click **Start campaign**. Results can only be entered while a campaign is running.
+
+A campaign page shows the figures at the top (progress as the share of closed tests, with the
+number of tests ready to close below it, *Detected* = blocked, *Alerted only*, *Missed* = not
+detected with the number of *Logged* tests below it, and how many tests are in the red and in the
+blue team's turn) and four tabs:
+
+- **Tests**: the tests grouped by ATT&CK tactic, each marked *Closed* or *Ready to close* once red
+  and blue are done. Filters: *Red's turn*, *Blue's turn*, *Ready to close*, *No rule* and *Gaps*.
+  A click on a test opens a side panel with the current round, the red team's notes, earlier
+  rounds and **Start round n**.
+- **Result matrix**: one column per tactic, one tile per technique, coloured by the current
+  result. Tests without a rule carry a warning.
+- **Team & collaboration**: the red team accounts, the collaboration mode, **Edit** and **Delete**.
+- **Activity**: the latest entries of all tests of the campaign.
+
+**Copy as follow-up** creates a planned campaign with the same tests and rule links, no results
+and the same red team accounts. It links back to the original.
 
 ![Purple team campaign](screenshots/purple-team-campaign.png)
 
@@ -626,8 +658,9 @@ A **campaign** groups the tests of one scenario.
 Every test runs in one or more **rounds**. Each round has two halves:
 
 1. **Red team**: **Record execution**: executed or not executable, start and end time, what was
-   executed and notes.
-2. **Blue team**: **Record result**:
+   executed and notes (Markdown, with preview). The **Sources** and **Targets** (hosts, with an
+   address) are free text and saved as you add them; they are not linked to assets.
+2. **Blue team**: set the **Outcome**:
 
    | Result | Meaning | Effect |
    |---|---|---|
@@ -636,11 +669,34 @@ Every test runs in one or more **rounds**. Each round has two halves:
    | **Logged** | The events are in the SIEM, but nothing fired | Detection gap |
    | **Not detected** | Nothing was seen | Detection gap |
 
-   Add the detection time (the app shows the **time to detect**), the detecting rules or
-   technologies and notes. Files can be attached to both halves.
+   On the test page the outcome control reads *Blocked · Alerted · Logged · None · N/A*: *None*
+   is *Not detected*, and *N/A* is selected by itself when the red team marked the round not
+   executable (no outcome is needed then). For *Blocked* and *Alerted*, add the detection time
+   (the app shows the **time to detect**) and the detecting technologies. Add notes (Markdown,
+   with preview). Under **Detection rules**, choose *hit*, *no hit* or *not set*
+   for each linked rule from its dropdown. This is information only: the result you choose
+   decides verification and gaps. Files can be attached to both halves.
 
-If the last result is a gap, fix the rule and click **+ New round** to test again. Comments and
-all changes appear in the test's **History**.
+The test page shows the latest round in three columns: **Run** (timeline, sources, targets,
+expected detection and the earlier rounds, folded), **Red team** (description, technique and
+phase, operator guidance with a **Copy** button, execution) and **Blue team** (outcome, notes, rule
+hits, and the files under **Evidence**). The blue team sets the outcome right in the column and
+saves it with **Save outcome** at the top. A bar above the columns shows the steps: red executes,
+blue checks the logs, the result closes the round. The step that is up shows *your turn* to
+whoever records it and *up next* to everyone else.
+
+If the last result is a gap, fix the rule and click **Start round n** to test again. Comments
+(Markdown, with preview) and all changes appear in the test's **History** and on the campaign's
+**Activity** tab.
+
+#### Close a test
+
+Once red and blue are done (the latest round has an outcome, or the red team marked it not
+executable), an admin or analyst clicks **Close test**. A closed test is locked: no new rounds,
+no changes to the red or blue entries, the definition or the files, and no comments. The campaign
+progress counts closed tests; finished tests that are not closed yet show as *Ready to close*.
+**Reopen test** unlocks it again. Closing and reopening appear in the history and the audit log.
+Tests of a closed campaign count as closed.
 
 ![Test with two rounds](screenshots/test-rounds.png)
 
@@ -650,7 +706,7 @@ verification then appears on the rule page, marked *from test*. The rule page al
 history and which scopes are covered.
 
 Red team members can add their own tests while the campaign is running. They are marked
-*created by the red team* until an analyst links the rules (filter **To link**).
+*created by the red team* until an analyst links the rules (filter **No rule**).
 
 ### Close the campaign
 
@@ -663,6 +719,8 @@ now sees the blue team's results. **Reopen** brings a campaign back to running.
 For a single test without planning, use **Verification → Quick tests → + New quick test**, or
 **Quick test** on a rule page. Execution and result are recorded at once. A quick test without a
 linked rule that fails becomes a gap of the technique itself (*No rule covers technique …*).
+Quick tests can be closed like campaign tests; the list marks them *Closed* or, for admins and
+analysts, *Ready to close*.
 
 ### Detection gaps
 

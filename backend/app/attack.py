@@ -52,6 +52,12 @@ def name(tid: str) -> str | None:
     return d["deprecated"].get(tid)
 
 
+def tactics(tid: str) -> list[str]:
+    """Short names of the tactics a technique belongs to (revoked IDs are remapped)."""
+    cur = resolve(tid)
+    return list(data()["techniques"][cur]["tactics"]) if cur else []
+
+
 def parent(tid: str) -> str:
     return tid.split(".")[0]
 

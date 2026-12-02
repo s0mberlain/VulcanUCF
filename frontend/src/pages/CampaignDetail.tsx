@@ -1,15 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { api, type CampaignDetail as Detail, type L2, type TestCaseOut, type TestProposal, type TestProposals } from "../api";
+import { api, type CampaignActivity, type CampaignDetail as Detail, type L2, type TestCaseOut, type TestProposal, type TestProposals } from "../api";
 import { useAuth } from "../auth";
 import { confirmDialog, ErrorNote, Modal, useLoad } from "../components/ui";
-import { TestCard, TestDialog, Technique } from "../components/TestParts";
-import { fmtDate } from "../lib/format";
-import { CAMPAIGN_LABEL, CAMPAIGN_PILL, OUTCOMES, OUTCOME_LABEL, OUTCOME_PILL } from "../lib/tests";
+import { TestDialog, Technique } from "../components/TestParts";
+import { Markdown } from "../components/Markdown";
+import { KpiStrip } from "../components/campaign/KpiStrip";
+import { ResultMatrix } from "../components/campaign/ResultMatrix";
+import { TestSidePanel } from "../components/campaign/TestSidePanel";
+import { TestsTable } from "../components/campaign/TestsTable";
+import { fmtDate, fmtTime } from "../lib/format";
+import { CAMPAIGN_LABEL, CAMPAIGN_PILL, eventText } from "../lib/tests";
 import { CampaignDialog } from "./Campaigns";
 import { t } from "../i18n";
 
-type Filter = "all" | "link" | "open" | "gaps";
+type Filter = "all" | "red" | "blue" | "ready" | "link" | "gaps";
+type Tab = "tests" | "matrix" | "team" | "activity";
 
 export default function CampaignDetail() {
   const { id } = useParams();
@@ -21,34 +27,51 @@ export default function CampaignDetail() {
   const navigate = useNavigate();
   const { hash } = useLocation();
   const data = useLoad<Detail>(() => api.campaign(cid), [cid]);
+  const [tab, setTab] = useState<Tab>("tests");
   const [filter, setFilter] = useState<Filter>("all");
+  const [selected, setSelected] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [proposing, setProposing] = useState(false);
   const [dialog, setDialog] = useState<{ kind: "def"; test: TestCaseOut | null } | null>(null);
   const c = data.data;
 
+  // a link to one test (#test-5) opens it in the side panel
   useEffect(() => {
-    if (c && hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: "center" });
+    const m = /^#test-(\d+)$/.exec(hash);
+    if (c && m) setSelected(Number(m[1]));
   }, [c?.id, hash]);
 
+  const tests = c?.test_cases ?? [];
+  const counts = useMemo(
+    () => ({
+      red: tests.filter((x) => !x.closed && x.status === "open").length,
+      blue: tests.filter((x) => !x.closed && x.status === "waiting").length,
+      ready: tests.filter((x) => !x.closed && x.status === "done").length,
+      link: tests.filter((x) => x.needs_rules || (!red && x.links.length === 0)).length,
+      gaps: tests.filter((x) => x.open_gaps > 0).length,
+    }),
+    [tests, red],
+  );
   const shown = useMemo(() => {
-    const tests = c?.test_cases ?? [];
-    if (filter === "link") return tests.filter((x) => x.needs_rules);
-    if (filter === "open") return tests.filter((x) => x.status !== "done");
+    if (filter === "red") return tests.filter((x) => !x.closed && x.status === "open");
+    if (filter === "blue") return tests.filter((x) => !x.closed && x.status === "waiting");
+    if (filter === "ready") return tests.filter((x) => !x.closed && x.status === "done");
+    if (filter === "link") return tests.filter((x) => x.needs_rules || x.links.length === 0);
     if (filter === "gaps") return tests.filter((x) => x.open_gaps > 0);
     return tests;
-  }, [c, filter]);
+  }, [tests, filter]);
 
-  async function setStatus(status: "running" | "closed") {
+  async function guarded(call: () => Promise<unknown>) {
     setError(null);
     try {
-      await api.setCampaignStatus(cid, status);
+      await call();
       await data.reload();
     } catch (e) {
       setError((e as Error).message);
     }
   }
+  const setStatus = (status: "running" | "closed") => guarded(() => api.setCampaignStatus(cid, status));
   async function setCollab(mode: "hidden" | "open") {
     if (!c || mode === c.collaboration) return;
     const msg =
@@ -56,13 +79,7 @@ export default function CampaignDetail() {
         ? t("Make the blue team's results and comments visible to the red team now? This includes everything entered so far.")
         : t("Hide the blue team's results and comments from the red team again until the campaign is closed?");
     if (!(await confirmDialog(msg, { confirmLabel: t("Change") }))) return;
-    setError(null);
-    try {
-      await api.setCollaboration(cid, mode);
-      await data.reload();
-    } catch (e) {
-      setError((e as Error).message);
-    }
+    await guarded(() => api.setCollaboration(cid, mode));
   }
   async function remove() {
     if (!c || !(await confirmDialog(t("Delete the campaign {name} with its tests?", { name: c.name }), { danger: true, confirmLabel: t("Delete") }))) return;
@@ -73,54 +90,66 @@ export default function CampaignDetail() {
       setError((e as Error).message);
     }
   }
+  async function followUp() {
+    if (!c) return;
+    setError(null);
+    try {
+      const n = await api.followUpCampaign(cid);
+      navigate(`/verification/campaigns/${n.id}`);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
 
   if (!c) return <><ErrorNote error={data.error} />{!data.error && <p className="muted">{t("Loading…")}</p>}</>;
 
   const running = c.status === "running";
   const closed = c.status === "closed";
-  const needLink = c.test_cases.filter((x) => x.needs_rules).length;
+  const blueVisible = !red || closed || c.collaboration === "open";
+  const canAdd = !closed && !(c.status === "planned" && red);
+  const tabs: [Tab, string][] = [
+    ["tests", t("Tests ({n})", { n: tests.length })],
+    ["matrix", t("Result matrix")],
+    ["team", t("Team & collaboration")],
+    ["activity", t("Activity")],
+  ];
+  const filters: [Filter, string][] = [
+    ["all", t("All {n}", { n: tests.length })],
+    ["red", t("Red's turn {n}", { n: counts.red })],
+    ["blue", t("Blue's turn {n}", { n: counts.blue })],
+    ...(!red ? ([["ready", t("Ready to close {n}", { n: counts.ready })]] as [Filter, string][]) : []),
+    ...(!red ? ([["link", t("No rule {n}", { n: counts.link })], ["gaps", t("Gaps {n}", { n: counts.gaps })]] as [Filter, string][]) : []),
+  ];
+
   return (
     <>
       <nav className="crumbs" aria-label={t("Breadcrumb")}>
-        <Link to="/verification/campaigns">{t("Campaigns")}</Link> / <span>{c.name}</span>
+        <Link to="/verification">{t("Verification")}</Link> / <Link to="/verification/campaigns">{t("Campaigns")}</Link> / <span>{c.name}</span>
       </nav>
       <header className="page-header">
         <div>
-          <h1>{c.name}</h1>
+          <h1>
+            {c.name} <span className={`pill ${CAMPAIGN_PILL[c.status]}`}>{CAMPAIGN_LABEL[c.status]}</span>
+          </h1>
           <div className="subtitle">
-            <span className={`pill ${CAMPAIGN_PILL[c.status]}`}>{CAMPAIGN_LABEL[c.status]}</span>{" "}
             {fmtDate(c.planned_start)} – {fmtDate(c.planned_end)}
+            {c.follow_up_of && (
+              <> · {t("follow-up of")} <Link to={`/verification/campaigns/${c.follow_up_of.id}`}>{c.follow_up_of.name}</Link></>
+            )}
             {c.description && <span className="pre-line"> · {c.description}</span>}
-            {c.accounts.length > 0 && ` · ${t("Red team")}: ${c.accounts.map((a) => a.display_name || a.username).join(", ")}`}
           </div>
         </div>
-        {editor && (
-          <div className="row-actions">
-            {c.status === "planned" && (
-              <button type="button" className="btn btn-primary" onClick={() => void setStatus("running")}>
-                {t("Start campaign")}
-              </button>
-            )}
-            {running && (
-              <button type="button" className="btn" onClick={() => void setStatus("closed")}>
-                {t("Close campaign")}
-              </button>
-            )}
-            {closed && (
-              <button type="button" className="btn" onClick={() => void setStatus("running")}>
-                {t("Reopen")}
-              </button>
-            )}
-            <button type="button" className="btn" onClick={() => setEditing(true)}>
-              {t("Edit")}
-            </button>
-            {admin && c.can_delete && (
-              <button type="button" className="btn btn-danger" onClick={() => void remove()}>
-                {t("Delete")}
-              </button>
-            )}
-          </div>
-        )}
+        <div className="row-actions">
+          {editor && c.status === "planned" && (
+            <button type="button" className="btn btn-primary" onClick={() => void setStatus("running")}>{t("Start campaign")}</button>
+          )}
+          {editor && running && <button type="button" className="btn" onClick={() => void setStatus("closed")}>{t("Close campaign")}</button>}
+          {editor && closed && <button type="button" className="btn" onClick={() => void setStatus("running")}>{t("Reopen")}</button>}
+          {editor && <button type="button" className="btn" onClick={() => void followUp()}>{t("Copy as follow-up")}</button>}
+          {canAdd && (
+            <button type="button" className="btn btn-primary" onClick={() => setDialog({ kind: "def", test: null })}>{t("+ Add test")}</button>
+          )}
+        </div>
       </header>
       <ErrorNote error={error ?? data.error} />
       {red && !closed && (
@@ -131,96 +160,123 @@ export default function CampaignDetail() {
         </p>
       )}
       {red && c.status === "planned" && <p className="note-box">{t("The campaign has not started. Results can be entered once it is running.")}</p>}
-      {needLink > 0 && editor && (
+      {counts.link > 0 && editor && (
         <p className="note-box">
-          {t("{n} tests were created by the red team and still need rules.", { n: needLink })}{" "}
-          <button type="button" className="link-btn" onClick={() => setFilter("link")}>{t("Show them")}</button>
+          {t("{n} tests were created by the red team and still need rules.", { n: tests.filter((x) => x.needs_rules).length })}{" "}
+          <button type="button" className="link-btn" onClick={() => { setTab("tests"); setFilter("link"); }}>{t("Show them")}</button>
         </p>
       )}
 
-      {editor && (
-        <div className="collab-row" role="radiogroup" aria-label={t("Collaboration")}>
-          <span className="collab-label">{t("Collaboration")}</span>
-          <div className="segmented">
-            {(["hidden", "open"] as const).map((m) => (
-              <label key={m} className={"segment tap" + (c.collaboration === m ? " is-on" : "")}>
-                <input type="radio" name="collab" checked={c.collaboration === m} disabled={closed} onChange={() => void setCollab(m)} />
-                {m === "hidden" ? t("Hidden") : t("Open")}
-              </label>
+      <KpiStrip tests={tests} blueVisible={blueVisible} />
+
+      <div className="tabs" role="tablist" aria-label={t("Campaign")}>
+        {tabs.map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={"tab" + (tab === k ? " active" : "")} onClick={() => setTab(k)}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "tests" && (
+        <section className="stack-sm" aria-label={t("Tests")}>
+          <div className="filter-row" role="group" aria-label={t("Show")}>
+            {filters.map(([k, label]) => (
+              <button key={k} type="button" className={"filter-chip" + (filter === k ? " active" : "")} aria-pressed={filter === k} onClick={() => setFilter(k)}>
+                {label}
+              </button>
             ))}
+            {editor && !closed && (
+              <button type="button" className="btn btn-sm" onClick={() => setProposing(true)}>{t("Add from use cases")}</button>
+            )}
           </div>
-          <span className="small muted">
-            {c.collaboration === "hidden"
-              ? t("The red team sees the blue team's results and comments only after the campaign is closed.")
-              : t("The red team sees the blue team's results and comments immediately.")}
-          </span>
-        </div>
+          {!tests.length && (
+            <p className="muted">
+              {editor ? t("No tests yet. Add them from use cases, from the library or by hand.") : t("No tests yet. You can add your own tests once the campaign is running.")}
+            </p>
+          )}
+          <div className={selected ? "vc-layout" : ""}>
+            {(tests.length > 0 || filter !== "all") && (
+              <TestsTable tests={shown} selected={selected} onSelect={setSelected} showRules={!red} />
+            )}
+            {selected && tests.some((x) => x.id === selected) && (
+              <div>
+                <TestSidePanel testId={selected} onChanged={() => void data.reload()} />
+                <div className="row-actions start">
+                  {tests.find((x) => x.id === selected)?.can_edit_definition && (
+                    <button type="button" className="btn btn-sm" onClick={() => setDialog({ kind: "def", test: tests.find((x) => x.id === selected) ?? null })}>
+                      {t("Edit test")}
+                    </button>
+                  )}
+                  <button type="button" className="btn btn-sm" onClick={() => setSelected(null)}>{t("Close")}</button>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
       )}
 
-      <section className="card stack-sm" aria-labelledby="testsh">
-        <div className="section-head">
-          <h2 id="testsh">{t("Tests ({n})", { n: c.test_cases.length })}</h2>
-          {!closed && !(c.status === "planned" && red) && (
-            <div className="row-actions">
-              {editor && (
-                <button type="button" className="btn btn-sm" onClick={() => setProposing(true)}>
-                  {t("Add from use cases")}
-                </button>
-              )}
-              <button type="button" className="btn btn-sm btn-primary" onClick={() => setDialog({ kind: "def", test: null })}>
-                {t("+ New test")}
-              </button>
+      {tab === "matrix" && <ResultMatrix tests={tests} showRules={!red} />}
+
+      {tab === "team" && (
+        <section className="card stack" aria-label={t("Team & collaboration")}>
+          <div>
+            <h2 className="vc-eyebrow">{t("Red team")}</h2>
+            <p>{c.accounts.length ? c.accounts.map((a) => a.display_name || a.username).join(", ") : <span className="muted">{t("No red team account assigned.")}</span>}</p>
+          </div>
+          {editor && (
+            <div className="collab-row" role="radiogroup" aria-label={t("Collaboration")}>
+              <span className="collab-label">{t("Collaboration")}</span>
+              <div className="segmented">
+                {(["hidden", "open"] as const).map((m) => (
+                  <label key={m} className={"segment tap" + (c.collaboration === m ? " is-on" : "")}>
+                    <input type="radio" name="collab" checked={c.collaboration === m} disabled={closed} onChange={() => void setCollab(m)} />
+                    {m === "hidden" ? t("Hidden") : t("Open")}
+                  </label>
+                ))}
+              </div>
+              <span className="small muted">
+                {c.collaboration === "hidden"
+                  ? t("The red team sees the blue team's results and comments only after the campaign is closed.")
+                  : t("The red team sees the blue team's results and comments immediately.")}
+              </span>
             </div>
           )}
-        </div>
-        {c.outcomes && c.test_cases.length > 0 && (
-          <div className="outcome-counts">
-            {OUTCOMES.filter((o) => c.outcomes![o] > 0).map((o) => (
-              <span key={o} className={`pill ${OUTCOME_PILL[o]}`}>
-                {OUTCOME_LABEL[o]} {c.outcomes![o]}
-              </span>
-            ))}
-            {OUTCOMES.every((o) => c.outcomes![o] === 0) && <span className="muted small">{t("No results yet")}</span>}
-          </div>
-        )}
-        <div className="filter-row" role="group" aria-label={t("Show")}>
-          {(
-            [
-              ["all", t("All ({n})", { n: c.test_cases.length })],
-              ["open", t("Not finished")],
-              ...(editor ? ([["link", t("To link ({n})", { n: needLink })], ["gaps", t("Gaps")]] as [Filter, string][]) : []),
-            ] as [Filter, string][]
-          ).map(([k, label]) => (
-            <button key={k} type="button" className={"filter-chip" + (filter === k ? " active" : "")} aria-pressed={filter === k} onClick={() => setFilter(k)}>
-              {label}
-            </button>
-          ))}
-        </div>
-        {!c.test_cases.length && (
-          <p className="muted">
-            {editor
-              ? t("No tests yet. Add them from use cases, from the library or by hand.")
-              : t("No tests yet. You can add your own tests once the campaign is running.")}
-          </p>
-        )}
-        {c.test_cases.length > 0 && !shown.length && <p className="muted small">{t("No test matches the filter.")}</p>}
-        <div className="test-list">
-          {shown.map((x) => (
-            <TestCard
-              key={x.id}
-              test={x}
-              anchor={hash === `#test-${x.id}`}
-              onChanged={() => void data.reload()}
-              onEdit={() => setDialog({ kind: "def", test: x })}
-            />
-          ))}
-        </div>
-      </section>
+          {editor && (
+            <div className="row-actions start">
+              <button type="button" className="btn" onClick={() => setEditing(true)}>{t("Edit")}</button>
+              {admin && c.can_delete && <button type="button" className="btn btn-danger" onClick={() => void remove()}>{t("Delete")}</button>}
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === "activity" && <ActivityFeed campaignId={cid} reloadKey={tests.length} />}
 
       {editing && <CampaignDialog campaign={c} onClose={() => setEditing(false)} onSaved={() => void data.reload()} />}
       {dialog?.kind === "def" && <TestDialog test={dialog.test} campaignId={cid} onClose={() => setDialog(null)} onSaved={() => void data.reload()} />}
       {proposing && <ProposalsDialog campaignId={cid} onClose={() => setProposing(false)} onAdded={() => void data.reload()} />}
     </>
+  );
+}
+
+/** The latest entries of all tests of the campaign, newest first. */
+function ActivityFeed({ campaignId, reloadKey }: { campaignId: number; reloadKey: number }) {
+  const feed = useLoad<CampaignActivity[]>(() => api.campaignActivity(campaignId), [campaignId, reloadKey]);
+  return (
+    <section className="card stack-sm" aria-label={t("Activity")}>
+      <ErrorNote error={feed.error} />
+      {feed.data && !feed.data.length && <p className="muted">{t("No activity yet.")}</p>}
+      <ul className="plain-list">
+        {(feed.data ?? []).map((e) => (
+          <li key={e.id} className="small">
+            <span className="muted">{fmtTime(e.at)}</span> · <strong>{e.author}</strong> · <Link to={`/verification/tests/${e.test_id}`}>{e.test_title}</Link>
+            {e.round_number ? ` · ${t("Round {n}", { n: e.round_number })}` : ""} ·{" "}
+            {e.kind === "comment" ? (e.removed ? t("removed comment") : t("commented")) : eventText(e)}
+            {e.kind === "comment" && !e.removed && <Markdown text={e.text} className="vc-activity-text" />}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
