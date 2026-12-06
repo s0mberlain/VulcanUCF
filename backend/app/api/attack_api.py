@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import attack, audit
+from app import attack, attack_store, audit
 from app.api.deps import DB, SettingsDep
 from app.models import L3UseCase, Lifecycle
 from app.scoring import RuleInput, score_rule
@@ -114,6 +114,7 @@ def _tech(tid: str, info: dict, hits: dict, subs: list) -> TechOut:
 
 @router.get("/coverage", response_model=CoverageOut)
 def coverage(_: Reader, db: DB, settings: SettingsDep) -> CoverageOut:
+    attack_store.sync(db)
     d = attack.data()
     hits, outdated, total, mapped = _rule_hits(db, settings.default_verification_days)
     techs = d["techniques"]
@@ -154,6 +155,7 @@ def coverage(_: Reader, db: DB, settings: SettingsDep) -> CoverageOut:
 @router.get("/navigator.json")
 def navigator(_: Reader, db: DB, settings: SettingsDep) -> JSONResponse:
     """Layer for the MITRE ATT&CK Navigator: score = best rule weight in %."""
+    attack_store.sync(db)
     hits, _o, _t, _m = _rule_hits(db, settings.default_verification_days)
     techniques = []
     for tid, hs in sorted(hits.items()):
@@ -248,7 +250,8 @@ class TechniqueBrief(BaseModel):
 
 
 @router.get("/techniques", response_model=list[TechniqueBrief])
-def techniques(_: Reader) -> list[TechniqueBrief]:
+def techniques(_: Reader, db: DB) -> list[TechniqueBrief]:
+    attack_store.sync(db)
     """All current ATT&CK techniques (pickers, e.g. custom threats of an interview, #60)."""
     return [
         TechniqueBrief(id=k, name=v["name"]) for k, v in sorted(attack.data()["techniques"].items())
@@ -257,11 +260,13 @@ def techniques(_: Reader) -> list[TechniqueBrief]:
 
 @router.get("/remap", response_model=RemapOut)
 def remap_preview(_: Admin, db: DB) -> RemapOut:
+    attack_store.sync(db)
     return _out(_plan(db), False)
 
 
 @router.post("/remap", response_model=RemapOut)
 def remap_apply(user: Admin, db: DB) -> RemapOut:
+    attack_store.sync(db)
     plan = _plan(db)
     for r, c in plan:
         r.attack_techniques = c.after

@@ -48,6 +48,7 @@ import {
   today,
 } from "../lib/format";
 import { STRIDE, STRIDE_HINT, STRIDE_LABEL } from "../lib/stride";
+import Suggestions from "../components/Suggestions";
 import { t } from "../i18n";
 
 /** STRIDE categories an L2 use case is mapped to. */
@@ -102,6 +103,7 @@ export default function UseCases() {
   const [dialog, setDialog] = useState<null | "editL2" | "newL2" | "newL3" | "verifyL2" | "newL1">(null);
   const [editL1, setEditL1] = useState<L1 | null>(null);
   const [driversOf, setDriversOf] = useState<L2 | null>(null);
+  const [prefill, setPrefill] = useState<L3Prefill | null>(null);
   // multi edit in the tree (issue #73)
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -159,7 +161,8 @@ export default function UseCases() {
   };
   const matchesFilters = (l2: L2) => matchesDrivers(l2, filter) && matchesRef(l2);
   const filtering = !!(filter.bd || filter.src || filter.cd || filter.sys || refActive);
-  const view = params.get("view") === "table" ? "table" : "tree";
+  const viewParam = params.get("view");
+  const view = viewParam === "table" || viewParam === "suggestions" ? viewParam : "tree";
   /** Change some URL parameters and keep the others (filters, view, selection). */
   const setParam = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -296,19 +299,21 @@ export default function UseCases() {
 
       <section className="card uc-filters" aria-label={t("Filter use cases")}>
         <div className="view-toggle" role="group" aria-label={t("View")}>
-          {(["tree", "table"] as const).map((v) => (
+          {(["tree", "table", "suggestions"] as const).map((v) => (
             <button
               key={v}
               type="button"
               className={"filter-chip" + (view === v ? " active" : "")}
               aria-pressed={view === v}
-              onClick={() => setParam({ view: v === "tree" ? null : v })}
+              onClick={() => setParam({ view: v === "tree" ? null : v, ls: null })}
             >
-              {v === "tree" ? t("Tree") : t("Table")}
+              {v === "tree" ? t("Tree") : v === "table" ? t("Table") : t("Suggestions")}
             </button>
           ))}
         </div>
         <span className="grow" />
+        {view !== "suggestions" && (
+          <>
         <details className="uc-filter-more" open={filtering || undefined}>
           <summary className="btn btn-sm">
             {t("Filters")}
@@ -376,6 +381,8 @@ export default function UseCases() {
             {t("Clear filters")}
           </button>
         )}
+          </>
+        )}
       </section>
 
       {refMissing && (
@@ -385,6 +392,18 @@ export default function UseCases() {
             {t("Clear filter")}
           </button>
         </div>
+      )}
+
+      {view === "suggestions" && cat.data && (
+        <Suggestions
+          l2s={cat.data.l2s}
+          drivers={cat.data.drivers}
+          sources={cat.data.sources}
+          logSource={Number(params.get("ls")) || null}
+          onLogSource={(id) => setParam({ ls: id ? String(id) : null })}
+          editor={editor}
+          onCreate={setPrefill}
+        />
       )}
 
       {ruleTable && cat.data && !refMissing && (
@@ -622,6 +641,13 @@ export default function UseCases() {
             setEditL1(null);
           }}
           onSaved={refresh}
+        />
+      )}
+      {prefill && (
+        <NewL3Dialog
+          prefill={prefill}
+          onClose={() => setPrefill(null)}
+          onCreated={(code) => navigate(`/usecases/l3/${code}`)}
         />
       )}
       {dialog === "newL3" && selected && (
@@ -1480,10 +1506,32 @@ function NewL2Dialog({
   );
 }
 
-function NewL3Dialog({ l2, onClose, onCreated }: { l2: L2; onClose: () => void; onCreated: (code: string) => void }) {
-  const next = useLoad(() => api.nextL3Code(l2.code), [l2.code]);
+/** What the Suggestions view hands to the new rule form. */
+export interface L3Prefill {
+  name: string;
+  technique: string;
+  techniqueName: string;
+  logSources: string[];
+  /** L2 use cases to choose from; the first is preselected. */
+  choices: { code: string; name: string; hint: string }[];
+}
+
+export function NewL3Dialog({
+  l2: fixedL2,
+  prefill,
+  onClose,
+  onCreated,
+}: {
+  l2?: { code: string };
+  prefill?: L3Prefill;
+  onClose: () => void;
+  onCreated: (code: string) => void;
+}) {
+  const [l2Code, setL2Code] = useState(fixedL2?.code ?? prefill?.choices[0]?.code ?? "");
+  const l2 = { code: l2Code };
+  const next = useLoad(() => (l2Code ? api.nextL3Code(l2Code) : Promise.resolve({ code: "" })), [l2Code]);
   const [code, setCode] = useState<string | null>(null);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(prefill?.name ?? "");
   const [onboarded, setOnboarded] = useState(today()); // issue #27: defaults to today
   const [error, setError] = useState<string | null>(null);
   const value = code ?? next.data?.code ?? "";
@@ -1491,7 +1539,13 @@ function NewL3Dialog({ l2, onClose, onCreated }: { l2: L2; onClose: () => void; 
   async function submit(e: FormEvent) {
     e.preventDefault();
     try {
-      await api.createL3({ code: value, name, lifecycle_status: "onboarding", onboarded_at: onboarded || null });
+      await api.createL3({
+        code: value,
+        name,
+        lifecycle_status: "onboarding",
+        onboarded_at: onboarded || null,
+        ...(prefill ? { attack_techniques: [prefill.technique], log_sources: prefill.logSources } : {}),
+      });
       onCreated(value);
     } catch (err) {
       setError((err as Error).message);
@@ -1499,9 +1553,30 @@ function NewL3Dialog({ l2, onClose, onCreated }: { l2: L2; onClose: () => void; 
   }
 
   return (
-    <Modal title={t("New rule in {code}", { code: l2.code })} open onClose={onClose}>
+    <Modal title={prefill ? t("New rule for {id}", { id: prefill.technique }) : t("New rule in {code}", { code: l2.code })} open onClose={onClose}>
       <form className="stack" onSubmit={submit}>
         <ErrorNote error={error ?? next.error} />
+        {prefill && (
+          <label className="field">
+            {t("L2 use case")}
+            <select
+              className="input"
+              required
+              value={l2Code}
+              onChange={(e) => {
+                setL2Code(e.target.value);
+                setCode(null);
+              }}
+            >
+              {prefill.choices.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.code} · {c.name}
+                  {c.hint ? ` (${c.hint})` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="field">
           {t("Rule ID")}
           <input
@@ -1540,6 +1615,17 @@ function NewL3Dialog({ l2, onClose, onCreated }: { l2: L2; onClose: () => void; 
             onChange={(e) => setOnboarded(e.target.value)}
           />
         </label>
+        {prefill && (
+          <p className="small" style={{ margin: 0 }}>
+            {t("ATT&CK technique: {id} {name}", { id: prefill.technique, name: prefill.techniqueName })}
+            {prefill.logSources.length > 0 && (
+              <>
+                <br />
+                {t("Log sources: {list}", { list: prefill.logSources.join(", ") })}
+              </>
+            )}
+          </p>
+        )}
         <p className="muted small" style={{ margin: 0 }}>
           {t("The rule starts in onboarding. Set metrics, data sources and status on the next page.")}
         </p>

@@ -10,6 +10,8 @@ import {
 } from "../api";
 import { useAuth } from "../auth";
 import { Markdown, MarkdownField } from "../components/Markdown";
+import { DataComponentsEditor, DcBar } from "../components/DataComponents";
+import { DettectImportDialog } from "../components/DettectImport";
 import { ErrorNote, Modal, ShowMore, useLoad, useShowMore } from "../components/ui";
 import { fmtDate } from "../lib/format";
 import { CHECK_HINT, CHECK_LABEL, STATE_CLASS, STATE_LABEL } from "../lib/logSources";
@@ -31,7 +33,10 @@ export default function LogSources() {
   const [q, setQ] = useState("");
   const [verifying, setVerifying] = useState<LogSourceStatus | null>(null);
   const [details, setDetails] = useState<LogSourceStatus | null>(null);
+  const [importing, setImporting] = useState(false);
   const rows = useLoad(() => api.logSourceStatuses(days), [days]);
+  const catalogue = useLoad(() => api.dataComponents(), []);
+  const dcTotal = catalogue.data?.groups.reduce((n, g) => n + g.components.length, 0) ?? 0;
   const all = rows.data ?? [];
   const ready = !!rows.data;
   // never verified counts as overdue, like rules
@@ -81,6 +86,13 @@ export default function LogSources() {
             {t("Check log intake, configuration, filtering and responsibilities of each log source at regular intervals.")}
           </div>
         </div>
+        {editor && (
+          <div className="row-actions">
+            <button type="button" className="btn" onClick={() => setImporting(true)}>
+              {t("Import DeTT&CT file")}
+            </button>
+          </div>
+        )}
       </header>
 
       <section className="kpi-grid" aria-label={t("Verification figures")}>
@@ -139,6 +151,7 @@ export default function LogSources() {
               <th>{t("Log source")}</th>
               <th>{t("Owner")}</th>
               <th>{t("Used by")}</th>
+              <th>{t("Data components")}</th>
               <th>{t("Last verified")}</th>
               <th>{t("Due")}</th>
               <th>{t("State")}</th>
@@ -162,6 +175,28 @@ export default function LogSources() {
                     {t("{n} L3 rules", { n: x.rules.length })}
                   </Link>
                   {x.systems.length > 0 && <span className="muted"> · {t("{n} systems", { n: x.systems.length })}</span>}
+                </td>
+                <td data-label={t("Data components")} className="small">
+                  {x.dc_full + x.dc_partial > 0 ? (
+                    <button
+                      type="button"
+                      className="link-btn dc-cell"
+                      title={t("{full} Full · {partial} Partial", { full: x.dc_full, partial: x.dc_partial })}
+                      onClick={() => setDetails(x)}
+                    >
+                      <DcBar full={x.dc_full} partial={x.dc_partial} total={dcTotal} width={90} />
+                      <span>{t("{full} Full · {partial} Partial", { full: x.dc_full, partial: x.dc_partial })}</span>
+                    </button>
+                  ) : (
+                    <button type="button" className="link-btn muted" onClick={() => setDetails(x)}>
+                      {editor ? t("Not mapped yet – map") : t("Not mapped yet")}
+                    </button>
+                  )}
+                  {x.dc_full + x.dc_partial > 0 && (
+                    <div>
+                      <Link to={`/usecases?view=suggestions&ls=${x.id}`}>{t("Suggestions for this source")}</Link>
+                    </div>
+                  )}
                 </td>
                 <td className="date" data-label={t("Last verified")}>
                   {fmtDate(x.last_verified_at)}
@@ -191,7 +226,7 @@ export default function LogSources() {
             ))}
             {ready && !shown.length && (
               <tr className="row-empty">
-                <td colSpan={7} className="muted">
+                <td colSpan={8} className="muted">
                   {all.length ? t("No log source matches the filter.") : t("The log source list is empty. Add log sources under Reference lists.")}
                 </td>
               </tr>
@@ -216,6 +251,7 @@ export default function LogSources() {
           }}
         />
       )}
+      {importing && <DettectImportDialog onClose={() => setImporting(false)} onDone={() => void rows.reload()} />}
     </>
   );
 }
@@ -316,7 +352,7 @@ export function VerifyLogSourceDialog({
   );
 }
 
-/** Owner, interval and the check history of one log source. */
+/** Owner, interval, the ATT&CK data components and the check history of one log source. */
 function LogSourceDialog({
   source,
   editor,
@@ -331,6 +367,7 @@ function LogSourceDialog({
   onVerify: () => void;
 }) {
   const history = useLoad(() => api.logSourceHistory(source.id), [source.id]);
+  const [tab, setTab] = useState<"dc" | "history">("dc");
   const [owner, setOwner] = useState(source.owner);
   const [interval, setIntervalDays] = useState(source.verification_interval_days?.toString() ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -351,7 +388,7 @@ function LogSourceDialog({
 
   const resultLabel: Record<CheckResult, string> = { ok: t("OK"), issues: t("Issues"), na: t("n/a") };
   return (
-    <Modal title={source.name} open onClose={onClose}>
+    <Modal title={source.name} open onClose={onClose} xl>
       <div className="stack">
         <p className="small muted" style={{ margin: 0 }}>
           <span className={STATE_CLASS[source.status]}>{STATE_LABEL[source.status]}</span>{" "}
@@ -408,7 +445,32 @@ function LogSourceDialog({
             </div>
           )}
         </form>
-        <h3 className="h-sm ls-history-head">{t("Check history")}</h3>
+        <div className="tabs" role="tablist" aria-label={t("Log source")}>
+          {(
+            [
+              ["dc", t("Data components")],
+              ["history", t("Check history")],
+            ] as const
+          ).map(([k, label]) => (
+            <button
+              key={k}
+              id={`ls-tab-${k}`}
+              type="button"
+              role="tab"
+              aria-selected={tab === k}
+              aria-controls={`ls-panel-${k}`}
+              className={"tab" + (tab === k ? " active" : "")}
+              onClick={() => setTab(k)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {/* Both panels stay mounted: switching tabs keeps unsaved data component changes. */}
+        <div id="ls-panel-dc" role="tabpanel" aria-labelledby="ls-tab-dc" hidden={tab !== "dc"}>
+          <DataComponentsEditor source={source} editor={editor} onSaved={onSaved} />
+        </div>
+        <div id="ls-panel-history" role="tabpanel" aria-labelledby="ls-tab-history" hidden={tab !== "history"} className="stack-sm">
         <ErrorNote error={history.error} />
         {history.data && !history.data.length && <p className="muted small">{t("Not verified yet.")}</p>}
         <ul className="ls-history">
@@ -436,6 +498,7 @@ function LogSourceDialog({
             </li>
           ))}
         </ul>
+        </div>
       </div>
     </Modal>
   );

@@ -26,7 +26,9 @@ from app.api.deps import DB, SettingsDep
 from app.models import (
     LOG_SOURCE_CHECKS,
     AppSetting,
+    DataComponentLevel,
     L3UseCase,
+    LogSourceDataComponent,
     LogSourceProfile,
     LogSourceVerification,
     ReferenceItem,
@@ -97,6 +99,10 @@ class LogSourceStatusOut(BaseModel):
     issues_at: date | None
     rules: list[str]
     systems: list[str]
+    # ATT&CK data components the log source delivers (app/datacomponents.py)
+    dc_full: int = 0
+    dc_partial: int = 0
+    dc_preset: str | None = None
 
 
 class LogSourceSettings(BaseModel):
@@ -153,6 +159,12 @@ def statuses(db, fallback_days: int, window: int = 30) -> list[LogSourceStatusOu
     ):
         rules.setdefault(item_id, []).append(code)
     systems = interviews.log_source_users(db)
+    dc_counts: dict[int, list[int]] = {}
+    for item_id, level in db.execute(
+        select(LogSourceDataComponent.item_id, LogSourceDataComponent.level)
+    ):
+        c = dc_counts.setdefault(item_id, [0, 0])
+        c[0 if level == DataComponentLevel.full else 1] += 1
     out = []
     for i in items:
         p = profiles.get(i.id)
@@ -191,6 +203,9 @@ def statuses(db, fallback_days: int, window: int = 30) -> list[LogSourceStatusOu
                 issues_at=issues_at,
                 rules=sorted(rules.get(i.id, [])),
                 systems=sorted(systems.get(i.id, [])),
+                dc_full=dc_counts.get(i.id, [0, 0])[0],
+                dc_partial=dc_counts.get(i.id, [0, 0])[1],
+                dc_preset=p.dc_preset if p else None,
             )
         )
     return out
