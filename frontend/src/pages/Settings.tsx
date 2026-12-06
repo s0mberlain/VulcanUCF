@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { api, type RuleNameSettings } from "../api";
+import { api, type AttackInfo, type RuleNameSettings } from "../api";
 import { useAuth } from "../auth";
 import { ErrorNote, useLoad, useUnsavedGuard } from "../components/ui";
 import { fmtDate, fmtSize } from "../lib/format";
@@ -199,6 +199,7 @@ export default function Settings() {
       </form>
 
       <LogSourceIntervalCard />
+      <AttackDataCard />
       <EvidenceStorageCard />
     </>
   );
@@ -286,6 +287,138 @@ function LogSourceIntervalCard() {
       <p className="small muted" style={{ margin: 0 }}>
         {t("Default for all log sources; a log source can have its own interval on the log source verification page.")}
       </p>
+    </section>
+  );
+}
+
+/** Where the MITRE ATT&CK data comes from: bundled and updated by file import, or online. */
+function AttackDataCard() {
+  const info = useLoad(() => api.attackInfo());
+  const [file, setFile] = useState<File | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState<null | "mode" | "import" | "check">(null);
+  const i = info.data;
+
+  async function run(kind: "mode" | "import" | "check", fn: () => Promise<AttackInfo>, done: string) {
+    setBusy(kind);
+    setError(null);
+    setNotice(null);
+    try {
+      info.setData(await fn());
+      setNotice(done);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const sourceLabel = (s: AttackInfo["source"]) =>
+    s === "bundled" ? t("bundled with the app") : s === "online" ? t("downloaded from MITRE") : t("imported from a file");
+  return (
+    <section className="card stack-sm" id="attack" aria-labelledby="attack-h">
+      <h2 id="attack-h">{t("MITRE ATT&CK data")}</h2>
+      <ErrorNote error={error ?? info.error} />
+      {i && (
+        <>
+          <p style={{ margin: 0 }}>
+            {t("In use: ATT&CK data of {date}, {source}; {n} techniques, {d} data components.", {
+              date: i.version,
+              source: sourceLabel(i.source),
+              n: i.techniques,
+              d: i.data_components,
+            })}
+            {i.stored_at && (
+              <span className="small muted">
+                {" "}
+                {t("Stored on {date} by {user}.", { date: fmtDate(i.stored_at), user: i.stored_by ?? "–" })}
+              </span>
+            )}
+          </p>
+          <div className="attack-radio" role="radiogroup" aria-label={t("Source of the ATT&CK data")}>
+            <label className="result-choice">
+              <input
+                type="radio"
+                name="attack-mode"
+                checked={i.mode === "offline"}
+                disabled={!!busy}
+                onChange={() => void run("mode", () => api.setAttackMode("offline"), t("Saved."))}
+              />
+              <span>
+                <strong>{t("Offline")}</strong>
+                <span className="small muted block">
+                  {t("Uses the data bundled with the app (of {date}). Update it by importing the enterprise-attack.json file from MITRE.", {
+                    date: i.bundled_version,
+                  })}
+                </span>
+              </span>
+            </label>
+            <label className="result-choice">
+              <input
+                type="radio"
+                name="attack-mode"
+                checked={i.mode === "online"}
+                disabled={!!busy}
+                onChange={() => void run("mode", () => api.setAttackMode("online"), t("Saved."))}
+              />
+              <span>
+                <strong>{t("Online")}</strong>
+                <span className="small muted block">
+                  {t("Checks MITRE's GitHub repository once a day and uses a newer release. The server needs access to {url}.", {
+                    url: new URL(i.url).host,
+                  })}
+                </span>
+              </span>
+            </label>
+          </div>
+          {i.mode === "online" && (
+            <div className="row-actions start">
+              <span className="small muted">
+                {i.last_check
+                  ? t("Last check {date}.", { date: fmtDate(i.last_check) })
+                  : t("Not checked yet.")}
+                {i.last_error && <span className="text-poor"> {i.last_error}</span>}
+              </span>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={!!busy}
+                onClick={() => void run("check", () => api.checkAttackOnline(), t("Check done."))}
+              >
+                {busy === "check" ? t("Checking…") : t("Check now")}
+              </button>
+            </div>
+          )}
+          <div className="row-actions start">
+            <label className="field">
+              {t("Import ATT&CK data (enterprise-attack.json, STIX 2.1)")}
+              <input
+                className="input"
+                type="file"
+                accept=".json,.gz,application/json"
+                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              />
+            </label>
+            <button
+              type="button"
+              className="btn"
+              disabled={!file || !!busy}
+              onClick={() => file && void run("import", () => api.importAttack(file), t("ATT&CK data imported."))}
+            >
+              {busy === "import" ? t("Importing…") : t("Import")}
+            </button>
+          </div>
+          {notice && (
+            <span className="saved-tick" role="status">
+              {notice}
+            </span>
+          )}
+          <p className="small muted" style={{ margin: 0 }}>
+            {t("Imported or downloaded data replaces the bundled data only while it is newer. Coverage, the technique picker and the use case suggestions use it.")}
+          </p>
+        </>
+      )}
     </section>
   );
 }

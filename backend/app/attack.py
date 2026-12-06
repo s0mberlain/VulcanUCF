@@ -14,8 +14,23 @@ DATA = Path(__file__).parent / "attack_data" / "enterprise.json"
 
 
 @lru_cache
-def data() -> dict:
+def bundled() -> dict:
+    """The ATT&CK data shipped with the app."""
     return json.loads(DATA.read_text())
+
+
+# Data imported by an admin or fetched online (app/attack_store.py); None = the bundled data.
+_override: dict | None = None
+
+
+def use(d: dict | None) -> None:
+    """Switch the data in use (None = back to the bundled data)."""
+    global _override
+    _override = d
+
+
+def data() -> dict:
+    return _override or bundled()
 
 
 def status(tid: str) -> tuple[str, str | None]:

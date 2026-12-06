@@ -489,7 +489,144 @@ export interface LogSourceStatus {
   issues_at: string | null;
   rules: string[];
   systems: string[];
+  dc_full: number;
+  dc_partial: number;
+  dc_preset: string | null;
 }
+
+// ---------------------------------------------------------------- ATT&CK data components (use case suggestions)
+export type DcLevel = "full" | "partial";
+export type DcOrigin = "manual" | "preset" | "dettect";
+export interface DataComponent {
+  id: string;
+  name: string;
+  description: string;
+  group: string;
+}
+export interface DataComponentCatalogue {
+  version: string;
+  groups: { name: string; components: DataComponent[] }[];
+}
+export interface DcPreset {
+  key: string;
+  name: string;
+  hint: string;
+  platforms: string[];
+  levels: Record<string, DcLevel>;
+}
+export interface DcMappingRow {
+  component: string;
+  level: DcLevel;
+  note: string;
+  origin: DcOrigin;
+  updated_by?: string | null;
+  updated_at?: string | null;
+}
+export interface DcMapping {
+  log_source_id: number;
+  preset: string | null;
+  components: DcMappingRow[];
+}
+export interface AttackInfo {
+  mode: "offline" | "online";
+  version: string;
+  source: "bundled" | "import" | "online";
+  stored_at: string | null;
+  stored_by: string | null;
+  bundled_version: string;
+  techniques: number;
+  data_components: number;
+  last_check: string | null;
+  last_error: string | null;
+  url: string;
+}
+export interface UnlockOption {
+  kind: "raise" | "new";
+  log_source_id: number | null;
+  label: string;
+  preset: string;
+  from_level: DcLevel | "none";
+  level: DcLevel;
+}
+export interface SuggestionRule {
+  code: string;
+  name: string;
+  status: Lifecycle;
+  l2: string;
+  failed: { outcome: string; at: string; test_id: number; title: string } | null;
+}
+export interface Suggestion {
+  id: string;
+  name: string;
+  parent_name: string | null;
+  tactics: string[];
+  platforms: string[];
+  components: {
+    id: string;
+    name: string;
+    group: string;
+    level: DcLevel | "none";
+    sources: { id: number; name: string; level: DcLevel; note: string }[];
+  }[];
+  full: number;
+  partial: number;
+  total: number;
+  points: number;
+  coverage: number;
+  rules: SuggestionRule[];
+  state: "suggest" | "covered" | "unproven";
+  failed_rule: SuggestionRule | null;
+  l2: { code: string; name: string } | null;
+  closest: { code: string; name: string }[];
+  estimated: boolean;
+  risk: number | null;
+  risk_used: number;
+  drivers: string[];
+  actors: string[];
+  boost: number;
+  score: number;
+  unlock: { component: string; options: UnlockOption[] }[];
+}
+export interface SuggestionsOut {
+  platforms: string[];
+  log_sources: { id: number; name: string; mapped: number }[];
+  techniques: Suggestion[];
+  attack: AttackInfo;
+}
+export interface DettectEntry {
+  product: string;
+  component: string;
+  component_name: string;
+  quality: number;
+  level: DcLevel | "none";
+  applicable_to: string;
+  comment: string;
+}
+export interface DettectPreview {
+  file: string;
+  name: string;
+  version: string;
+  entries: DettectEntry[];
+  unknown: string[];
+  products: { product: string; entries: number; log_source_id: number | null }[];
+}
+export interface DettectPlanRow {
+  key: string;
+  log_source_id: number;
+  log_source: string;
+  component: string;
+  component_name: string;
+  imported: { level: DcLevel; note: string };
+  mine?: { level: DcLevel; note: string };
+}
+export interface DettectPlan {
+  new: DettectPlanRow[];
+  identical: DettectPlanRow[];
+  conflicts: DettectPlanRow[];
+  skipped: number;
+}
+export type DettectChoice = "mine" | "theirs" | "higher";
+
 export interface LogSourceVerification {
   id: number;
   verified_at: string;
@@ -1271,6 +1408,17 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return data as T;
 }
 
+/** POST one file as multipart form data. */
+async function upload<T>(path: string, file: File): Promise<T> {
+  const fd = new FormData();
+  fd.append("file", file);
+  changes++;
+  const res = await fetch(path, { method: "POST", body: fd, credentials: "same-origin" });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(res.status, detailMessage(data) ?? `${res.status} ${res.statusText}`, data);
+  return data as T;
+}
+
 function detailMessage(data: unknown): string | null {
   if (!data || typeof data !== "object" || !("detail" in data)) return null;
   const d = (data as { detail: unknown }).detail;
@@ -1344,6 +1492,43 @@ export const api = {
     id: number,
     body: { checks: Record<LogSourceCheck, { result: CheckResult; note: string }>; note: string; verified_at?: string },
   ) => request<LogSourceVerification>("POST", `/api/log-sources/${id}/verify`, body),
+  dataComponents: () => request<DataComponentCatalogue>("GET", "/api/attack/data-components"),
+  dcPresets: () => request<DcPreset[]>("GET", "/api/attack/data-components/presets"),
+  logSourceDc: (id: number) => request<DcMapping>("GET", `/api/log-sources/${id}/data-components`),
+  saveLogSourceDc: (id: number, body: { preset: string | null; components: DcMappingRow[] }) =>
+    request<DcMapping>("PUT", `/api/log-sources/${id}/data-components`, body),
+  suggestions: (platforms: string[], logSource: number | null) => {
+    const q = new URLSearchParams();
+    platforms.forEach((p) => q.append("platform", p));
+    if (logSource) q.set("log_source", String(logSource));
+    return request<SuggestionsOut>("GET", `/api/attack/suggestions?${q}`);
+  },
+  dettectPreview: (file: File) => upload<DettectPreview>("/api/log-sources/dettect/preview", file),
+  dettectPlan: (body: { entries: DettectEntry[]; assign: Record<string, number | null> }) =>
+    request<DettectPlan>("POST", "/api/log-sources/dettect/plan", body),
+  dettectApply: (body: {
+    entries: DettectEntry[];
+    assign: Record<string, number | null>;
+    choices: Record<string, DettectChoice>;
+    file: string;
+  }) => request<{ written: number; added: number; identical_skipped: number; conflicts_taken: number; unassigned_skipped: number }>(
+    "POST",
+    "/api/log-sources/dettect/apply",
+    body,
+  ),
+  attackInfo: () => request<AttackInfo>("GET", "/api/settings/attack"),
+  setAttackMode: (mode: AttackInfo["mode"]) => request<AttackInfo>("PUT", "/api/settings/attack", { mode }),
+  importAttack: async (file: File) => {
+    // The STIX bundle (about 50 MB) is compressed in the browser to stay under the upload limit.
+    let body: Blob = file;
+    let name = file.name;
+    if (typeof CompressionStream !== "undefined" && !name.endsWith(".gz")) {
+      body = await new Response(file.stream().pipeThrough(new CompressionStream("gzip"))).blob();
+      name += ".gz";
+    }
+    return upload<AttackInfo>("/api/settings/attack/import", new File([body], name));
+  },
+  checkAttackOnline: () => request<AttackInfo>("POST", "/api/settings/attack/check"),
   logSourceHistory: (id: number) => request<LogSourceVerification[]>("GET", `/api/log-sources/${id}/verifications`),
   logSourceProfile: (id: number, body: { owner: string; verification_interval_days: number | null }) =>
     request<LogSourceStatus>("PUT", `/api/log-sources/${id}/profile`, body),
