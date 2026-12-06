@@ -510,6 +510,35 @@ class LogSourceProfile(Base):
     verification_interval_days: Mapped[int | None] = mapped_column(Integer)
     last_verified_at: Mapped[date | None] = mapped_column(Date)
     last_verified_by: Mapped[str | None] = mapped_column(String(64))
+    # key of the data component preset last applied (app/datacomponents.py PRESETS)
+    dc_preset: Mapped[str | None] = mapped_column(String(32))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+
+class DataComponentLevel(enum.StrEnum):
+    full = "full"
+    partial = "partial"
+
+
+class LogSourceDataComponent(Base):
+    """An ATT&CK data component (DCxxxx) a log source delivers, fully or partly. A component the
+    log source does not deliver has no row."""
+
+    __tablename__ = "log_source_data_components"
+
+    item_id: Mapped[int] = mapped_column(
+        ForeignKey("reference_items.id", ondelete="CASCADE"), primary_key=True
+    )
+    component: Mapped[str] = mapped_column(String(16), primary_key=True)
+    level: Mapped[DataComponentLevel] = mapped_column(
+        _enum(DataComponentLevel, "data_component_level")
+    )
+    note: Mapped[str] = mapped_column(Text, default="")
+    # manual | preset | dettect: where the value came from
+    origin: Mapped[str] = mapped_column(String(16), default="manual")
+    updated_by: Mapped[str] = mapped_column(String(64))
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
     )

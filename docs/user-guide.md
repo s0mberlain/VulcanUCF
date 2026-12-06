@@ -26,6 +26,8 @@ All screenshots use generated demo data with made-up names.
    - [Keep the rule configuration under version control](#keep-the-rule-configuration-under-version-control)
    - [Verify a rule](#verify-a-rule)
    - [Verify log sources](#verify-log-sources)
+   - [Data components of log sources](#data-components-of-log-sources)
+   - [Use case suggestions](#use-case-suggestions)
    - [Link drivers](#link-drivers)
    - [Edit several use cases at once](#edit-several-use-cases-at-once)
    - [Track work with tasks](#track-work-with-tasks)
@@ -370,6 +372,61 @@ set the default interval under **Settings → Log source verification**.
 
 When a log source is overdue or its last check found issues, every rule that uses it shows a
 warning on its page, and its chip is marked with ⚠ in the rule tables. Rule scores do not change.
+
+### Data components of log sources
+
+What a log source delivers is described with MITRE ATT&CK **data components** (such as *Process
+Creation* or *User Account Authentication*). Click the name of a log source and open the **Data
+components** tab:
+
+- The components are grouped by their former ATT&CK data source and can be searched and filtered
+  (*Full or Partial*, *None*, *Changed*).
+- Set each component to **Full** (all needed fields on all relevant systems), **Partial** (some
+  systems or fields; counts half) or **None**, with an optional note such as which systems are
+  covered.
+- **Start from preset…** applies the typical values of a kind of log source (Sysmon, Windows
+  Security, EDR, Linux auditd, Entra ID, CloudTrail, firewall, proxy, DNS and more). It shows the
+  changes first and can either only fill components that are *None* or replace all values. Every
+  value stays editable.
+- Changes stay in a draft until you click **Save mapping**; the change is recorded in the audit
+  log. Admins and analysts can edit, the other roles can read.
+
+The **Data components** column of the log source table shows the share of Full and Partial
+components and links to the suggestions for that source.
+
+**Import DeTT&CT file** reads a DeTT&CT data source administration file (YAML). You assign each
+product in the file to a log source (products with the same name are assigned already), then merge:
+new values are added, identical ones skipped, and for each conflict you keep your value, take the
+imported one or keep the higher one (also as a bulk choice). Data quality 3 or more counts as Full,
+1 to 2.9 as Partial. Nothing is written before you click **Import**, and the import is audit-logged.
+The same import is on the **Import / Export** page.
+
+### Use case suggestions
+
+**Use cases → Suggestions** lists the ATT&CK techniques your log sources can see, ranked by:
+
+score = data coverage × risk level ÷ 5 × (1 + driver boost) × 100
+
+- *Data coverage* is the share of the data components the technique needs (for the chosen
+  platforms) that a log source delivers; Partial counts half.
+- The *risk level* comes from the L2 use case the technique is mapped to: the L2 use case of an
+  existing rule with that technique, otherwise the closest L2 use case by tactic (shown as
+  *Unmapped* with the closest matches). Without a risk level, 3 is used.
+- The *driver boost* is 10 % per linked business or compliance driver, at most 50 %, as on the
+  Priorities page.
+
+Techniques that already have a rule are marked **Already covered** and listed last. When the data is
+there but the latest test of a rule for the technique was *Not detected* or *Logged only*, the
+technique shows **Data present, detection unproven** and links to the rule.
+
+Filter by platform (remembered in your browser; *PRE* is off by default), threat driver (by default
+techniques linked to any of your drivers or threat actors) and log source. Click a technique to see
+which log source delivers each component and why it is ranked there. **Create use case** opens the
+new rule form with the technique, the suggested L2 use case and the log sources filled in.
+
+The **Gaps** view lists techniques with risk 4 or more (after the driver boost) that have no rule
+yet, with the missing or partial data components and which log source (an existing one raised to its
+preset, or a new kind of log source) would deliver them.
 
 ### Link drivers
 
@@ -788,6 +845,11 @@ on a sub-technique also counts for its parent. Click a technique to see its rule
 - The MaGMa catalogue uses 2017 technique IDs, many of which were later revoked. The page lists
   outdated IDs; an admin replaces revoked IDs by their successor with **Review update**. Deprecated
   IDs without a successor must be mapped by hand on the rule.
+
+Admins choose where the ATT&CK data comes from under **Settings → MITRE ATT&CK data**: **Offline**
+uses the bundled data, which an admin updates by importing MITRE's `enterprise-attack.json`;
+**Online** checks MITRE's GitHub repository once a day. Newer data replaces the bundled data; the
+version in use is shown on the suggestions page.
 
 ---
 

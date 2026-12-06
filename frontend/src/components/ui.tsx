@@ -130,12 +130,15 @@ export function Modal({
   onClose,
   children,
   wide,
+  xl,
 }: {
   title: string;
   open: boolean;
   onClose: () => void;
   children: ReactNode;
   wide?: boolean;
+  /** Wider still, for editors with many rows (data components). */
+  xl?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -155,7 +158,7 @@ export function Modal({
   return createPortal(
     <dialog
       ref={ref}
-      className={"modal" + (wide ? " modal-wide" : "")}
+      className={"modal" + (xl ? " modal-xl" : wide ? " modal-wide" : "")}
       aria-labelledby={id}
       onClose={onClose}
       onCancel={onClose}

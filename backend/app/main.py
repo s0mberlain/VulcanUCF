@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 from swagger_ui_bundle import swagger_ui_path
 
-from app import __version__, gitsync
+from app import __version__, attack_store, gitsync
 from app import snapshots as snapshot_jobs
 from app.api import (
     admin,
@@ -24,6 +24,7 @@ from app.api import (
     bulk,
     business,
     configs,
+    datacomponents_api,
     evidence,
     gitsync_api,
     integrations,
@@ -121,12 +122,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         if settings.auto_migrate:
             scheduler.start()
+        try:
+            with session_factory() as db:
+                attack_store.load(db)
+        except Exception:
+            logging.getLogger(__name__).exception("Could not load stored ATT&CK data")
+        attack_updater = attack_store.Updater(session_factory)
+        if settings.auto_migrate:
+            attack_updater.start()
         if settings.git_enabled:
             gitsync.request(session_factory, settings)
         poller = gitsync.Poller(session_factory, settings)
         poller.start()
         yield
         poller.stop()
+        attack_updater.stop()
         scheduler.stop()
         engine.dispose()
 
@@ -225,6 +235,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         purple.router,
         rounds.router,
         tasks.router,
+        datacomponents_api.router,
         log_sources.router,
     ):
         api.include_router(r)

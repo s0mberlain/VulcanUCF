@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, type GitStatus, type ImportReport } from "../api";
 import { useAuth } from "../auth";
+import { DettectImportDialog } from "../components/DettectImport";
 import { confirmDialog, ErrorNote, useLoad } from "../components/ui";
 import { fmtTime } from "../lib/format";
 import { t } from "../i18n";
@@ -201,6 +202,7 @@ export default function ImportExport() {
         <p className="form-notice">{t("Import is not available for your role.")}</p>
       )}
 
+      {editor && <DettectCard />}
       {can("admin") && <GitCard />}
       {can("admin") && <DemoCard />}
     </>
@@ -405,6 +407,25 @@ function DemoCard() {
           </button>
         </div>
       )}
+    </section>
+  );
+}
+
+/** DeTT&CT data source administration file: data components per log source. */
+function DettectCard() {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="card stack-sm" aria-labelledby="dt-h">
+      <h2 id="dt-h">{t("Import DeTT&CT data sources")}</h2>
+      <p className="small muted" style={{ margin: 0 }}>
+        {t("Reads a DeTT&CT data source administration file (YAML) and merges its data components into the log sources. You assign each product to a log source and choose per conflict before anything is written.")}
+      </p>
+      <div className="row-actions start">
+        <button type="button" className="btn" onClick={() => setOpen(true)}>
+          {t("Import DeTT&CT file")}
+        </button>
+      </div>
+      {open && <DettectImportDialog onClose={() => setOpen(false)} onDone={() => undefined} />}
     </section>
   );
 }
