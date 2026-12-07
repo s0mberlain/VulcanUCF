@@ -586,6 +586,16 @@ export interface Suggestion {
   boost: number;
   score: number;
   unlock: { component: string; options: UnlockOption[] }[];
+  /** Set aside by the team (issue #96); only on techniques without a rule. */
+  snooze: SuggestionSnooze | null;
+}
+export interface SuggestionSnooze {
+  technique: string;
+  /** null: not applicable, no end date */
+  until: string | null;
+  reason: string;
+  by: string;
+  at: string;
 }
 export interface SuggestionsOut {
   platforms: string[];
@@ -1503,6 +1513,9 @@ export const api = {
     if (logSource) q.set("log_source", String(logSource));
     return request<SuggestionsOut>("GET", `/api/attack/suggestions?${q}`);
   },
+  snoozeSuggestion: (technique: string, body: { until: string | null; reason: string }) =>
+    request<SuggestionSnooze>("PUT", `/api/attack/suggestions/${enc(technique)}/snooze`, body),
+  wakeSuggestion: (technique: string) => request<void>("DELETE", `/api/attack/suggestions/${enc(technique)}/snooze`),
   dettectPreview: (file: File) => upload<DettectPreview>("/api/log-sources/dettect/preview", file),
   dettectPlan: (body: { entries: DettectEntry[]; assign: Record<string, number | null> }) =>
     request<DettectPlan>("POST", "/api/log-sources/dettect/plan", body),

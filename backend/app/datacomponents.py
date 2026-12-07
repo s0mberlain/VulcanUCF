@@ -25,6 +25,7 @@ only"; suggest = no rule yet.
 
 from collections import defaultdict
 from dataclasses import dataclass, field
+from datetime import date
 
 import yaml
 from sqlalchemy import select
@@ -40,6 +41,7 @@ from app.models import (
     LogSourceProfile,
     ReferenceItem,
     RefKind,
+    SuggestionSnooze,
     TestCase,
     TestOutcome,
     TestRule,
@@ -598,6 +600,40 @@ def _unlock(dc: str, current: str, platforms: set[str], sources, profiles, maps)
     return out
 
 
+def _rules_for(tid: str, ctx: Context) -> list:
+    """Rules on the technique or on its parent technique, once each."""
+    rules = ctx.rules_by_tech.get(tid, []) + [
+        r for r in ctx.rules_by_tech.get(attack.parent(tid), []) if attack.parent(tid) != tid
+    ]
+    return list({r.code: r for r in rules}.values())
+
+
+def has_rule(db: Session, tid: str) -> bool:
+    return bool(_rules_for(tid, _context(db)))
+
+
+def snoozes(db: Session, today: date | None = None) -> dict[str, dict]:
+    """Active snoozes (issue #96) by current technique ID. Expired ones (until before or on
+    today) are left out; a snooze on a revoked ID follows its replacement, one on a deprecated
+    or unknown ID is ignored."""
+    today = today or date.today()
+    out: dict[str, dict] = {}
+    for z in db.scalars(select(SuggestionSnooze)):
+        if z.until is not None and z.until <= today:
+            continue
+        tid = attack.resolve(z.technique)
+        if tid is None:
+            continue
+        out[tid] = {
+            "technique": z.technique,
+            "until": z.until.isoformat() if z.until else None,
+            "reason": z.reason,
+            "by": z.created_by,
+            "at": as_utc(z.created_at).isoformat(),
+        }
+    return out
+
+
 def suggestions(db: Session, platforms: list[str] | None, log_source_id: int | None) -> dict:
     d = attack.data()
     dcs = components()
@@ -615,6 +651,7 @@ def suggestions(db: Session, platforms: list[str] | None, log_source_id: int | N
         for dc, row in maps.get(s.id, {}).items():
             best[dc].append((row.level.value, s.id, row.note))
     ctx = _context(db)
+    snoozed = snoozes(db)
     out = []
     for tid, tech in d["techniques"].items():
         tplats = set(tech.get("platforms", []))
@@ -643,10 +680,7 @@ def suggestions(db: Session, platforms: list[str] | None, log_source_id: int | N
             )
         points = full + partial / 2
         coverage = points / len(need)
-        rules = ctx.rules_by_tech.get(tid, []) + [
-            r for r in ctx.rules_by_tech.get(attack.parent(tid), []) if attack.parent(tid) != tid
-        ]
-        rules = list({r.code: r for r in rules}.values())
+        rules = _rules_for(tid, ctx)
         mapped, closest = _map_l2(tid, tech["tactics"], ctx)
         ref = ctx.l2s.get(mapped or (closest[0] if closest else ""), None)
         risk = ref.risk if ref and ref.risk else None
@@ -698,6 +732,8 @@ def suggestions(db: Session, platforms: list[str] | None, log_source_id: int | N
                 "boost": boost,
                 "score": round(coverage * (risk or DEFAULT_RISK) / 5 * boost * 100, 1),
                 "unlock": unlock,
+                # only a technique without a rule counts as snoozed
+                "snooze": snoozed.get(tid) if not rules else None,
             }
         )
     out.sort(key=lambda x: (-x["score"], x["id"]))

@@ -1812,6 +1812,8 @@ input, select, textarea, progress { accent-color: var(--c-accent); }
 .cov-num { font-variant-numeric: tabular-nums; font-weight: 600; }
 .rank { font-family: var(--font-mono); color: var(--c-faint); }
 .tech-idc { font-family: var(--font-mono); font-size: 12px; color: var(--c-muted); }
+a.tech-link { color: var(--c-accent); text-decoration: none; }
+a.tech-link:hover, a.tech-link:focus-visible { text-decoration: underline; }
 .boost { font-size: 12px; color: var(--c-accent-hover); font-weight: 600; }
 .pill-unproven { background: var(--c-poor-soft); color: var(--c-poor-ink); }
 .sg-detail-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 20px; padding: 14px 4px 10px; }

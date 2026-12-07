@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { api, type AttackCoverage, type AttackTech, type RemapResult } from "../api";
 import { useAuth } from "../auth";
 import { ErrorNote, Modal, useLoad } from "../components/ui";
+import { attackUrl } from "../lib/attack";
 import { pct } from "../lib/format";
 import { t } from "../i18n";
 
@@ -33,6 +34,23 @@ export default function AttackPage() {
   const [q, setQ] = useState("");
   const [remapOpen, setRemapOpen] = useState(false);
   const c = cov.data;
+  const [params] = useSearchParams();
+  const wanted = params.get("t");
+
+  // ?t=T1003.001 (from the Suggestions view) selects that technique and scrolls to it.
+  useEffect(() => {
+    if (!c || !wanted) return;
+    for (const tac of c.tactics)
+      for (const x of tac.techniques) {
+        const hit = x.id === wanted ? x : x.subs.find((s) => s.id === wanted);
+        if (!hit) continue;
+        setSel(hit);
+        requestAnimationFrame(() =>
+          document.querySelector(`[data-tech="${x.id}"]`)?.scrollIntoView({ block: "nearest", inline: "center" }),
+        );
+        return;
+      }
+  }, [c, wanted]);
 
   const query = q.trim().toLowerCase();
   const match = (tt: AttackTech) =>
@@ -179,7 +197,8 @@ export default function AttackPage() {
                     <button
                       type="button"
                       key={x.id}
-                      className={`tech tt-${level(x)}` + (sel?.id === x.id ? " sel" : "")}
+                      data-tech={x.id}
+                      className={`tech tt-${level(x)}` + (sel?.id === x.id || sel?.id.startsWith(`${x.id}.`) ? " sel" : "")}
                       onClick={() => setSel(x)}
                       title={`${x.id} ${x.name}${x.rules.length ? ` · ${t("{n} rule(s)", { n: x.rules.length })}` : ""}`}
                     >
@@ -236,7 +255,7 @@ function TechNumbers({ tt }: { tt: AttackTech }) {
 }
 
 function TechDetail({ tt, onPick }: { tt: AttackTech; onPick: (tt: AttackTech) => void }) {
-  const url = `https://attack.mitre.org/techniques/${tt.id.replace(".", "/")}/`;
+  const url = attackUrl(tt.id);
   return (
     <>
       <div className="stack-xs">
