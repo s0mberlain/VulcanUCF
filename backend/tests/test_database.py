@@ -175,3 +175,57 @@ def test_migration_0014_converts_yaml_configs_to_json(db_url):
         n_b = db.scalar(select(func.count()).where(ConfigCommit.l3_id == b_id))
         assert n_b == 1  # JSON already: nothing added
     engine.dispose()
+
+
+def test_sqlite_table_rebuild_keeps_linked_rows(db_url):
+    """A batch migration rebuilds a table on SQLite (copy, DROP, rename). With foreign keys on,
+    the DROP fired ON DELETE CASCADE and wiped the rows linked to it (verifications, config
+    history, reference links of every rule when 0013 rebuilt l3_use_cases). Migrations now run
+    with foreign keys off; rebuilding l3_use_cases must keep them."""
+    from datetime import date
+
+    from alembic import command
+    from sqlalchemy import text
+
+    from app import configs
+    from app.models import Verification, VerificationResult
+    from app.startup import alembic_config, migration_connection
+
+    s = Settings(database_url=db_url, admin_password="admin-password-123", snapshot_schedule="off")
+    engine = make_engine(db_url)
+    factory = sessionmaker(bind=engine, expire_on_commit=False)
+    initialize(engine, factory, s)
+    with factory() as db:
+        rule = db.scalars(select(L3UseCase).order_by(L3UseCase.id)).first()
+        configs.make_commit(db, rule, '{"a": 1}\n', "First", "x")
+        db.add(
+            Verification(
+                l3_id=rule.id,
+                verified_at=date.today(),
+                username="x",
+                result=VerificationResult.ok,
+                note="n",
+            )
+        )
+        db.commit()
+
+    def counts() -> tuple[int, int]:
+        with engine.connect() as conn:
+            return (
+                conn.scalar(text("SELECT count(*) FROM config_commits")),
+                conn.scalar(text("SELECT count(*) FROM verifications")),
+            )
+
+    before = counts()
+    assert before[0] >= 1 and before[1] >= 1
+    cfg = alembic_config(str(engine.url.render_as_string(hide_password=False)))
+    with migration_connection(engine) as conn:
+        cfg.attributes["connection"] = conn
+        command.downgrade(cfg, "0012")  # 0013's downgrade rebuilds l3_use_cases
+    assert counts() == before
+    migrate(engine)  # and 0013's upgrade rebuilds it again
+    assert counts() == before
+    with engine.connect() as conn:  # connections handed out afterwards enforce foreign keys
+        if conn.dialect.name == "sqlite":
+            assert conn.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
+    engine.dispose()
