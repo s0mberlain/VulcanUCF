@@ -22,6 +22,7 @@ from app.models import (
     ReferenceItem,
     Role,
     StrideMapping,
+    SuggestionSnooze,
     System,
     SystemLink,
     Verification,
@@ -221,6 +222,10 @@ def export_json(_: Reader, db: DB) -> dict:
             }
             for s in db.scalars(select(System).order_by(System.name))
         ],
+        # use case suggestions set aside (#96); until null = not applicable
+        "suggestion_snoozes": rows(
+            SuggestionSnooze, "technique", "until", "reason", "created_by", "created_at"
+        ),
     }
 
 

@@ -544,6 +544,20 @@ class LogSourceDataComponent(Base):
     )
 
 
+class SuggestionSnooze(Base):
+    """A use case suggestion (ATT&CK technique) set aside for the whole team (issue #96): until a
+    date (postponed, it comes back by itself) or, without a date, as not applicable. An expired
+    row is ignored when read."""
+
+    __tablename__ = "suggestion_snoozes"
+
+    technique: Mapped[str] = mapped_column(String(16), primary_key=True)
+    until: Mapped[date | None] = mapped_column(Date)
+    reason: Mapped[str] = mapped_column(Text)
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class LogSourceVerification(Base):
     """One check of a log source: intake, configuration, filtering and responsibilities, each
     ok / issues / n/a with a note. Only a check without issues counts as verified."""

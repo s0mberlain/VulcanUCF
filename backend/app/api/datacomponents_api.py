@@ -2,6 +2,7 @@
 data setting (app/datacomponents.py, app/attack_store.py)."""
 
 import asyncio
+from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, File, HTTPException, Query, UploadFile
@@ -16,6 +17,8 @@ from app.models import (
     LogSourceProfile,
     ReferenceItem,
     RefKind,
+    SuggestionSnooze,
+    utcnow,
 )
 from app.schemas import NOTE_MAX
 from app.security import Admin, Editor, Reader
@@ -232,6 +235,80 @@ def get_suggestions(
     out = dcm.suggestions(db, platform or None, log_source)
     out["attack"] = attack_store.info(db)
     return out
+
+
+# ---------------------------------------------------------------- snoozed suggestions (#96)
+
+TechId = Annotated[str, StringConstraints(pattern=r"^T\d{4}(\.\d{3})?$")]
+
+
+class SnoozeIn(BaseModel):
+    # no date: not applicable, stays until woken
+    until: date | None = None
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+
+class SnoozeOut(BaseModel):
+    technique: str
+    until: date | None
+    reason: str
+    by: str
+    at: str
+
+
+def _current_technique(tid: str) -> str:
+    if tid not in attack.data()["techniques"]:
+        raise HTTPException(404, "Unknown ATT&CK technique")
+    return tid
+
+
+@router.put("/attack/suggestions/{technique}/snooze", response_model=SnoozeOut)
+def put_snooze(technique: TechId, body: SnoozeIn, user: Editor, db: DB) -> dict:
+    """Postpone a suggestion until a date, or set it aside as not applicable (no date)."""
+    attack_store.sync(db)
+    tid = _current_technique(technique)
+    if body.until is not None and body.until <= date.today():
+        raise HTTPException(422, "The date must be in the future")
+    if dcm.has_rule(db, tid):
+        raise HTTPException(409, "The technique already has a use case")
+    row = db.get(SuggestionSnooze, tid)
+    before = {"until": row.until, "reason": row.reason} if row else None
+    if row is None:
+        row = SuggestionSnooze(technique=tid, reason="", created_by=user.username)
+        db.add(row)
+    row.until = body.until
+    row.reason = body.reason
+    row.created_by = user.username
+    row.created_at = utcnow()
+    audit.record(
+        db,
+        user,
+        "snooze",
+        "suggestion",
+        tid,
+        {"until": body.until or "not applicable", "reason": body.reason, "before": before},
+    )
+    db.commit()
+    return {
+        "technique": tid,
+        "until": row.until,
+        "reason": row.reason,
+        "by": row.created_by,
+        "at": row.created_at.isoformat(),
+    }
+
+
+@router.delete("/attack/suggestions/{technique}/snooze", status_code=204)
+def delete_snooze(technique: TechId, user: Editor, db: DB) -> None:
+    """Wake a snoozed suggestion again."""
+    row = db.get(SuggestionSnooze, technique)
+    if row is None:
+        raise HTTPException(404, "Not snoozed")
+    audit.record(
+        db, user, "unsnooze", "suggestion", technique, {"until": row.until, "reason": row.reason}
+    )
+    db.delete(row)
+    db.commit()
 
 
 # ---------------------------------------------------------------- DeTT&CT import

@@ -3,7 +3,7 @@ setting (app/datacomponents.py, app/attack_store.py)."""
 
 import gzip
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
@@ -418,3 +418,79 @@ def test_attack_mode_and_import(admin, analyst):
         },
     )
     assert old.status_code == 422 and "data components" in old.text
+
+
+# ------------------------------------------------------------------ snoozed suggestions (#96)
+
+
+def snooze(client, tid, until=None, reason="Not used here"):
+    return client.put(
+        f"/api/attack/suggestions/{tid}/snooze",
+        json={"until": until.isoformat() if until else None, "reason": reason},
+    )
+
+
+def test_snooze_until_date_and_wake(analyst, admin):
+    later = date.today() + timedelta(days=30)
+    r = snooze(analyst, KERBEROAST, later, "Next quarter")
+    assert r.status_code == 200, r.text
+    assert r.json()["until"] == later.isoformat() and r.json()["by"] == "analyst1"
+    s = tech(analyst, KERBEROAST)["snooze"]
+    assert s["until"] == later.isoformat() and s["reason"] == "Next quarter"
+    # other techniques are not affected, a sub-technique's parent neither
+    assert tech(analyst, "T1558")["snooze"] is None
+    # snoozing again replaces the first one
+    assert snooze(analyst, KERBEROAST, None, "No AD").status_code == 200
+    assert tech(analyst, KERBEROAST)["snooze"]["until"] is None
+    assert analyst.delete(f"/api/attack/suggestions/{KERBEROAST}/snooze").status_code == 204
+    assert tech(analyst, KERBEROAST)["snooze"] is None
+    assert analyst.delete(f"/api/attack/suggestions/{KERBEROAST}/snooze").status_code == 404
+    log = admin.get("/api/audit", params={"entity": "suggestion"}).json()
+    assert [a["action"] for a in log][:3] == ["unsnooze", "snooze", "snooze"]
+
+
+def test_expired_snooze_comes_back(app, analyst):
+    from app.models import SuggestionSnooze
+
+    with app.state.sessionmaker() as db:
+        db.add(
+            SuggestionSnooze(technique=KERBEROAST, until=date.today(), reason="old", created_by="x")
+        )
+        db.commit()
+        assert dcm.snoozes(db, date.today() - timedelta(days=1))[KERBEROAST]["reason"] == "old"
+    assert tech(analyst, KERBEROAST)["snooze"] is None
+
+
+def test_snooze_validation_and_roles(analyst, auditor):
+    assert snooze(auditor, KERBEROAST).status_code == 403
+    assert snooze(analyst, "T9999").status_code == 404
+    assert snooze(analyst, "not-an-id").status_code == 422
+    assert snooze(analyst, KERBEROAST, date.today()).status_code == 422
+    assert snooze(analyst, KERBEROAST, reason="   ").status_code == 422
+    assert auditor.delete(f"/api/attack/suggestions/{KERBEROAST}/snooze").status_code == 403
+
+
+def test_snooze_needs_technique_without_rule(analyst):
+    r = analyst.post(
+        "/api/l3", json={"code": "AO-CRE-92", "name": "K", "attack_techniques": [KERBEROAST]}
+    )
+    assert r.status_code == 201, r.text
+    assert snooze(analyst, KERBEROAST).status_code == 409
+
+
+def test_snooze_on_revoked_id_follows_replacement_and_is_exported(app, analyst, admin):
+    from app.models import SuggestionSnooze
+
+    open_ids = {
+        t["id"]
+        for t in analyst.get("/api/attack/suggestions").json()["techniques"]
+        if not t["rules"]
+    }
+    old, new = next((k, v) for k, v in attack.data()["revoked"].items() if v in open_ids)
+    with app.state.sessionmaker() as db:
+        db.add(SuggestionSnooze(technique=old, until=None, reason="legacy", created_by="x"))
+        db.commit()
+    s = tech(analyst, new)["snooze"]
+    assert s["reason"] == "legacy" and s["technique"] == old
+    exported = admin.get("/api/export/json").json()["suggestion_snoozes"]
+    assert exported[0]["technique"] == old and exported[0]["until"] is None

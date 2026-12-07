@@ -1,10 +1,19 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { api, type BusinessDriver, type ComplianceSource, type L2, type Suggestion, type UnlockOption } from "../api";
+import {
+  api,
+  type BusinessDriver,
+  type ComplianceSource,
+  type L2,
+  type Suggestion,
+  type SuggestionSnooze,
+  type UnlockOption,
+} from "../api";
 import { useAuth } from "../auth";
 import { LEVEL_LABEL } from "./DataComponents";
-import { ErrorNote, ShowMore, useLoad, useShowMore } from "./ui";
+import { ErrorNote, Modal, ShowMore, useLoad, useShowMore } from "./ui";
 import { fmtDate } from "../lib/format";
+import { attackUrl } from "../lib/attack";
 import type { L3Prefill } from "../pages/UseCases";
 import { t } from "../i18n";
 
@@ -60,6 +69,18 @@ export default function Suggestions({
   const [q, setQ] = useState("");
   const [hideCovered, setHideCovered] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const [showSnoozed, setShowSnoozed] = useState(false);
+  const [snoozing, setSnoozing] = useState<Suggestion | null>(null);
+  const [wakeError, setWakeError] = useState<string | null>(null);
+  const wake = async (s: Suggestion) => {
+    setWakeError(null);
+    try {
+      await api.wakeSuggestion(s.id);
+      await res.reload();
+    } catch (err) {
+      setWakeError((err as Error).message);
+    }
+  };
 
   // First visit: every platform except PRE (techniques before the attack, nothing to log).
   useEffect(() => {
@@ -103,23 +124,37 @@ export default function Suggestions({
   }, [res.data, driver, needle]);
 
   const detectable = rows.filter((r) => r.coverage > 0);
-  const suggested = detectable.filter((r) => r.state === "suggest");
+  const suggested = detectable.filter((r) => r.state === "suggest" && !r.snooze);
+  const snoozedCount = detectable.filter((r) => r.snooze).length;
   const covered = detectable.filter((r) => r.state === "covered");
   const unproven = rows.filter((r) => r.state === "unproven");
   const gaps = useMemo(
     () =>
       rows
         .filter((r) => r.state === "suggest" && effective(r) >= GAP_PRIORITY)
-        .sort((a, b) => effective(b) - effective(a) || a.coverage - b.coverage || a.id.localeCompare(b.id)),
+        // snoozed gaps stay listed (a hidden gap is a hidden risk), marked and last
+        .sort(
+          (a, b) =>
+            Number(!!a.snooze) - Number(!!b.snooze) ||
+            effective(b) - effective(a) ||
+            a.coverage - b.coverage ||
+            a.id.localeCompare(b.id),
+        ),
     [rows],
   );
   const listed = useMemo(() => {
-    const order = { unproven: 0, suggest: 0, covered: 1 };
+    const order = (r: Suggestion) => (r.state === "covered" ? 1 : 0);
     return detectable
-      .filter((r) => !hideCovered || r.state !== "covered")
-      .sort((a, b) => order[a.state] - order[b.state] || b.score - a.score);
-  }, [detectable, hideCovered]);
+      .filter((r) => (!hideCovered || r.state !== "covered") && (showSnoozed || !r.snooze))
+      .sort((a, b) => order(a) - order(b) || b.score - a.score);
+  }, [detectable, hideCovered, showSnoozed]);
   const page = useShowMore(mode === "suggestions" ? listed : gaps, 50);
+  // rank among the open suggestions only (snoozed ones shown in place keep no rank)
+  const rank = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of listed) if (r.state !== "covered" && !r.snooze) m.set(r.id, m.size + 1);
+    return m;
+  }, [listed]);
   const lsName = res.data?.log_sources.find((l) => l.id === logSource)?.name;
   const mapped = res.data?.log_sources.filter((l) => l.mapped > 0).length ?? 0;
 
@@ -250,6 +285,12 @@ export default function Suggestions({
               {t("Hide techniques that already have a use case")}
             </label>
           )}
+          {mode === "suggestions" && (
+            <label className="small checkbox-row">
+              <input type="checkbox" checked={showSnoozed} onChange={(e) => setShowSnoozed(e.target.checked)} />{" "}
+              {t("Show snoozed ({n})", { n: snoozedCount })}
+            </label>
+          )}
         </div>
         {lsName && (
           <div className="note-box row-actions start" role="status">
@@ -299,6 +340,7 @@ export default function Suggestions({
             <span className="kpi-value">{suggested.length}</span>
             <span className="kpi-sub">
               {t("{n} with 75 % or more of the data", { n: suggested.filter((r) => r.coverage >= 0.75).length })}
+              {snoozedCount > 0 && ` · ${t("{n} snoozed", { n: snoozedCount })}`}
             </span>
           </button>
           <div className="card kpi">
@@ -327,6 +369,7 @@ export default function Suggestions({
       )}
 
       {res.loading && !res.data && <p className="muted">{t("Loading…")}</p>}
+      <ErrorNote error={wakeError} />
 
       {res.data && mode === "suggestions" && (
         <>
@@ -350,13 +393,13 @@ export default function Suggestions({
                 </tr>
               </thead>
               <tbody>
-                {page.shown.map((s, i) => {
+                {page.shown.map((s) => {
                   const isOpen = open === s.id;
                   return (
                     <Fragment key={s.id}>
-                      <tr className={(s.state === "covered" ? "row-covered " : "") + (isOpen ? "row-open" : "")}>
+                      <tr className={(s.state === "covered" || s.snooze ? "row-covered " : "") + (isOpen ? "row-open" : "")}>
                         <td className="rank">
-                          {s.state === "covered" ? "–" : i + 1}
+                          {rank.get(s.id) ?? "–"}
                           <div className="small">{Math.round(s.score)}</div>
                         </td>
                         <td style={{ minWidth: 200 }}>
@@ -369,7 +412,7 @@ export default function Suggestions({
                             {s.parent_name ? `${s.parent_name}: ${s.name}` : s.name}
                           </button>
                           <div className="small muted">
-                            <span className="tech-idc">{s.id}</span> · {s.tactics.join(", ")} ·{" "}
+                            <TechId id={s.id} /> · {s.tactics.join(", ")} ·{" "}
                             {s.risk ? t("risk {n}", { n: s.risk }) : t("risk {n} (default)", { n: s.risk_used })}
                           </div>
                         </td>
@@ -415,14 +458,28 @@ export default function Suggestions({
                           <StateCell s={s} />
                         </td>
                         <td className="cell-action">
-                          <Action s={s} editor={editor} onCreate={create} onDetails={() => setOpen(isOpen ? null : s.id)} />
+                          <Action
+                            s={s}
+                            editor={editor}
+                            onCreate={create}
+                            onSnooze={setSnoozing}
+                            onWake={wake}
+                            onDetails={() => setOpen(isOpen ? null : s.id)}
+                          />
                         </td>
                       </tr>
                       {isOpen && (
                         <tr className="sg-detail">
                           <td />
                           <td colSpan={6}>
-                            <Detail s={s} driverName={driverName} editor={editor} onCreate={create} />
+                            <Detail
+                              s={s}
+                              driverName={driverName}
+                              editor={editor}
+                              onCreate={create}
+                              onSnooze={setSnoozing}
+                              onWake={wake}
+                            />
                           </td>
                         </tr>
                       )}
@@ -448,8 +505,35 @@ export default function Suggestions({
         </>
       )}
 
-      {res.data && mode === "gaps" && <Gaps gaps={gaps} page={page} editor={editor} onCreate={create} />}
+      {res.data && mode === "gaps" && <Gaps gaps={gaps} page={page} editor={editor} onCreate={create} onWake={wake} />}
+      {snoozing && (
+        <SnoozeDialog
+          s={snoozing}
+          onClose={() => setSnoozing(null)}
+          onSaved={() => {
+            setSnoozing(null);
+            void res.reload();
+          }}
+        />
+      )}
     </section>
+  );
+}
+
+/** Technique ID linking to its page on attack.mitre.org (issue #95). */
+function TechId({ id }: { id: string }) {
+  return (
+    <a
+      className="tech-idc tech-link"
+      href={attackUrl(id)}
+      target="_blank"
+      rel="noreferrer"
+      title={t("Open {id} on attack.mitre.org", { id })}
+      aria-label={t("Open {id} on attack.mitre.org", { id })}
+    >
+      {id}
+      <span aria-hidden="true"> ↗</span>
+    </a>
   );
 }
 
@@ -512,20 +596,134 @@ function StateCell({ s }: { s: Suggestion }) {
         </div>
       </>
     );
+  if (s.snooze) return <SnoozePill z={s.snooze} />;
   return <span className="pill pill-warn">{t("Suggestion")}</span>;
+}
+
+function SnoozePill({ z }: { z: SuggestionSnooze }) {
+  return (
+    <span className="pill pill-muted" title={t("{user}: {reason}", { user: z.by, reason: z.reason })}>
+      {z.until ? t("Snoozed until {date}", { date: fmtDate(z.until) }) : t("Not applicable")}
+    </span>
+  );
+}
+
+const SNOOZE_CHOICES = [
+  ["30", t("30 days")],
+  ["90", t("90 days")],
+  ["180", t("6 months")],
+  ["date", t("Until a date")],
+  ["na", t("Not applicable")],
+] as const;
+
+function isoDay(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function inDays(n: number) {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return isoDay(d);
+}
+
+/** Postpone a suggestion, or set it aside as not applicable, for the whole team (issue #96). */
+function SnoozeDialog({ s, onClose, onSaved }: { s: Suggestion; onClose: () => void; onSaved: () => void }) {
+  const [choice, setChoice] = useState<(typeof SNOOZE_CHOICES)[number][0]>("90");
+  const [date, setDate] = useState(inDays(30));
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const until = choice === "na" ? null : choice === "date" ? date : inDays(Number(choice));
+      await api.snoozeSuggestion(s.id, { until, reason: reason.trim() });
+      onSaved();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal title={t("Snooze {id}", { id: s.id })} open onClose={onClose}>
+      <form className="stack" onSubmit={submit}>
+        <ErrorNote error={error} />
+        <p className="muted small" style={{ margin: 0 }}>
+          {t(
+            "{name} is hidden from the suggestions for everyone until the date, or for good when not applicable. It stays visible under Gaps, marked as snoozed, and can be woken at any time.",
+            { name: s.parent_name ? `${s.parent_name}: ${s.name}` : s.name },
+          )}
+        </p>
+        <fieldset className="radio-row">
+          <legend>{t("Snooze for")}</legend>
+          {SNOOZE_CHOICES.map(([k, label]) => (
+            <label key={k}>
+              <input type="radio" name="snooze-for" checked={choice === k} onChange={() => setChoice(k)} />
+              {label}
+            </label>
+          ))}
+        </fieldset>
+        {choice === "date" && (
+          <label className="field">
+            {t("Until")}
+            <input
+              className="input"
+              type="date"
+              required
+              min={inDays(1)}
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+            />
+          </label>
+        )}
+        <label className="field">
+          {t("Reason")} *
+          <textarea
+            className="input textarea"
+            rows={3}
+            required
+            maxLength={500}
+            value={reason}
+            placeholder={choice === "na" ? t("e.g. no macOS endpoints in scope") : t("e.g. log source planned for Q2")}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </label>
+        <div className="row-actions">
+          <button type="button" className="btn" onClick={onClose}>
+            {t("Cancel")}
+          </button>
+          <button type="submit" className="btn btn-primary" disabled={busy || !reason.trim()}>
+            {choice === "na" ? t("Mark not applicable") : t("Snooze")}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
 }
 
 function Action({
   s,
   editor,
   onCreate,
+  onSnooze,
+  onWake,
   onDetails,
 }: {
   s: Suggestion;
   editor: boolean;
   onCreate: (s: Suggestion) => void;
+  onSnooze: (s: Suggestion) => void;
+  onWake: (s: Suggestion) => void;
   onDetails: () => void;
 }) {
+  if (s.snooze && editor)
+    return (
+      <button type="button" className="btn btn-sm" onClick={() => onWake(s)}>
+        {t("Wake now")}
+      </button>
+    );
   if (s.state === "unproven" && s.failed_rule)
     return (
       <Link className="btn btn-sm" to={`/usecases/l3/${s.failed_rule.code}`}>
@@ -539,9 +737,14 @@ function Action({
       </button>
     );
   return (
-    <button type="button" className="btn btn-sm btn-primary" onClick={() => onCreate(s)}>
-      {t("Create use case")}
-    </button>
+    <div className="stack-xs">
+      <button type="button" className="btn btn-sm btn-primary" onClick={() => onCreate(s)}>
+        {t("Create use case")}
+      </button>
+      <button type="button" className="btn btn-sm" onClick={() => onSnooze(s)}>
+        {t("Snooze")}
+      </button>
+    </div>
   );
 }
 
@@ -550,11 +753,15 @@ function Detail({
   driverName,
   editor,
   onCreate,
+  onSnooze,
+  onWake,
 }: {
   s: Suggestion;
   driverName: (d: string) => string;
   editor: boolean;
   onCreate: (s: Suggestion) => void;
+  onSnooze: (s: Suggestion) => void;
+  onWake: (s: Suggestion) => void;
 }) {
   const unlock = new Map(s.unlock.map((u) => [u.component, u.options]));
   const fr = s.failed_rule?.failed;
@@ -646,6 +853,22 @@ function Detail({
           {s.state === "covered" && (
             <li>{t("Covered by {list}.", { list: s.rules.map((r) => r.code).join(", ") })}</li>
           )}
+          {s.snooze && (
+            <li>
+              {s.snooze.until
+                ? t("Snoozed until {date} by {user} on {at}: {reason}", {
+                    date: fmtDate(s.snooze.until),
+                    user: s.snooze.by,
+                    at: fmtDate(s.snooze.at),
+                    reason: s.snooze.reason,
+                  })
+                : t("Marked not applicable by {user} on {at}: {reason}", {
+                    user: s.snooze.by,
+                    at: fmtDate(s.snooze.at),
+                    reason: s.snooze.reason,
+                  })}
+            </li>
+          )}
         </ul>
         {!s.l2 && s.closest.length > 0 && (
           <p className="small muted" style={{ margin: 0 }}>
@@ -660,12 +883,25 @@ function Detail({
               {t("Create use case")}
             </button>
           )}
+          {s.state === "suggest" && editor && !s.snooze && (
+            <button type="button" className="btn btn-sm" onClick={() => onSnooze(s)}>
+              {t("Snooze")}
+            </button>
+          )}
+          {s.snooze && editor && (
+            <button type="button" className="btn btn-sm" onClick={() => onWake(s)}>
+              {t("Wake now")}
+            </button>
+          )}
           {s.state !== "suggest" && s.rules[0] && (
             <Link className="btn btn-sm" to={`/usecases/l3/${(s.failed_rule ?? s.rules[0]).code}`}>
               {t("Open {code}", { code: (s.failed_rule ?? s.rules[0]).code })}
             </Link>
           )}
-          <Link className="btn btn-sm" to="/attack">
+          <a className="btn btn-sm" href={attackUrl(s.id)} target="_blank" rel="noreferrer">
+            {t("Open on attack.mitre.org")} <span aria-hidden="true">↗</span>
+          </a>
+          <Link className="btn btn-sm" to={`/attack?t=${encodeURIComponent(s.id)}`}>
             {t("Show in ATT&CK coverage")}
           </Link>
         </div>
@@ -679,11 +915,13 @@ function Gaps({
   page,
   editor,
   onCreate,
+  onWake,
 }: {
   gaps: Suggestion[];
   page: ReturnType<typeof useShowMore<Suggestion>>;
   editor: boolean;
   onCreate: (s: Suggestion) => void;
+  onWake: (s: Suggestion) => void;
 }) {
   // Which log source change would give the most gap techniques data
   const top = useMemo(() => {
@@ -747,12 +985,17 @@ function Gaps({
               const miss = s.components.filter((c) => c.level !== "full");
               const unlock = new Map(s.unlock.map((u) => [u.component, u.options]));
               return (
-                <tr key={s.id}>
+                <tr key={s.id} className={s.snooze ? "row-covered" : undefined}>
                   <td style={{ minWidth: 210 }}>
                     <strong className="strong-500">{s.parent_name ? `${s.parent_name}: ${s.name}` : s.name}</strong>
                     <div className="small muted">
-                      <span className="tech-idc">{s.id}</span> · {s.tactics.join(", ")}
+                      <TechId id={s.id} /> · {s.tactics.join(", ")}
                     </div>
+                    {s.snooze && (
+                      <div style={{ marginTop: 4 }}>
+                        <SnoozePill z={s.snooze} />
+                      </div>
+                    )}
                   </td>
                   <td>
                     <strong>{s.risk_used}</strong>
@@ -797,7 +1040,12 @@ function Gaps({
                     <L2Cell s={s} />
                   </td>
                   <td className="cell-action">
-                    {editor && (
+                    {editor && s.snooze && (
+                      <button type="button" className="btn btn-sm" onClick={() => onWake(s)}>
+                        {t("Wake now")}
+                      </button>
+                    )}
+                    {editor && !s.snooze && (
                       <div className="stack-xs">
                         <button
                           type="button"
