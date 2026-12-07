@@ -2244,5 +2244,8 @@
   "A rule exists and the data is mapped": "Er bestaat een regel en de data is gekoppeld",
   "No technique in this group for the current filters.": "Geen techniek in deze groep voor de huidige filters.",
   "Show less": "Minder tonen",
-  "Share of operational and maintenance rules verified within their interval": "Aandeel van de operationele regels en regels in onderhoud die binnen hun interval zijn geverifieerd"
+  "Share of operational and maintenance rules verified within their interval": "Aandeel van de operationele regels en regels in onderhoud die binnen hun interval zijn geverifieerd",
+  "No technique": "Geen techniek",
+  "Optional. Leave empty for a test that fits no ATT&CK technique.": "Optioneel. Leeg laten voor een test die bij geen ATT&CK-techniek past.",
+  "Test without rule and ATT&CK technique": "Test zonder regel en ATT&CK-techniek"
 }

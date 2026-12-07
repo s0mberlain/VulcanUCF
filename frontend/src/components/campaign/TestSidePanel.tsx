@@ -41,7 +41,13 @@ export function TestSidePanel({ testId, onChanged }: { testId: number; onChanged
         <Link to={`/verification/tests/${d.id}`}>{d.title}</Link>
       </h2>
       <p className="small">
-        <span className="mono">{d.technique}</span> {d.technique_name}
+        {d.technique ? (
+          <>
+            <span className="mono">{d.technique}</span> {d.technique_name}
+          </>
+        ) : (
+          <span className="muted">{t("No technique")}</span>
+        )}
         {d.tactics.length > 0 && <span className="muted"> · {d.tactics.map(tacticName).join(", ")}</span>}
       </p>
       <ErrorNote error={error} />

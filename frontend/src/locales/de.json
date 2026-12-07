@@ -2244,5 +2244,8 @@
   "A rule exists and the data is mapped": "Eine Regel existiert und die Daten sind zugeordnet",
   "No technique in this group for the current filters.": "Keine Technik in dieser Gruppe für die aktuellen Filter.",
   "Show less": "Weniger anzeigen",
-  "Share of operational and maintenance rules verified within their interval": "Anteil der Regeln in Betrieb und Wartung, die innerhalb ihres Intervalls verifiziert wurden"
+  "Share of operational and maintenance rules verified within their interval": "Anteil der Regeln in Betrieb und Wartung, die innerhalb ihres Intervalls verifiziert wurden",
+  "No technique": "Keine Technik",
+  "Optional. Leave empty for a test that fits no ATT&CK technique.": "Optional. Leer lassen, wenn der Test zu keiner ATT&CK-Technik passt.",
+  "Test without rule and ATT&CK technique": "Test ohne Regel und ATT&CK-Technik"
 }

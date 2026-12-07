@@ -122,7 +122,7 @@ export default function TestDetail() {
       <header className="page-header vc-test-head">
         <div className="vc-title-row">
           <h1>{d.title}</h1>
-          <span className="chip chip-info mono" title={d.technique_name ?? undefined}>{d.technique}</span>
+          {d.technique && <span className="chip chip-info mono" title={d.technique_name ?? undefined}>{d.technique}</span>}
           <span className="chip vc-round-chip">{t("Round {n}", { n: latest.number })}</span>
           {d.closed && <span className="chip vc-closed-chip">{t("Closed")}</span>}
         </div>
@@ -321,7 +321,7 @@ function RedCard({ d, r, run }: { d: Detail; r: TestRound; run: Run }) {
         <h3 className="vc-eyebrow">{t("Technique & phase")}</h3>
         <div className="chips">
           <span className="chip vc-chip-tech">
-            <span className="mono">{d.technique}</span>
+            {d.technique ? <span className="mono">{d.technique}</span> : t("No technique")}
             {d.technique_name ? ` ${d.technique_name}` : ""}
           </span>
           {d.tactics.map((x) => (

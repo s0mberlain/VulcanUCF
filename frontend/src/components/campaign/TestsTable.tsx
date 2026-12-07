@@ -64,7 +64,7 @@ export function TestsTable({
                       </button>
                     </td>
                     <td className="mono small" title={x.technique_name ?? undefined}>
-                      {x.technique}
+                      {x.technique || <span className="muted">–</span>}
                     </td>
                     {showRules && (
                       <td className="small">
