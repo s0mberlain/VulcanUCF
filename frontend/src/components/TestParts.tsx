@@ -42,6 +42,8 @@ export function RuleStatePill({ state }: { state: RuleTestState }) {
 }
 
 export function Technique({ id, name }: { id: string; name?: string | null }) {
+  // issue #102: a test or template may have no technique
+  if (!id) return <span className="chip chip-neutral muted">{t("No technique")}</span>;
   return (
     <span className="chip chip-neutral" title={name ?? undefined}>
       <span className="mono">{id}</span>
@@ -238,16 +240,16 @@ function DefinitionFields({
           <input className="input" required maxLength={200} value={form.title} onChange={(e) => set({ title: e.target.value })} />
         </label>
         <label className="field">
-          {t("ATT&CK technique")} *
+          {t("ATT&CK technique")}
           <input
             className="input mono"
-            required
             pattern={TECHNIQUE_PATTERN}
             placeholder="T1059.001"
             title={t("A technique ID such as T1059 or T1059.001")}
             value={form.technique}
             onChange={(e) => set({ technique: e.target.value.trim().toUpperCase() })}
           />
+          <span className="small muted">{t("Optional. Leave empty for a test that fits no ATT&CK technique.")}</span>
         </label>
       </div>
       <More hasContent={hasDetails}>

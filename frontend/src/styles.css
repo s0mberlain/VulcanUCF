@@ -1033,7 +1033,7 @@ tr.req-detail td { background: var(--c-subtle); }
 .attention-label { color: var(--c-ink-2); }
 .kpi-grid-4 { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 .kpi-label { text-decoration: none; color: var(--c-muted); }
-.kpi-label:hover { color: var(--c-accent-hover); text-decoration: underline; text-underline-offset: 3px; }
+a.kpi-label:hover { color: var(--c-accent-hover); text-decoration: underline; text-underline-offset: 3px; }
 .kpi-more { display: grid; gap: 12px; }
 .kpi-more > summary { cursor: pointer; font-size: 13px; font-weight: 500; color: var(--c-ink-2); width: fit-content; padding: 8px 0; }
 .kpi-more > summary:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; border-radius: 4px; }
@@ -1843,3 +1843,4 @@ a.tech-link:hover, a.tech-link:focus-visible { text-decoration: underline; }
 .text-poor { color: var(--c-poor-ink); }
 .text-good { color: var(--c-good-ink); }
 .checkbox-row { display: inline-flex; gap: 6px; align-items: center; padding-bottom: 8px; }
+.md-clamp { max-height: 4.6em; overflow: hidden; }

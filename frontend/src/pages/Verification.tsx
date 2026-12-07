@@ -100,7 +100,13 @@ export default function Verification() {
                   <tr key={`${g.test_id}-${g.l3_code}-${g.scope}`}>
                     <td>
                       <Link to={`/verification/tests/${g.test_id}`} className="vc-gap-tech" title={g.test_title}>
-                        <span className="mono">{g.technique}</span> {g.technique_name}
+                        {g.technique ? (
+                          <>
+                            <span className="mono">{g.technique}</span> {g.technique_name}
+                          </>
+                        ) : (
+                          g.test_title
+                        )}
                       </Link>
                     </td>
                     <td data-label={t("Result")}>

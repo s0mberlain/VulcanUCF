@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import {
   api,
@@ -10,11 +10,39 @@ import {
 } from "../api";
 import { useAuth } from "../auth";
 import { ConfirmDeleteDialog, CoverageCell } from "../components/Drivers";
+import { Markdown, MarkdownField } from "../components/Markdown";
 import { ErrorNote, Modal, useLoad } from "../components/ui";
 import { pct } from "../lib/format";
 import { t } from "../i18n";
 
 type Deleting = { title: string; load: () => Promise<LinkedUseCase[]>; run: () => Promise<unknown> };
+
+/**
+ * A driver description as Markdown (issue #98). Long ones are cut to a few lines in the table,
+ * with a button to show the rest.
+ */
+function Description({ text }: { text: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [long, setLong] = useState(false);
+  const [open, setOpen] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el && !open) setLong(el.scrollHeight > el.clientHeight + 1);
+  }, [text, open]);
+  if (!text.trim()) return <span className="muted">–</span>;
+  return (
+    <>
+      <div ref={ref} className={open ? undefined : "md-clamp"}>
+        <Markdown text={text} />
+      </div>
+      {(long || open) && (
+        <button type="button" className="link-btn small" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? t("Show less") : t("Show more")}
+        </button>
+      )}
+    </>
+  );
+}
 
 /** Linked L2 / L3 counts with a link to the filtered use case list. */
 function LinkedCells({ d, filter }: { d?: DriverCoverage; filter: string }) {
@@ -152,7 +180,9 @@ export default function Drivers() {
               <tr key={d.id}>
                 <td className="mono">{d.code}</td>
                 <td className="strong-500">{d.name}</td>
-                <td className="ink-2">{d.description || <span className="muted">–</span>}</td>
+                <td className="ink-2">
+                  <Description text={d.description} />
+                </td>
                 <LinkedCells d={data.data?.bdCov.get(d.id)} filter={`bd=${encodeURIComponent(d.code)}&view=table`} />
                 {editor && (
                   <td>
@@ -262,7 +292,9 @@ export default function Drivers() {
                 <tr key={c.id}>
                   <td className="mono">{c.ref}</td>
                   <td className="strong-500">{c.name}</td>
-                  <td className="ink-2">{c.description || <span className="muted">–</span>}</td>
+                  <td className="ink-2">
+                    <Description text={c.description} />
+                  </td>
                   <LinkedCells d={data.data?.cdCov.get(c.id)} filter={`cd=${c.id}&view=table`} />
                   {editor && (
                     <td>
@@ -351,15 +383,12 @@ export default function Drivers() {
                 />
               </label>
             </div>
-            <label className="field">
-              {t("Description")}
-              <textarea
-                className="input textarea"
-                rows={3}
-                value={bd.form.description}
-                onChange={(e) => setBd({ ...bd, form: { ...bd.form, description: e.target.value } })}
-              />
-            </label>
+            <MarkdownField
+              label={t("Description")}
+              rows={5}
+              value={bd.form.description}
+              onChange={(v) => setBd({ ...bd, form: { ...bd.form, description: v } })}
+            />
             <div className="row-actions">
               <button type="button" className="btn" onClick={() => setBd(null)}>
                 {t("Cancel")}
@@ -436,15 +465,12 @@ export default function Drivers() {
                 />
               </label>
             </div>
-            <label className="field">
-              {t("Description")}
-              <textarea
-                className="input textarea"
-                rows={3}
-                value={cd.form.description}
-                onChange={(e) => setCd({ ...cd, form: { ...cd.form, description: e.target.value } })}
-              />
-            </label>
+            <MarkdownField
+              label={t("Description")}
+              rows={5}
+              value={cd.form.description}
+              onChange={(v) => setCd({ ...cd, form: { ...cd.form, description: v } })}
+            />
             <div className="row-actions">
               <button type="button" className="btn" onClick={() => setCd(null)}>
                 {t("Cancel")}

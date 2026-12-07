@@ -47,7 +47,11 @@ router = APIRouter(tags=["tests"])
 
 TECHNIQUE = re.compile(r"^T\d{4}(\.\d{3})?$")
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
-Technique = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^T\d{4}(\.\d{3})?$")]
+# Issue #102: a test or template may have no ATT&CK technique; "" stands for none (the column
+# stays NOT NULL, so no table rebuild is needed on SQLite).
+Technique = Annotated[
+    str, StringConstraints(strip_whitespace=True, pattern=r"^(T\d{4}(\.\d{3})?)?$")
+]
 Text = Annotated[str, StringConstraints(max_length=10000)]
 Tools = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
 Notes = Annotated[str, StringConstraints(max_length=10000)]
@@ -202,7 +206,7 @@ class TestOut(BaseModel):
 class TestIn(BaseModel):
     __test__ = False
     title: Title
-    technique: Technique
+    technique: Technique = ""
     description: Text = ""
     procedure: Text = ""
     tools: Tools = ""
@@ -224,7 +228,7 @@ class QuickIn(TestIn):
 
 class TemplateIn(BaseModel):
     title: Title
-    technique: Technique
+    technique: Technique = ""
     description: Text = ""
     procedure: Text = ""
     tools: Tools = ""
@@ -341,7 +345,7 @@ class GapOut(BaseModel):
 
 class AcceptIn(BaseModel):
     l3_code: str | None = None
-    technique: Technique
+    technique: Technique = ""
     scope: str = ""
     test_id: int
     reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]

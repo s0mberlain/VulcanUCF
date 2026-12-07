@@ -18,6 +18,9 @@ import type { L3Prefill } from "../pages/UseCases";
 import { t } from "../i18n";
 
 const PLATFORM_KEY = "magma.suggestions.platforms";
+
+/** Which suggestion rows the list shows; each figure tile above the list picks one (issue #100). */
+export type SuggestionFilter = "all" | "suggest" | "covered" | "unproven";
 const GAP_PRIORITY = 4;
 
 function storedPlatforms(): string[] | null {
@@ -67,7 +70,7 @@ export default function Suggestions({
   const [mode, setMode] = useState<"suggestions" | "gaps">("suggestions");
   const [driver, setDriver] = useState("any");
   const [q, setQ] = useState("");
-  const [hideCovered, setHideCovered] = useState(false);
+  const [filter, setFilter] = useState<SuggestionFilter>("all");
   const [open, setOpen] = useState<string | null>(null);
   const [showSnoozed, setShowSnoozed] = useState(false);
   const [snoozing, setSnoozing] = useState<Suggestion | null>(null);
@@ -142,12 +145,16 @@ export default function Suggestions({
         ),
     [rows],
   );
-  const listed = useMemo(() => {
-    const order = (r: Suggestion) => (r.state === "covered" ? 1 : 0);
-    return detectable
-      .filter((r) => (!hideCovered || r.state !== "covered") && (showSnoozed || !r.snooze))
-      .sort((a, b) => order(a) - order(b) || b.score - a.score);
-  }, [detectable, hideCovered, showSnoozed]);
+  const listed = useMemo(
+    () => listSuggestions(rows, filter, showSnoozed),
+    [rows, filter, showSnoozed],
+  );
+  /** A tile click shows its rows; clicking the active tile again shows all detectable ones. */
+  const pick = (f: SuggestionFilter) => {
+    setMode("suggestions");
+    setFilter((cur) => (mode === "suggestions" && cur === f ? "all" : f));
+  };
+  const tileOn = (f: SuggestionFilter) => mode === "suggestions" && filter === f;
   const page = useShowMore(mode === "suggestions" ? listed : gaps, 50);
   // rank among the open suggestions only (snoozed ones shown in place keep no rank)
   const rank = useMemo(() => {
@@ -279,13 +286,7 @@ export default function Suggestions({
               ))}
             </select>
           </label>
-          {mode === "suggestions" && (
-            <label className="small checkbox-row">
-              <input type="checkbox" checked={hideCovered} onChange={(e) => setHideCovered(e.target.checked)} />{" "}
-              {t("Hide techniques that already have a use case")}
-            </label>
-          )}
-          {mode === "suggestions" && (
+          {mode === "suggestions" && (filter === "all" || filter === "suggest") && (
             <label className="small checkbox-row">
               <input type="checkbox" checked={showSnoozed} onChange={(e) => setShowSnoozed(e.target.checked)} />{" "}
               {t("Show snoozed ({n})", { n: snoozedCount })}
@@ -325,16 +326,21 @@ export default function Suggestions({
 
       {res.data && (
         <section className="kpi-grid" aria-label={t("Suggestion figures")}>
-          <div className="card kpi">
+          <button
+            type="button"
+            className={"card kpi kpi-btn" + (tileOn("all") ? " active" : "")}
+            aria-pressed={tileOn("all")}
+            onClick={() => pick("all")}
+          >
             <span className="kpi-label">{t("Detectable techniques")}</span>
             <span className="kpi-value">{detectable.length}</span>
             <span className="kpi-sub">{t("of {n} in scope have at least one data component", { n: rows.length })}</span>
-          </div>
+          </button>
           <button
             type="button"
-            className={"card kpi kpi-btn" + (mode === "suggestions" ? " active" : "")}
-            aria-pressed={mode === "suggestions"}
-            onClick={() => setMode("suggestions")}
+            className={"card kpi kpi-btn" + (tileOn("suggest") ? " active" : "")}
+            aria-pressed={tileOn("suggest")}
+            onClick={() => pick("suggest")}
           >
             <span className="kpi-label">{t("Suggested, no use case yet")}</span>
             <span className="kpi-value">{suggested.length}</span>
@@ -343,16 +349,26 @@ export default function Suggestions({
               {snoozedCount > 0 && ` · ${t("{n} snoozed", { n: snoozedCount })}`}
             </span>
           </button>
-          <div className="card kpi">
+          <button
+            type="button"
+            className={"card kpi kpi-btn" + (tileOn("covered") ? " active" : "")}
+            aria-pressed={tileOn("covered")}
+            onClick={() => pick("covered")}
+          >
             <span className="kpi-label">{t("Already covered")}</span>
             <span className="kpi-value">{covered.length}</span>
-            <span className="kpi-sub">{t("A rule exists for the technique")}</span>
-          </div>
-          <div className="card kpi">
+            <span className="kpi-sub">{t("A rule exists and the data is mapped")}</span>
+          </button>
+          <button
+            type="button"
+            className={"card kpi kpi-btn" + (tileOn("unproven") ? " active" : "")}
+            aria-pressed={tileOn("unproven")}
+            onClick={() => pick("unproven")}
+          >
             <span className="kpi-label">{t("Data present, detection unproven")}</span>
             <span className="kpi-value">{unproven.length}</span>
             <span className="kpi-sub">{t("A tested rule failed although the data is there")}</span>
-          </div>
+          </button>
           <button
             type="button"
             className={"card kpi kpi-btn" + (mode === "gaps" ? " active" : "")}
@@ -489,7 +505,9 @@ export default function Suggestions({
                 {!listed.length && (
                   <tr className="row-empty">
                     <td colSpan={7} className="muted">
-                      {t("No technique matches. Map data components on a log source, or widen the platform or driver filter.")}
+                      {filter === "covered" || filter === "unproven"
+                        ? t("No technique in this group for the current filters.")
+                        : t("No technique matches. Map data components on a log source, or widen the platform or driver filter.")}
                     </td>
                   </tr>
                 )}
@@ -518,6 +536,18 @@ export default function Suggestions({
       )}
     </section>
   );
+}
+
+/**
+ * The rows of the suggestion list for a tile filter: techniques with data (coverage above 0),
+ * best score first; in "all", techniques that already have a rule come last. Snoozed
+ * suggestions only show when asked for (issue #96).
+ */
+export function listSuggestions(rows: Suggestion[], filter: SuggestionFilter, showSnoozed: boolean): Suggestion[] {
+  const order = (r: Suggestion) => (r.state === "covered" ? 1 : 0);
+  return rows
+    .filter((r) => r.coverage > 0 && (filter === "all" || r.state === filter) && (showSnoozed || !r.snooze))
+    .sort((a, b) => order(a) - order(b) || b.score - a.score);
 }
 
 /** Technique ID linking to its page on attack.mitre.org (issue #95). */

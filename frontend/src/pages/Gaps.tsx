@@ -28,7 +28,8 @@ export default function Gaps() {
     const m = new Map<string, TestGap[]>();
     for (const g of gaps.data ?? []) {
       if (campaign && (g.campaign_id ? String(g.campaign_id) : QUICK) !== campaign) continue;
-      const key = g.l3_code ?? `t:${g.technique}`;
+      // a test without rule and technique is a gap of its own (issue #102)
+      const key = g.l3_code ?? (g.technique ? `t:${g.technique}` : `test:${g.test_id}`);
       m.set(key, [...(m.get(key) ?? []), g]);
     }
     return [...m.values()];
@@ -76,7 +77,7 @@ export default function Gaps() {
         {groups.map((list) => {
           const head = list[0];
           return (
-            <article key={head.l3_code ?? head.technique} className="test-card">
+            <article key={head.l3_code ?? (head.technique || `test:${head.test_id}`)} className="test-card">
               <div className="test-head">
                 {head.l3_code ? (
                   <Link to={`/usecases/l3/${head.l3_code}`} className="rule-link">
@@ -84,7 +85,11 @@ export default function Gaps() {
                     <span className="strong-500">{head.rule_name}</span>
                   </Link>
                 ) : (
-                  <span className="strong-500">{t("No rule covers technique {id}", { id: head.technique })}</span>
+                  <span className="strong-500">
+                    {head.technique
+                      ? t("No rule covers technique {id}", { id: head.technique })
+                      : t("Test without rule and ATT&CK technique")}
+                  </span>
                 )}
                 <Technique id={head.technique} name={head.technique_name} />
               </div>

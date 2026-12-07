@@ -1,11 +1,13 @@
 """Database migrations and first-run setup."""
 
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import Engine
+from sqlalchemy import Connection, Engine
 
 from app.config import Settings
 from app.db import exclusive, wait_for_db
@@ -23,9 +25,45 @@ def alembic_config(url: str) -> Config:
     return cfg
 
 
+@contextmanager
+def migration_connection(engine: Engine) -> Iterator[Connection]:
+    """A connection in a transaction for running migrations.
+
+    On SQLite most ALTER operations rebuild the table (copy, DROP, rename). With foreign keys
+    on, the DROP fires ON DELETE CASCADE and deletes every row that points at the table, so a
+    migration that rebuilds l3_use_cases would wipe verifications and config history. SQLite
+    only changes the pragma outside a transaction, so it is turned off before the transaction
+    starts, and the connection is thrown away afterwards instead of going back to the pool
+    with foreign keys off.
+    """
+    with engine.connect() as conn:
+        if conn.dialect.name != "sqlite":
+            with conn.begin():
+                yield conn
+            return
+        try:
+            conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
+            conn.commit()
+            if conn.exec_driver_sql("PRAGMA foreign_keys").scalar() != 0:
+                raise RuntimeError("Could not turn off SQLite foreign keys for the migration")
+            conn.commit()
+            with conn.begin():
+                yield conn
+                broken = conn.exec_driver_sql("PRAGMA foreign_key_check").fetchall()
+                if broken:
+                    tables = sorted({row[0] for row in broken})
+                    log.warning(
+                        "%d rows point at missing rows after the migration (tables: %s)",
+                        len(broken),
+                        ", ".join(tables),
+                    )
+        finally:
+            conn.invalidate()
+
+
 def migrate(engine: Engine) -> None:
     cfg = alembic_config(str(engine.url.render_as_string(hide_password=False)))
-    with engine.begin() as conn:
+    with migration_connection(engine) as conn:
         cfg.attributes["connection"] = conn
         command.upgrade(cfg, "head")
 

@@ -130,8 +130,8 @@ function TemplateDialog({ template, readOnly, onClose, onSaved }: { template: Te
               <input className="input" required maxLength={200} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
             </label>
             <label className="field">
-              {t("ATT&CK technique")} *
-              <input className="input mono" required pattern={TECHNIQUE_PATTERN} placeholder="T1059.001" value={f.technique} onChange={(e) => setF({ ...f, technique: e.target.value.trim().toUpperCase() })} />
+              {t("ATT&CK technique")}
+              <input className="input mono" pattern={TECHNIQUE_PATTERN} placeholder="T1059.001" value={f.technique} onChange={(e) => setF({ ...f, technique: e.target.value.trim().toUpperCase() })} />
             </label>
           </div>
           {readOnly ? (

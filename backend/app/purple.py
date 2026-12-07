@@ -267,6 +267,8 @@ def gaps(db: Session, technique: str | None = None) -> list[Gap]:
 
     With `technique` only the gaps of that technique are worked out. A gap is keyed by its
     technique, so that is exact for every test of the technique (used for one test's badge).
+    A test without technique ("", issue #102) and without rule is a gap of its own: they
+    have nothing in common that one later test could settle.
     """
     q = (
         select(TestCase)
@@ -282,9 +284,9 @@ def gaps(db: Session, technique: str | None = None) -> list[Gap]:
     tests = list(db.scalars(q))
     camp = {i: n for i, n in db.execute(select(Campaign.id, Campaign.name))}
     rules = {r.id: r for r in db.execute(select(L3UseCase.id, L3UseCase.code, L3UseCase.name))}
-    latest: dict[tuple[int | None, str, str], TestCase] = {}
+    latest: dict[tuple[int | None, str, str, int | None], TestCase] = {}
 
-    def offer(key: tuple[int | None, str, str], t: TestCase) -> None:
+    def offer(key: tuple[int | None, str, str, int | None], t: TestCase) -> None:
         cur = latest.get(key)
         if cur is None or (as_utc(t.executed_at), t.id) > (as_utc(cur.executed_at), cur.id):
             latest[key] = t
@@ -293,12 +295,12 @@ def gaps(db: Session, technique: str | None = None) -> list[Gap]:
         linked = [r for r in t.rules if r.l3_id in rules]
         if not linked:
             if not t.rules:  # a test without any rule: a gap of the technique itself
-                offer((None, t.technique, ""), t)
+                offer((None, t.technique, "", None if t.technique else t.id), t)
             continue
         for link in linked:
             scopes = [s for s in (link.scopes or []) if s] or [""]
             for sc in scopes:
-                offer((link.l3_id, t.technique, sc), t)
+                offer((link.l3_id, t.technique, sc, None), t)
     acc = {}
     aq = select(GapAcceptance).order_by(GapAcceptance.id)
     if technique is not None:
@@ -317,7 +319,7 @@ def gaps(db: Session, technique: str | None = None) -> list[Gap]:
     for e in db.execute(eq):
         last_result[e[0]] = e[1]
     out = []
-    for (rid, tech, sc), t in latest.items():
+    for (rid, tech, sc, _own), t in latest.items():
         if t.outcome not in FAILURE:
             continue
         rule = rules.get(rid) if rid else None

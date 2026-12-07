@@ -36,7 +36,7 @@ export function ResultMatrix({ tests, showRules = true }: { tests: TestCaseOut[]
                 title={MARK_LABEL[testMark(x)]}
               >
                 <span className="mono small">
-                  {x.technique}
+                  {x.technique || t("No technique")}
                   {showRules && x.links.length === 0 && <span className="vc-warn"> ⚠</span>}
                 </span>
                 <span>{x.title}</span>
