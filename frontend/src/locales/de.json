@@ -2127,7 +2127,6 @@
   "All techniques": "Alle Techniken",
   "All log sources": "Alle Logquellen",
   "not mapped": "nicht zugeordnet",
-  "Hide techniques that already have a use case": "Techniken mit vorhandenem Use Case ausblenden",
   "Showing only what {name} delivers. Coverage counts this log source alone.": "Es wird nur gezeigt, was {name} liefert. Die Abdeckung zählt nur diese Logquelle.",
   "Show all log sources": "Alle Logquellen zeigen",
   "MITRE ATT&CK data of {date} ({source}).": "MITRE-ATT&CK-Daten vom {date} ({source}).",
@@ -2143,7 +2142,6 @@
   "Suggested, no use case yet": "Vorgeschlagen, noch kein Use Case",
   "{n} with 75 % or more of the data": "{n} mit 75 % oder mehr der Daten",
   "Already covered": "Bereits abgedeckt",
-  "A rule exists for the technique": "Für die Technik gibt es eine Regel",
   "Data present, detection unproven": "Daten vorhanden, Erkennung unbewiesen",
   "A tested rule failed although the data is there": "Eine getestete Regel schlug fehl, obwohl die Daten da sind",
   "Priority gaps": "Prioritäre Lücken",
@@ -2242,5 +2240,9 @@
   "Snooze": "Zurückstellen",
   "Wake now": "Wieder aufnehmen",
   "Snoozed until {date} by {user} on {at}: {reason}": "Zurückgestellt bis {date} von {user} am {at}: {reason}",
-  "Marked not applicable by {user} on {at}: {reason}": "Als nicht anwendbar markiert von {user} am {at}: {reason}"
+  "Marked not applicable by {user} on {at}: {reason}": "Als nicht anwendbar markiert von {user} am {at}: {reason}",
+  "A rule exists and the data is mapped": "Eine Regel existiert und die Daten sind zugeordnet",
+  "No technique in this group for the current filters.": "Keine Technik in dieser Gruppe für die aktuellen Filter.",
+  "Show less": "Weniger anzeigen",
+  "Share of operational and maintenance rules verified within their interval": "Anteil der Regeln in Betrieb und Wartung, die innerhalb ihres Intervalls verifiziert wurden"
 }

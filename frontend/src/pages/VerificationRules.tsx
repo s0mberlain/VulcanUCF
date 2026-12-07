@@ -89,7 +89,11 @@ export default function VerificationRules() {
               <span className="kpi-sub">{c.sub}</span>
             </button>
           ) : (
-            <div key={c.label} className="card kpi">
+            <div
+              key={c.label}
+              className="card kpi"
+              title={t("Share of operational and maintenance rules verified within their interval")}
+            >
               <span className="kpi-label">{c.label}</span>
               <span className="kpi-value">{c.value}</span>
               <span className="kpi-sub">{c.sub}</span>

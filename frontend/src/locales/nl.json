@@ -2127,7 +2127,6 @@
   "All techniques": "Alle technieken",
   "All log sources": "Alle logbronnen",
   "not mapped": "niet toegewezen",
-  "Hide techniques that already have a use case": "Technieken met een bestaande use case verbergen",
   "Showing only what {name} delivers. Coverage counts this log source alone.": "Alleen wat {name} levert wordt getoond. De dekking telt alleen deze logbron.",
   "Show all log sources": "Alle logbronnen tonen",
   "MITRE ATT&CK data of {date} ({source}).": "MITRE ATT&CK-gegevens van {date} ({source}).",
@@ -2143,7 +2142,6 @@
   "Suggested, no use case yet": "Gesuggereerd, nog geen use case",
   "{n} with 75 % or more of the data": "{n} met 75 % of meer van de gegevens",
   "Already covered": "Al gedekt",
-  "A rule exists for the technique": "Er bestaat een regel voor de techniek",
   "Data present, detection unproven": "Gegevens aanwezig, detectie onbewezen",
   "A tested rule failed although the data is there": "Een geteste regel faalde hoewel de gegevens er zijn",
   "Priority gaps": "Prioritaire hiaten",
@@ -2242,5 +2240,9 @@
   "Snooze": "Uitstellen",
   "Wake now": "Weer oppakken",
   "Snoozed until {date} by {user} on {at}: {reason}": "Uitgesteld tot {date} door {user} op {at}: {reason}",
-  "Marked not applicable by {user} on {at}: {reason}": "Gemarkeerd als niet van toepassing door {user} op {at}: {reason}"
+  "Marked not applicable by {user} on {at}: {reason}": "Gemarkeerd als niet van toepassing door {user} op {at}: {reason}",
+  "A rule exists and the data is mapped": "Er bestaat een regel en de data is gekoppeld",
+  "No technique in this group for the current filters.": "Geen techniek in deze groep voor de huidige filters.",
+  "Show less": "Minder tonen",
+  "Share of operational and maintenance rules verified within their interval": "Aandeel van de operationele regels en regels in onderhoud die binnen hun interval zijn geverifieerd"
 }
