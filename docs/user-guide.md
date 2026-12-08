@@ -190,7 +190,7 @@ the result.
 
 | Group | Pages |
 |---|---|
-| *(top)* | Dashboard, Tasks |
+| *(top)* | Home, My work |
 | **Plan** | Threat modelling, Priorities, ATT&CK coverage (Matrix, Suggestions, Coverage gaps) |
 | **Build** | Use cases, Detection requests, Log sources |
 | **Verify** | Due checks (rules and log sources), Campaigns (with the tabs Quick tests and Test library), Findings |
@@ -202,15 +202,23 @@ Addresses from before December 2026 (such as `/drivers` or `/admin/users`) still
 the new place.
 
 Badges next to an entry count what needs work, for example overdue verifications, open detection
-requests or open tasks assigned to you.
+requests or the open items under *My work*.
 
-The **Dashboard** is the starting point. It shows the key figures, a **Needs attention** list
+**Home** is the starting point. It shows the key figures, a **Needs attention** list
 (overdue verifications, open detection requests, uncovered threats in systems, interviews that are due,
-detection gaps from tests, log sources that are overdue or failed their check, overdue tasks and
+open findings from tests, log sources that are overdue or failed their check, overdue tasks and
 tasks assigned to you), detection per L1 use case, upcoming verifications, recent configuration
 commits and the coverage per business driver and compliance source.
 
-![Dashboard](screenshots/dashboard.png)
+![Home](screenshots/dashboard.png)
+
+**My work** lists everything that is open in one place, most urgent first: rule and log source
+checks that failed, are overdue or are due within 30 days, open tasks, open detection requests and
+open findings from tests. **For me** shows the tasks assigned to you, the rules and log sources you
+checked last and the log sources you own; **Team** shows all of it. Detection requests and findings
+have no responsible person yet, so they appear under *Team* only. Filter by type or search; each row
+has one action that leads to the page where the work is done. The badge next to *My work* counts
+the items under *For me*.
 
 ---
 
@@ -481,10 +489,10 @@ Tasks keep track of work on a use case or rule, such as a review, tuning or a se
 Tick the checkbox of a task to mark it as done, or untick it to reopen it. Click its title to read
 the description, edit it or delete it. Only the creator or an admin can delete a task.
 
-The **Tasks** page lists the tasks of all use cases and rules. Filter by status, assignee (*Me*,
+The **Tasks** page (*My work → All tasks*) lists the tasks of all use cases and rules. Filter by status, assignee (*Me*,
 *Nobody* or a person), kind and text. The figures at the top show the open tasks, the ones
-assigned to you and the overdue ones; click one to filter. The sidebar badge counts your open
-tasks.
+assigned to you and the overdue ones; click one to filter. Your open tasks also appear under
+**My work**.
 
 ![Tasks](screenshots/tasks.png)
 

@@ -1,0 +1,179 @@
+import { useEffect, useState } from "react";
+import { api, changeCount, type User } from "../api";
+import { taskOwnerLink } from "../components/Tasks";
+import { isOverdue } from "./verification";
+import { t } from "../i18n";
+
+/** One open piece of work, whatever page it comes from (My work, menu badges). */
+export interface WorkItem {
+  id: string;
+  kind: "rule" | "log_source" | "task" | "request" | "finding";
+  /** rule code, system name … */
+  code: string;
+  title: string;
+  /** a short line under the title: why it is listed */
+  context: string;
+  /** ISO date the item is due, if it has one */
+  due: string | null;
+  /** 0 failed, 1 overdue, 2 due soon / open */
+  urgency: 0 | 1 | 2;
+  /** past its due date or never verified */
+  late: boolean;
+  /** in "Mine": assigned to me, checked last by me, or owned by me */
+  mine: boolean;
+  to: string;
+  action: string;
+}
+
+export interface Work {
+  items: WorkItem[];
+  /** sources that could not be loaded (for example not allowed for the role) */
+  failed: number;
+}
+
+const MAX_AGE = 5 * 60 * 1000;
+let cache: { user: string; changes: number; at: number; work: Promise<Work> } | null = null;
+
+/**
+ * Everything open: rule and log source checks due within 30 days, open tasks, open detection
+ * requests and open findings from tests. Shared by My work and the menu badges, and loaded again
+ * after a change was saved or when it is older than five minutes.
+ */
+export function loadWork(user: Pick<User, "username">, force = false): Promise<Work> {
+  const c = cache;
+  if (!force && c && c.user === user.username && c.changes === changeCount() && Date.now() - c.at < MAX_AGE) return c.work;
+  const me = user.username;
+  const work = Promise.allSettled([
+    api.due(30),
+    api.logSourceStatuses(30),
+    api.tasks({ status: "open" }),
+    api.detectionRequests(),
+    api.testGaps(false),
+  ]).then(([due, ls, tasks, reqs, gaps]) => {
+    const items: WorkItem[] = [];
+    if (due.status === "fulfilled")
+      for (const d of due.value) {
+        const failed = !!d.issues_at;
+        const over = isOverdue(d);
+        items.push({
+          id: `rule:${d.code}`,
+          kind: "rule",
+          code: d.code,
+          title: d.name,
+          context: failed ? t("Last check found issues") : !d.due ? t("Never verified") : over ? t("Check overdue") : t("Check due soon"),
+          due: d.due,
+          urgency: failed ? 0 : over ? 1 : 2,
+          late: over,
+          mine: d.last_verified_by === me,
+          to: `/usecases/l3/${d.code}`,
+          action: t("Record check"),
+        });
+      }
+    if (ls.status === "fulfilled")
+      for (const x of ls.value) {
+        if (x.status === "ok") continue;
+        items.push({
+          id: `ls:${x.id}`,
+          kind: "log_source",
+          code: t("Log source"),
+          title: x.name,
+          context:
+            x.status === "issues"
+              ? t("Last check found issues")
+              : x.status === "never"
+                ? t("Never verified")
+                : x.status === "overdue"
+                  ? t("Check overdue")
+                  : t("Check due soon"),
+          due: x.due,
+          urgency: x.status === "issues" ? 0 : x.status === "due" ? 2 : 1,
+          late: x.status === "overdue" || x.status === "never",
+          mine: x.owner === me || x.last_verified_by === me,
+          to: "/verification/due?tab=log-sources",
+          action: t("Record check"),
+        });
+      }
+    if (tasks.status === "fulfilled")
+      for (const x of tasks.value) {
+        items.push({
+          id: `task:${x.id}`,
+          kind: "task",
+          code: x.code,
+          title: x.title,
+          context: x.assignee ? t("Task · assigned to {name}", { name: x.assignee }) : t("Task · not assigned"),
+          due: x.due_date,
+          urgency: x.overdue ? 1 : 2,
+          late: x.overdue,
+          mine: x.assignee === me,
+          to: taskOwnerLink(x),
+          action: t("Open"),
+        });
+      }
+    if (reqs.status === "fulfilled")
+      for (const r of reqs.value.requests) {
+        if (r.archived || (r.status !== "open" && r.status !== "in_progress")) continue;
+        items.push({
+          id: `req:${r.system_id}:${r.key}`,
+          kind: "request",
+          code: r.system_name,
+          title: r.title,
+          context: r.status === "open" ? t("Detection request · open") : t("Detection request · in progress"),
+          due: null,
+          urgency: 2,
+          late: false,
+          mine: false,
+          to: `/requests?system=${r.system_id}`,
+          action: t("Open"),
+        });
+      }
+    if (gaps.status === "fulfilled")
+      for (const g of gaps.value) {
+        items.push({
+          id: `gap:${g.test_id}:${g.l3_code ?? g.technique}:${g.scope}`,
+          kind: "finding",
+          code: g.l3_code ?? g.technique,
+          title: g.rule_name ?? g.technique_name ?? g.test_title,
+          context: g.outcome === "logged" ? t("Finding · only logged") : t("Finding · not detected"),
+          due: null,
+          urgency: 0,
+          late: false,
+          mine: false,
+          to: `/verification/tests/${g.test_id}`,
+          action: t("Review finding"),
+        });
+      }
+    items.sort((a, b) => a.urgency - b.urgency || (a.due ?? "9999").localeCompare(b.due ?? "9999") || a.title.localeCompare(b.title));
+    const failed = [due, ls, tasks, reqs, gaps].filter((x) => x.status === "rejected").length;
+    return { items, failed };
+  });
+  cache = { user: me, changes: changeCount(), at: Date.now(), work };
+  // a failed load is not kept
+  work.catch(() => {
+    if (cache?.work === work) cache = null;
+  });
+  return work;
+}
+
+/** The open work for the signed-in user, loaded again when `key` changes (e.g. the address). */
+export function useWork(user: Pick<User, "username" | "role"> | null, key?: unknown): Work | null {
+  const [work, setWork] = useState<Work | null>(null);
+  useEffect(() => {
+    if (!user || user.role === "red_team") return;
+    let live = true;
+    void loadWork(user).then((w) => live && setWork(w));
+    return () => {
+      live = false;
+    };
+  }, [user?.username, key]);
+  return work;
+}
+
+/** Menu badges: open work under Mine, open requests and overdue rule checks. */
+export function workCounts(work: Work | null): { mine: number; requests: number; overdue: number } {
+  const items = work?.items ?? [];
+  return {
+    mine: items.filter((x) => x.mine).length,
+    requests: items.filter((x) => x.kind === "request").length,
+    overdue: items.filter((x) => x.kind === "rule" && x.late).length,
+  };
+}

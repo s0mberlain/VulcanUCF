@@ -24,8 +24,8 @@ export const NAV_GROUPS: { key: NavItem["group"]; label: string | null }[] = [
 ];
 
 export const NAV_ITEMS: NavItem[] = [
-  { label: t("Dashboard"), path: "/", icon: "dashboard", group: "start" },
-  { label: t("Tasks"), path: "/tasks", icon: "tasks", group: "start" },
+  { label: t("Home"), path: "/", icon: "dashboard", group: "start" },
+  { label: t("My work"), path: "/my-work", icon: "tasks", also: ["/tasks"], group: "start" },
   { label: t("Threat modelling"), path: "/systems", icon: "threat", also: ["/interviews"], group: "plan" },
   { label: t("Priorities"), path: "/priorities", icon: "priorities", group: "plan" },
   { label: t("ATT&CK coverage"), path: "/attack", icon: "attack", group: "plan" },
