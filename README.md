@@ -1,28 +1,27 @@
 # Vulcan UCF
 
-Web application for the FI-ISAC **MaGMa Use Case Framework** (UCF). It keeps the SIEM / SOC use
-case catalogue of a security operations team in one place: the business and threat layers
-(L1 / L2) and the implementation layer (L3 detection rules), how well each rule works, when it was
-last verified, which business risks and compliance duties it serves, and where detection is still
-missing.
+Vulcan UCF is a web application for the FI-ISAC **MaGMa Use Case Framework** (UCF). It keeps the
+SIEM use case catalogue of a security operations centre (SOC) in one place:
 
-![Dashboard](docs/screenshots/dashboard.png)
+- what the SOC wants to detect (L1 and L2 use cases) and the detection rules that do it (L3);
+- how well each rule works, and when it was last checked;
+- which business risks and compliance duties each rule serves;
+- where detection is still missing, and what to improve next.
 
-One Docker container, SQLite or PostgreSQL, English, German and Dutch interface.
+It runs as one Docker container with SQLite or PostgreSQL, in English, German and Dutch.
 
-**New to the app?** The [user guide](docs/user-guide.md) explains the concepts and the main
-workflows step by step: use cases and rules, status changes, priorities, threat modelling
-interviews, purple team tests, output metrics and reports. This README covers installation,
-configuration and operations.
+![Home](docs/screenshots/home.png)
+
+> **Using the app?** The [user guide](docs/user-guide.md) explains the concepts and every workflow
+> step by step, with an *I want to …* table for quick answers.
+> **Running the app?** This README covers installation, configuration, sign-in and operations.
 
 ## Contents
 
-- [User guide](docs/user-guide.md)
-- [Features at a glance](#features-at-a-glance)
+- [What it does](#what-it-does)
 - [Screenshots](#screenshots)
 - [Quick start with Docker](#quick-start-with-docker)
 - [Configuration](#configuration)
-- [Features in detail](#features-in-detail)
 - [Users, roles and sign-in](#users-roles-and-sign-in)
 - [Integrations](#integrations)
 - [Languages](#languages)
@@ -32,35 +31,30 @@ configuration and operations.
 - [API](#api)
 - [Project layout](#project-layout)
 
-## Features at a glance
+## What it does
 
-| Area | What you get |
-|---|---|
-| **Use case catalogue** | The MaGMa L1 / L2 / L3 hierarchy with effectiveness, implementation and coverage per rule, weights, potential, SOC detection score and catalogue coverage; reference lists (threat actors, log sources, detection technologies, scopes) with usage links |
-| **Rules** | Free-form JSON configuration per rule with git-like history (diff, restore, tags), SIEM name template, ATT&CK techniques, SIEM rule IDs, lifecycle with definition of done; bulk edit of L2 use cases from the tree |
-| **Verification** | Re-verification interval per rule, *Record check*, overdue list on the dashboard and under *Verify → Due checks*; log source checks (intake, configuration, filtering, responsibilities) with owner and interval, flagged on the rules that use the log source |
-| **Tasks** | Review, tuning and settings tasks on use cases and rules with Markdown text, due date and assignee; central task list |
-| **Priorities** | Risk level and target implementation per use case; rules sorted by gap to target × risk × driver boost |
-| **Drivers** | Business and compliance drivers linked to L2 use cases, driver coverage and gaps |
-| **Threat modelling** | Systems with their business owner, step-by-step STRIDE interviews per component, risk grid, risk / coverage matrix, use case board and details, detection requests, evidence and owner sign-off |
-| **Purple team tests** | Campaigns, quick tests and a test library; multi-round red / blue team results that verify rules and turn misses into detection gaps; hit per rule, evidence files, Markdown notes and comments; tests are closed once red and blue are done; limited red team accounts |
-| **ATT&CK coverage** | Bundled MITRE ATT&CK Enterprise data, coverage heatmap, Navigator layer export, remap of revoked IDs |
-| **Output metrics** | Alerts, incidents, false positives and false negatives per rule and month; CSV import, Microsoft Sentinel / Defender XDR incident export import, SIEM push API |
-| **History and reports** | Snapshots and trends, lifecycle change log, management PDF report |
-| **Import / export** | Classic MaGMa UCF Tool Excel layout (import and export), JSON export |
-| **Access** | Roles admin / analyst / auditor / red team, local login with TOTP two-factor, OIDC single sign-on, audit log, API tokens |
-| **Integrations** | Optional two-way git sync of rule configurations, SIEM rule inventory and alert count push |
+The menu follows the life of a use case: plan what to detect, build it, verify that it works and
+measure the result.
+
+| Menu | What you get | Guide |
+|---|---|---|
+| **Home**, **My work** | Key figures and a *Needs attention* list; one list of everything open (checks, tasks, detection requests, findings) for you or the team | [Getting started](docs/user-guide.md#1-getting-started) |
+| **Plan** | **Threat modelling**: STRIDE interviews with business owners per system and component, risk grid, use case board, detection requests, PDF and owner sign-off. **Priorities**: rules sorted by gap to target × risk × driver boost. **ATT&CK coverage**: heatmap, use case suggestions from your log sources' data components, coverage gaps, Navigator layer | [Plan](docs/user-guide.md#3-plan) |
+| **Build** | **Use cases**: the L1 / L2 / L3 catalogue with effectiveness, implementation and coverage per rule, lifecycle with definition of done, JSON rule configuration with git-like history, bulk edit, tasks. **Detection requests** from interviews. **Log sources** with owners, ATT&CK data components and DeTT&CT import | [Build](docs/user-guide.md#4-build) |
+| **Verify** | **Due checks** for rules and log sources. **Campaigns**: purple team tests in rounds with red and blue team, quick tests, a test library and limited red team accounts. **Findings**: attacks that were only logged or missed | [Verify](docs/user-guide.md#5-verify) |
+| **Measure** | **Output metrics**: alerts, incidents and false positives per rule and month, from CSV, Microsoft Sentinel / Defender XDR incident exports or a SIEM push. **History & trends** from snapshots. **Reports & exports**: PDF management report, classic MaGMa Excel, JSON, Navigator layer | [Measure](docs/user-guide.md#6-measure) |
+| **Settings** | Business and compliance drivers, STRIDE mapping, reference lists, Excel and DeTT&CT import, SIEM API tokens and rule inventory, two-way git sync, users, single sign-on (OIDC, Entra ID), audit log | [Settings](docs/user-guide.md#7-settings) |
 
 ## Screenshots
 
-All screenshots use the generated demo data.
+All screenshots use the generated demo data. The [user guide](docs/user-guide.md) has more.
 
 | | |
 |---|---|
-| **Use cases**: tree of L1 / L2 use cases with the L2 detail and its rules<br>![Use cases](docs/screenshots/use-cases.png) | **Rule detail**: metrics, weight, test coverage per scope, drivers and details<br>![Rule detail](docs/screenshots/rule-detail.png) |
-| **Priorities**: gap to target per rule and driver coverage<br>![Priorities](docs/screenshots/priorities.png) | **Threat modelling**: STRIDE questions per component, rated on a risk grid, with a live summary<br>![Threat modelling](docs/screenshots/threat-modelling.png) |
-| **Purple team campaign**: tests with red team execution and blue team outcome<br>![Purple team campaign](docs/screenshots/purple-team-campaign.png) | **ATT&CK coverage**: techniques coloured by the best rule weight<br>![ATT&CK coverage](docs/screenshots/attack-coverage.png) |
-| **Output metrics**: alerts and false positives per month, incident export import<br>![Output metrics](docs/screenshots/output-metrics.png) | |
+| **Use cases**: the catalogue as a tree, with the L2 detail and its rules<br>![Use cases](docs/screenshots/use-cases.png) | **Rule page**: metrics, weight, drivers, checks and details<br>![Rule page](docs/screenshots/rule-detail.png) |
+| **Threat modelling**: STRIDE questions per component, rated on a risk grid<br>![Threat modelling](docs/screenshots/threat-modelling.png) | **Use case board**: what the use case team has to do for a system<br>![Use case board](docs/screenshots/use-case-board.png) |
+| **ATT&CK coverage**: techniques coloured by the best rule weight<br>![ATT&CK coverage](docs/screenshots/attack-coverage.png) | **Due checks**: rules and log sources to check again<br>![Due checks](docs/screenshots/due-checks.png) |
+| **Purple team campaign**: tests with red team execution and blue team outcome<br>![Purple team campaign](docs/screenshots/purple-team-campaign.png) | **Output metrics**: alerts and false positives per month<br>![Output metrics](docs/screenshots/output-metrics.png) |
 
 ## Quick start with Docker
 
@@ -71,8 +65,8 @@ echo "SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))'
 docker compose up -d --build
 ```
 
-Open http://localhost:8080 and sign in as `admin`. Set `ADMIN_PASSWORD` in `.env` before the first
-start, or read the generated password from the log:
+Open http://localhost:8080 and sign in as `admin`. Either set `ADMIN_PASSWORD` in `.env` before the
+first start, or read the generated password from the log:
 `docker compose logs magma | grep "generated password"`.
 
 On first start the database is created, migrated and filled with the default MaGMa catalogue
@@ -102,243 +96,16 @@ important ones:
 | `MAX_FAILED_LOGINS` / `LOCKOUT_MINUTES` | `5` / `15` | Account lockout |
 | `LOGIN_IP_MAX_FAILURES` / `LOGIN_IP_WINDOW_MINUTES` | `20` / `15` | Failed sign-ins per client address |
 | `MIN_PASSWORD_LENGTH` | `12` | Local passwords |
-| `DEFAULT_VERIFICATION_DAYS` | `180` | Re-verification interval of operational rules |
+| `DEFAULT_VERIFICATION_DAYS` | `180` | Check interval of operational rules, unless a rule sets its own (shown under *Settings → General*) |
 | `RISK_TARGETS` | `1=0.4,2=0.5,3=0.6,4=0.75,5=0.9` | Target implementation per risk level |
 | `DRIVER_LOW_COVERAGE` | `0.3` | Threshold for "low coverage" of a driver |
 | `SNAPSHOT_SCHEDULE` | `monthly` | Automatic snapshots: `off`, `daily`, `weekly`, `monthly` |
-| `DEMO_DATA` / `ALLOW_DEMO_DATA` / `DEMO_SEED` | `false` / `false` / `42` | Demo data on first start / offer it under *Import / Export* |
+| `DEMO_DATA` / `ALLOW_DEMO_DATA` / `DEMO_SEED` | `false` / `false` / `42` | Demo data on first start / offer it under *Settings → Import / Export* |
 | `MAX_BODY_MB` | `25` | Largest request body |
 | `EVIDENCE_MAX_TOTAL_MB` | `2048` | Total size of interview evidence files (0 = no limit) |
 | `OIDC_*` | off | Single sign-on from the environment instead of the app, see [Single sign-on](#single-sign-on-oidc) |
 | `GIT_*` | off | Git repository for rule configurations, see [Git repository](#git-repository-optional) |
 | `DB_*` | see below | PostgreSQL pool and timeouts, see [PostgreSQL](#postgresql) |
-
-## Features in detail
-
-### Use case catalogue and scoring
-
-The catalogue follows the MaGMa UCF: **L1** use cases (attack phases such as Reconnaissance or
-Delivery, plus business-specific ones) group **L2** use cases (threat scenarios), which are
-implemented by **L3** rules. Codes follow the framework (`AO`, `AO-ACC`, `AO-ACC-01`). *Use cases*
-shows the catalogue as a tree with the L2 detail on the right, or as a filterable table (status,
-risk, drivers, ATT&CK technique, system …). Admins and analysts create, edit and delete use cases.
-
-- Rule weight = effectiveness × implementation × coverage, potential = effectiveness − weight.
-- Only operational and maintenance rules with all three metrics count. Empty L2 use cases are shown
-  as detection gaps instead of counting as zero, and every L2 counts equally in its L1.
-- Next to the **SOC detection score** the dashboard shows **catalogue coverage**: the same average,
-  but an applicable L2 without scored rules counts as 0 (the rule driver coverage uses). One
-  perfect rule in one of ten L2s gives a 100 % SOC score but 10 % catalogue coverage.
-- **Verification**: operational rules must be re-verified every `DEFAULT_VERIFICATION_DAYS` (180)
-  days unless the rule sets its own interval. Never verified counts as overdue. *Record check* on
-  the rule page or in *Verify → Due checks* records a verification; a successful purple team test does the same.
-- **Log source verification** (*Verify → Due checks → Log sources*; the catalogue itself is
-  under *Build → Log sources*): each log source is checked for log
-  intake, configuration, filtering and responsibilities, by default every 180 days (admin setting,
-  per log source override). Overdue or failed log sources are flagged on the rules that use them.
-
-**Reference lists** (*Settings → Reference lists*) hold the threat actors (assigned to L2),
-detection technologies and scopes (assigned to L3). Log sources are kept under *Build → Log
-sources*. Each entry shows where it is used,
-and the rule page links to the other rules that use the same entries.
-
-### Rules and JSON configurations
-
-Every L3 rule can keep a free-form JSON configuration (query, thresholds, owner …). L2 use cases
-only group rules and have no configuration.
-It works like git without needing git: each save is an immutable commit (sha, author, message),
-with history, diff between any two versions, restore (a new commit with the old content) and tags.
-"Record check" tags the current version as `verified-<date>`. If someone else saved in between,
-your save is refused with a diff and you merge by hand. The only check is that the text is valid
-JSON (an empty text means no configuration). Upload and download use `.json` files.
-
-Configurations were YAML before; on upgrade (migration 0014) the latest YAML version of each rule
-gets a JSON commit with the same data on top (author `system`, YAML comments are dropped). The
-YAML versions stay in the history. Old L2 configurations stay in the database and the JSON
-backup but are no longer shown.
-
-**SIEM name.** Each rule page shows the rule's name as it should appear in the SIEM, with a Copy
-button. Admins set the format under *Settings → SIEM name of rules*, e.g. `$companyName:$ucID:$ucName` with
-the variable `companyName = MYCORP` gives `MYCORP:IA-CMT-LOG-02:Failed Login Monitoring`.
-`$ucID`, `$ucName`, `$l2ID` and `$l1ID` come from the rule; unknown `$names` stay as they are. The
-default format is `$ucID:$ucName`. Settings are stored in the database (`app_settings`).
-
-### Lifecycle, history and trends
-
-Status changes go through *Change status* on the rule or L2 page and are logged with a change
-driver (environmental: threat landscape, business, regulation, IT infrastructure; operational:
-red teaming, incident lessons, threat hunting, tuning) and a note. A use case can only become
-*Operational* when its definition-of-done checklist is complete (log sources, scope, incident
-response, roles, rules); an admin can skip it, which is logged. *History & trends* shows control
-metrics over time from snapshots (taken manually or by `SNAPSHOT_SCHEDULE`, monthly by default),
-compares any two snapshots, and lists all status changes.
-
-### Priorities
-
-Every L2 use case has a risk level (1–5) and an optional target implementation; a rule follows
-its L2 unless it sets its own. Without an explicit target the risk level gives one
-(`RISK_TARGETS`, default 40 % for risk 1 up to 90 % for risk 5). *Priorities* lists the active
-rules with the gap between implementation and target, sorted by
-priority = gap to target × risk ÷ 5 × driver boost, so the biggest shortfalls on the riskiest use
-cases come first. A rule that meets its target has priority 0; a rule without an implementation
-score counts its whole target as gap, so unassessed high-risk rules show up at the top instead of
-disappearing. A completed threat modelling interview can raise the risk level of the rules that
-cover a system's risks.
-
-### Business and compliance drivers
-
-Each L2 use case links to any number of business drivers and compliance drivers (from any
-compliance source, e.g. DORA, NIS2 or an internal policy) as plain links without a weight; its L3
-rules and its L1 inherit them read-only. Analysts and admins set them on the L2 detail or in the
-table view of *Use cases*, which can be filtered by business driver, compliance source and
-compliance driver. Every change is in the audit log with the old and new links.
-
-Driver coverage = average weight of the linked L2 use cases, where an L2 without scored rules
-counts as 0. A driver without any linked use case is a gap; one below `DRIVER_LOW_COVERAGE`
-(default 30 %) has low coverage. *Business drivers*, the dashboard, *Priorities* and the PDF
-report show the coverage. Each linked driver raises the priority of the L2's rules by 10 %, at
-most 50 %. Deleting a linked driver asks first and lists the use cases that lose the link.
-
-### Threat modelling and business owner interviews
-
-*Threat modelling* lists the business applications and platforms (**systems**) with their
-business owner, criticality, detection coverage, gaps and interview status.
-
-- An analyst interviews the business owner per system in a five-step wizard: interview context,
-  the system's **components** and the log sources they deliver, then per component the six
-  **STRIDE** threats as plain questions to read out, each rated with one click on a 5 × 5
-  likelihood × impact grid (risk 1–25). Threats beyond STRIDE can be added as custom threats with
-  ATT&CK techniques. A live summary shows progress, the threats that apply, the use cases and what
-  still needs attention.
-- An admin-maintained **STRIDE mapping** (*Settings → STRIDE mapping*) proposes the L2 use cases for
-  each threat above a threshold; with the log source filter on, an L2 is held back when its rules
-  need log sources the component does not deliver. Analysts can add use cases (a whole L2 or a
-  single rule) or remove proposals with a reason.
-- The **risk / coverage matrix** shows each component × threat as covered, partly covered, gap or
-  below threshold; the system page lists the gaps (use cases without rules, rules that get none of
-  their log sources).
-- **Detection requests** can be added to any threat that applies, also where use cases already
-  cover it, and a threat can have several. Their description is Markdown with code blocks
-  (language label and copy button) for queries and log samples.
-- The last step gives an **overview** before completing: the matrix with a risk map, a **use case
-  board** (detects today, log sources missing, no active rule, detection requests) and a threat
-  list. A **use case details** panel shows the rules, their lifecycle status and last
-  verification, which log sources the components deliver, and the ATT&CK techniques.
-- Completing an interview links the system to those use cases (system coverage, *Use cases* filter
-  by system, risk boost in *Priorities*) and sends its **detection requests** to the use case team.
-  Requests have a status (open, in progress, implemented, rejected, not feasible) and are listed
-  for all systems under *Build → Detection requests*.
-- Interviews go Draft → Completed → Confirmed: export the interview as PDF, send it to the owner
-  and record the owner's sign-off. Evidence files can be attached. A re-interview starts as a copy
-  of the previous one; systems are due again after their review interval (12 months by default).
-
-### Purple team tests
-
-*Verification* checks rules with tests of an ATT&CK technique, linked to one or more rules and the
-scopes they cover.
-
-- **Campaigns** (planned → running → closed) group the tests of a scenario; tests can be proposed
-  from the ATT&CK techniques of chosen use cases or taken from the **test library**. **Quick
-  tests** cover a single test without planning.
-- **Verify → Campaigns** lists the campaigns (share of closed tests, results, whose turn it is),
-  with tabs for *Quick tests* and the *Test library*; **Verify → Findings** lists the open gaps. A campaign shows its figures, its tests by ATT&CK tactic, a result
-  matrix, the team and an activity feed, and can be copied as a follow-up. Rule re-verification is
-  under **Verify → Due checks**.
-- Each test runs in **rounds**. The test page shows the latest round in three columns: *Run*
-  (timeline, sources and targets of the attack), *Red team* (description, operator guidance,
-  execution) and *Blue team* (outcome, notes, hit or no hit per linked rule, evidence files). The
-  red team records the execution, the blue team the result (*Blocked*, *Alerted*, *Logged*, *Not
-  detected*) with detection time and detecting technologies. Time to detect is shown per test.
-  Notes and comments are Markdown.
-- Once red and blue are done, an admin or analyst **closes** the test: it is locked until it is
-  reopened, and campaign progress counts closed tests.
-- *Blocked* and *Alerted* verify the covered scopes of each linked rule for the rule's
-  verification interval. *Logged* and *Not detected* become **detection gaps** until a later round
-  succeeds or someone accepts the gap with a reason.
-- The rule page shows its test history and which scopes are covered.
-- **Red team accounts** are local accounts with an end date that see only the campaigns they are
-  assigned to. With collaboration *Hidden* they see the blue team's results only after the
-  campaign is closed; *Open* shows them at once.
-
-### ATT&CK coverage
-
-The app ships a compact copy of MITRE ATT&CK Enterprise
-(`backend/app/attack_data/enterprise.json`), so the coverage page works offline. Each technique is
-coloured by the best weight of an operational rule mapped to it; a rule on a sub-technique also
-counts for its parent. **Download Navigator layer** exports the same view as an
-[ATT&CK Navigator](https://mitre-attack.github.io/attack-navigator/) layer (score = weight × 100).
-
-The original MaGMa catalogue uses 2017 technique IDs. Most were later revoked and replaced, or
-deprecated. The page lists them, and an admin can replace revoked IDs by their successor in one
-step (**Review update**, audited). Deprecated IDs without a successor stay on the rule until
-someone maps it by hand.
-
-To refresh the bundled data from a newer ATT&CK release:
-
-```bash
-cd backend && python -m app.attack_data.update            # downloads the latest enterprise-attack.json
-python -m app.attack_data.update path/to/enterprise-attack.json
-```
-
-### Output metrics and PDF report
-
-Each rule can record per month: alerts, incidents, false positives and (optionally) false
-negatives. *Output metrics* shows monthly totals and the rules with the most false positives.
-There are three ways to fill them:
-
-1. **By hand** on the rule page.
-2. **CSV import** under *Settings → Import / Export*: columns `rule, period, alerts, incidents, false_positives,
-   false_negatives, note`; period `YYYY-MM`; comma or semicolon separated. **Check** runs a dry
-   run, and a file with any error imports nothing.
-3. **Import incident export** (same place): the incident list exported from Microsoft Sentinel or Defender XDR
-   (one row per incident; columns `Name`, `Incident ID`, `Created on`, `Classification` are used,
-   the others are ignored). Each incident is matched to a rule by its name: the whole name is the
-   rule's code, a SIEM rule ID or its SIEM name; or a part of the name
-   (`ACME:IA-LNX-01:Password Spray`) is the code or a SIEM rule ID; or the name starts with the
-   rule's SIEM name. Incidents that match no rule are ignored and listed in the preview.
-   - Per rule and month (of `Created on`, UTC): alerts = matched incidents, incidents = classified
-     true positive, false positives = classified false positive; benign positives and
-     unclassified incidents count as alerts only. False negatives and notes stay as they are.
-   - The incident ID is the key: importing the same or an overlapping export again recounts the
-     month instead of adding twice, and later classifications correct earlier numbers. A month
-     that was entered by hand is replaced by the recount (the preview shows before and after).
-     Imported incidents are not part of the JSON export.
-
-The SIEM can also push the counts itself, see [SIEM integration](#siem-integration).
-
-**Download PDF report** (*Measure → Reports & exports*, also on Home) creates a management report: KPIs, the SOC score trend,
-detection per L1, top priorities, driver coverage, ATT&CK coverage per tactic, the noisiest rules
-and overdue verifications.
-
-### Import / export
-
-*Measure → Reports & exports* downloads the classic MaGMa UCF Tool layout (L1 UC, L2 UC, L3 UC, Drivers,
-References) with its formulas, plus extra columns for app fields. Import reads the same layout,
-including the original tool, with a preview before anything is saved. *Merge* adds and updates by
-ID; *Replace* (admin) also removes what is not in the file. The import is under *Settings → Import / Export*.
-
-- The L2 business driver and policy / regulator columns hold one value each, as in the classic
-  tool: export writes the first link there and every link in the app columns *All business
-  drivers* and *All compliance drivers*; import links both, and an unknown code is a warning in
-  the preview.
-- Import follows the same rules as the app: a use case only becomes *Operational* through the
-  import when its definition of done is complete (admins may skip it, which is logged), every
-  status change is written to the change log, verification dates in the future are refused, and
-  the importing user is recorded as the verifier.
-- Workbooks that unpack to more than 200 MB are refused. In the export, text that starts with `=`
-  is written as text, never as a live formula.
-- A **JSON export** includes verifications, the change log, output metrics and the configuration
-  history. It is meant for reporting and other tools and cannot be imported again; back up the
-  database itself (see [Backup](#backup)).
-
-### Demo data
-
-Generated, reproducible sample data (random but fixed per seed, with fictitious names) fills
-metrics, verifications, drivers, twelve monthly snapshots, a matching change log and output
-metrics. Start with `DEMO_DATA=true`, or run `magma demo-data --seed 42` (or
-`python -m app.demo --seed 42` in `backend/`). With `ALLOW_DEMO_DATA=true` (or `DEMO_DATA=true`)
-admins can also load it from *Import / Export*. Loading deletes the verification, lifecycle and
-configuration history, so leave both off in production.
 
 ## Users, roles and sign-in
 
@@ -436,7 +203,7 @@ Local accounts can turn on a TOTP second factor under *Account* (click your name
 sidebar): scan the QR code with any authenticator app, confirm a code, and save the eight
 one-time recovery codes. The secret is stored encrypted with `SECRET_KEY`. To change that key,
 set the new one and run `magma rotate-secret --old <previous key>` once, otherwise existing
-second factors stop working (an admin can also reset them under *Users*). SSO accounts use the
+second factors stop working (an admin can also reset them under *Settings → Users*). SSO accounts use the
 second factor of the identity provider.
 
 ### Resetting a password
@@ -460,13 +227,13 @@ A disabled account stays disabled unless you pass `--enable`.
 There is no live SIEM connector; instead the SIEM side pushes data to the app (see
 [deploy/siem/](deploy/siem/) for a small client and Splunk / Sentinel searches):
 
-- **API tokens** (*Integrations*, admin): each token is its own service account with the analyst
+- **API tokens** (*Settings → Integrations*, admin): each token is its own service account with the analyst
   or auditor role, sent as `Authorization: Bearer mgm_…`. Its access limits what it may call:
   *SIEM push only* (the default) reaches only the SIEM endpoints below, *Read only* any `GET`,
   or both. So a leaked SIEM token cannot change the catalogue. Revoking it disables the account;
   what it did stays in the audit log.
 - **Rule inventory** `PUT /api/integrations/siem/<source>/rules`: the SIEM's full rule list. The
-  *Integrations* page shows SIEM rules without a use case (with suggestions by ATT&CK technique),
+  *Settings → Integrations* shows SIEM rules without a use case (with suggestions by ATT&CK technique),
   rules disabled in the SIEM but operational in the app, and linked ids no SIEM reports.
 - **Alert counts** `POST /api/integrations/siem/<source>/alerts`: alerts, incidents and false
   positives per SIEM rule and month become the output metrics of the linked L3 rules
@@ -484,7 +251,7 @@ message, on `usecases/<L1>/<L2>/<L3>.json` (a `.yaml` file written by older vers
 by the `.json` file at the rule's next export). Tags become `<code>/<tag>`, e.g.
 `AO-CRE-01/verified-2026-11-13`. Sync runs in the background after each commit
 (`GIT_AUTO_SYNC`) and at startup; admins see the state and can sync by hand under
-*Import / Export*. To try it locally: `docker compose --profile gitea up -d` starts Gitea on port
+*Settings → Import / Export*. To try it locally: `docker compose --profile gitea up -d` starts Gitea on port
 3000 with user magma / magma-password and an empty repository `magma/usecases`; use the Gitea
 values from `.env.example`.
 
@@ -500,7 +267,7 @@ signatures, GitLab token header, or `X-Magma-Token: <secret>`). Rules:
 - If the same config was also changed in the app and that change is not in git yet, the app
   version wins and is pushed on top. The git change stays in the repository history.
 - What was not taken over (conflict, invalid JSON, unknown path) is listed under
-  *Import / Export → Git repository* and in the audit log as `config_import`.
+  *Settings → Import / Export → Git repository* and in the audit log as `config_import`.
 - The local working copy is a cache: it is reset to the remote branch before every sync, so
   force-pushes or edits in the repository never block the sync.
 
@@ -564,6 +331,39 @@ The container has a `magma` command (`docker compose exec magma magma <command>`
 | `magma db-copy --target <url> [--source <url>] [--replace]` | copy all data to another database |
 | `magma reset-password [user] [--from-env] [--disable-totp] [--enable]` | set a new password for a local account and unlock it |
 | `magma rotate-secret --old <key>` | re-encrypt stored TOTP secrets with the current `SECRET_KEY` |
+
+### Demo data
+
+Generated, reproducible sample data (random but fixed per seed, with made-up names) fills metrics,
+checks, drivers, twelve monthly snapshots, a matching change log and output metrics. Start with
+`DEMO_DATA=true`, or run `magma demo-data --seed 42` (or `python -m app.demo --seed 42` in
+`backend/`). With `ALLOW_DEMO_DATA=true` (or `DEMO_DATA=true`) admins can also load it under
+*Settings → Import / Export*. Loading deletes the check, lifecycle and configuration history, so
+leave both off in production.
+
+### ATT&CK data
+
+The app ships a compact copy of MITRE ATT&CK Enterprise (`backend/app/attack_data/enterprise.json`),
+so the coverage page works offline. Admins can switch to online updates or import a newer
+`enterprise-attack.json` under *Settings → MITRE ATT&CK data*. To refresh the bundled copy in the
+code instead:
+
+```bash
+cd backend && python -m app.attack_data.update            # downloads the latest enterprise-attack.json
+python -m app.attack_data.update path/to/enterprise-attack.json
+```
+
+### Upgrade notes
+
+- **Menu (December 2026).** The menu was regrouped into Plan, Build, Verify and Measure, with one
+  Settings page. Old addresses such as `/drivers`, `/verification` or `/admin/users` redirect to
+  the new place, so bookmarks keep working.
+- **Rule configurations (migration 0014).** Configurations used to be YAML. On upgrade, the latest
+  YAML version of each rule gets a JSON commit with the same data on top (author `system`; YAML
+  comments are dropped). The YAML versions stay in the history. Old L2 configurations stay in the
+  database and the JSON export but are no longer shown.
+- App settings changed in the UI (SIEM name format, ATT&CK source, log source interval, SSO) are
+  stored in the database table `app_settings`, so they are part of a database backup.
 
 ### Backup
 
@@ -660,7 +460,7 @@ The frontend uses a JSON API under `/api`, which can also be used directly:
 
 - Interactive API docs at `/api/docs` and the OpenAPI schema at `/api/openapi.json`, for signed-in
   users.
-- Authentication: the session cookie of a signed-in user, or an API token from *Integrations* as
+- Authentication: the session cookie of a signed-in user, or an API token from *Settings → Integrations* as
   `Authorization: Bearer mgm_…` (see [SIEM integration](#siem-integration) for what a token may
   call).
 - Imports have a dry run (`?dry_run=true` or a *Check* step) that shows the result without
