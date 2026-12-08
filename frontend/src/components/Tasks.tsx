@@ -241,7 +241,7 @@ export function TasksPanel({ level, code }: { level: Level; code: string }) {
         </h2>
         {editor && (
           <button type="button" className="btn btn-sm" onClick={() => setDialog("new")}>
-            {t("+ Add task")}
+            {t("Add task")}
           </button>
         )}
       </div>

@@ -26,6 +26,7 @@ import { renderRuleName, ruleNameValues } from "../lib/ruleName";
 import { VerifiedCell, VerifyDialog } from "./UseCases";
 import { RuleTestsSection } from "../components/RuleTests";
 import VerifyMenu from "../components/VerifyMenu";
+import { MoreMenu } from "../components/MoreMenu";
 import { t } from "../i18n";
 
 type Metric = "effectiveness" | "implementation" | "coverage";
@@ -340,32 +341,39 @@ export default function RuleDetail() {
                 <code className="mono" data-testid="siem-name">
                   {siemName}
                 </code>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => {
-                    void navigator.clipboard?.writeText(siemName).then(() => {
-                      setCopied(true);
-                      setTimeout(() => setCopied(false), 1500);
-                    });
-                  }}
-                >
-                  {copied ? t("Copied") : t("Copy")}
-                </button>
+                {copied && (
+                  <span className="saved-tick" role="status">
+                    {t("Copied")}
+                  </span>
+                )}
               </div>
             )}
           </div>
           {editor && (
             <div className="row-actions">
-              {can("admin") && (
-                <button type="button" className="btn btn-danger rule-delete" onClick={remove}>
-                  {t("Delete")}
+              {dirty ? (
+                <button type="submit" className="btn btn-primary" disabled={busy}>
+                  {t("Save changes")}
                 </button>
+              ) : (
+                <span className="saved-tick" role="status">
+                  {t("All changes saved")}
+                </span>
               )}
-              <VerifyMenu code={code} btnClass="btn btn-dark" onRecord={() => setVerifying(true)} onTested={() => setTestsKey((n) => n + 1)} />
-              <button type="submit" className="btn btn-primary" disabled={busy || !dirty}>
-                {dirty ? t("Save changes") : t("Saved")}
-              </button>
+              <VerifyMenu code={code} btnClass={dirty ? "btn" : "btn btn-primary"} onRecord={() => setVerifying(true)} onTested={() => setTestsKey((n) => n + 1)} />
+              <MoreMenu
+                items={[
+                  siemName !== null && {
+                    label: t("Copy SIEM name"),
+                    onClick: () =>
+                      void navigator.clipboard?.writeText(siemName).then(() => {
+                        setCopied(true);
+                        setTimeout(() => setCopied(false), 1500);
+                      }),
+                  },
+                  can("admin") && { label: t("Delete rule"), onClick: () => void remove(), danger: true },
+                ]}
+              />
             </div>
           )}
         </header>
@@ -376,6 +384,29 @@ export default function RuleDetail() {
             {saved}
           </p>
         )}
+
+        {editor &&
+          (() => {
+            // a short to-do for a new rule, until it is mapped, scored and checked once
+            const steps = [
+              !r.attack_techniques.length && t("Map it to an ATT&CK technique."),
+              !r.log_sources.length && t("Add the log sources it reads."),
+              METRICS.some((m) => r[m.key] === null) && t("Set the three metrics, so it counts in the scores."),
+              !r.last_verified_at && t("Record a first check once it detects in the SIEM."),
+            ].filter((x): x is string => !!x);
+            return (
+              steps.length > 0 && (
+                <section className="card stack-sm next-steps" aria-labelledby="ns-h">
+                  <h2 id="ns-h">{t("Next steps")}</h2>
+                  <ol className="small">
+                    {steps.map((x) => (
+                      <li key={x}>{x}</li>
+                    ))}
+                  </ol>
+                </section>
+              )
+            );
+          })()}
 
         <div className="split">
           <div className="split-side stack-lg">
@@ -658,8 +689,8 @@ export default function RuleDetail() {
                           </li>
                         ))}
                       </ul>
-                      <Link to="/log-sources" className="small">
-                        {t("Open log source verification")}
+                      <Link to="/verification/due?tab=log-sources" className="small">
+                        {t("Open log source checks")}
                       </Link>
                     </div>
                   )

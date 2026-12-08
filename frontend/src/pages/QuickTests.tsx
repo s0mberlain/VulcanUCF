@@ -5,6 +5,7 @@ import { ErrorNote, useLoad } from "../components/ui";
 import { QuickTestDialog, TestCard, TestDialog } from "../components/TestParts";
 import { OUTCOMES, OUTCOME_LABEL } from "../lib/tests";
 import TestTabs from "../components/TestTabs";
+import EmptyState from "../components/EmptyState";
 import { t } from "../i18n";
 
 export default function QuickTests() {
@@ -32,7 +33,7 @@ export default function QuickTests() {
         {editor && (
           <div className="row-actions">
             <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
-              {t("+ New quick test")}
+              {t("New quick test")}
             </button>
           </div>
         )}
@@ -59,9 +60,9 @@ export default function QuickTests() {
           <input id="qt-tech" className="input input-sm" placeholder={t("Technique, e.g. T1059")} value={technique} onChange={(e) => setTechnique(e.target.value.toUpperCase())} />
         </div>
         {list.data && !list.data.length && (
-          <div className="empty-flat">
-            <p className="muted">{outcome || technique || gapsOnly ? t("No quick test matches the filters.") : t("No quick tests yet. Start one from a rule page or here.")}</p>
-          </div>
+          <EmptyState title={outcome || technique || gapsOnly ? t("No quick test matches the filters.") : t("No quick tests yet")}>
+            {!(outcome || technique || gapsOnly) && t("Start one here or with Run quick test on a rule.")}
+          </EmptyState>
         )}
         <div className="test-list">
           {list.data?.map((x) => (

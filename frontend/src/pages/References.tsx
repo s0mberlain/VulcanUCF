@@ -4,6 +4,7 @@ import { api, type RefItem, type RefKind } from "../api";
 import { useAuth } from "../auth";
 import { ErrorNote, useLoad } from "../components/ui";
 import { deleteRefConfirmed } from "../components/RefEditor";
+import { RowActions } from "../components/MoreMenu";
 import { codeList, REF_KINDS, refHref } from "../lib/format";
 import { t } from "../i18n";
 
@@ -230,22 +231,11 @@ function RefList({ kind }: { kind: RefKind }) {
                   <td className="num">{usedCell(item)}</td>
                   {editor && (
                     <td>
-                      <div className="row-actions">
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() => setEditing({ id: item.id, name: item.name, description: item.description })}
-                        >
-                          {t("Edit")}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() => void remove(item)}
-                        >
-                          {t("Delete")}
-                        </button>
-                      </div>
+                      <RowActions
+                        name={item.name}
+                        onEdit={() => setEditing({ id: item.id, name: item.name, description: item.description })}
+                        more={[{ label: t("Delete"), onClick: () => void remove(item), danger: true }]}
+                      />
                     </td>
                   )}
                 </tr>

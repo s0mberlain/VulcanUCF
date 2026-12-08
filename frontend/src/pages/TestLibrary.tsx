@@ -7,6 +7,7 @@ import { Technique } from "../components/TestParts";
 import { fmtDate } from "../lib/format";
 import { TECHNIQUE_PATTERN } from "../lib/tests";
 import TestTabs from "../components/TestTabs";
+import EmptyState from "../components/EmptyState";
 import { t } from "../i18n";
 
 export default function TestLibrary() {
@@ -37,7 +38,7 @@ export default function TestLibrary() {
         {editor && (
           <div className="row-actions">
             <button type="button" className="btn btn-primary" onClick={() => setEditing("new")}>
-              {t("+ New template")}
+              {t("New template")}
             </button>
           </div>
         )}
@@ -51,10 +52,9 @@ export default function TestLibrary() {
         <input id="lib-t" className="input input-sm" placeholder={t("Technique, e.g. T1059")} value={technique} onChange={(e) => setTechnique(e.target.value.toUpperCase())} />
       </section>
       {list.data && !list.data.length && (
-        <div className="empty">
-          <h2>{technique || q ? t("No template matches.") : t("The library is empty")}</h2>
-          {!(technique || q) && <p>{t("Save a test as a template, or create one here, to reuse its procedure.")}</p>}
-        </div>
+        <EmptyState title={technique || q ? t("No template matches.") : t("The library is empty")}>
+          {!(technique || q) && t("Save a test as a template, or create one here, to reuse its procedure.")}
+        </EmptyState>
       )}
       {list.data && list.data.length > 0 && (
         <section className="card table-card">

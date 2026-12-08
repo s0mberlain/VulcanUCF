@@ -958,7 +958,7 @@ function Evidence({
         </h2>
         {editable && (
           <label className={"btn btn-sm" + (busy ? " disabled" : "")}>
-            {busy ? t("Uploading…") : t("+ Add files")}
+            {busy ? t("Uploading…") : t("Add files")}
             <input
               type="file"
               multiple
@@ -1263,7 +1263,7 @@ function StepComponents({
                         requestAnimationFrame(() => document.getElementById(`comp-desc-${c.key}`)?.focus());
                       }}
                     >
-                      {t("+ Add a description")}
+                      {t("Add a description")}
                     </button>
                   </div>
                 )
@@ -1274,7 +1274,7 @@ function StepComponents({
         {!readOnly && (
           <div>
             <button type="button" id="add-component" className="btn" onClick={addComp}>
-              {t("+ Add component")}
+              {t("Add component")}
             </button>
           </div>
         )}
@@ -1490,7 +1490,7 @@ function CustomThreats({
         </div>
         {!readOnly && (
           <button type="button" className="btn btn-sm" onClick={add}>
-            {t("+ Add ATT&CK threat")}
+            {t("Add ATT&CK threat")}
           </button>
         )}
       </div>
@@ -1997,7 +1997,7 @@ function StepProposals({
               {switcher}
               {!readOnly && (
                 <button type="button" className="btn btn-sm" disabled={busy || !threatOptions.length} onClick={() => setAdding([])}>
-                  {t("+ Add use case")}
+                  {t("Add use case")}
                 </button>
               )}
             </div>
@@ -2013,7 +2013,7 @@ function StepProposals({
             {switcher}
             {!readOnly && (
               <button type="button" className="btn btn-sm" disabled={busy || !threatOptions.length} onClick={() => setAdding([])}>
-                {t("+ Add use case")}
+                {t("Add use case")}
               </button>
             )}
           </div>

@@ -221,7 +221,7 @@ export default function Settings() {
           {admin && (
             <div className="row-actions start">
               <button type="button" className="btn btn-sm" onClick={() => setVars((vs) => [...vs, { name: "", value: "" }])}>
-                {t("+ Add variable")}
+                {t("Add variable")}
               </button>
             </div>
           )}

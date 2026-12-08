@@ -257,12 +257,12 @@ export function RiskCoverage({
                   <span className="grow" />
                   {onRequest && (
                     <button type="button" className="btn btn-sm" disabled={addDisabled} onClick={() => onRequest(r)}>
-                      {t("+ Detection request")}
+                      {t("Add detection request")}
                     </button>
                   )}
                   {onAdd && (
                     <button type="button" className="btn btn-sm" disabled={addDisabled} onClick={() => onAdd(r)}>
-                      {t("+ Use case")}
+                      {t("Add use case")}
                     </button>
                   )}
                 </div>
