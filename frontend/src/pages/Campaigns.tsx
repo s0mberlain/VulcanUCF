@@ -6,6 +6,7 @@ import { ErrorNote, Modal, useLoad } from "../components/ui";
 import { fmtDate } from "../lib/format";
 import { CAMPAIGN_LABEL, CAMPAIGN_PILL, OUTCOMES, OUTCOME_LABEL, OUTCOME_PILL } from "../lib/tests";
 import TestTabs from "../components/TestTabs";
+import EmptyState from "../components/EmptyState";
 import { t } from "../i18n";
 
 export default function Campaigns() {
@@ -29,7 +30,7 @@ export default function Campaigns() {
         {editor && (
           <div className="row-actions">
             <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
-              {t("+ New campaign")}
+              {t("New campaign")}
             </button>
           </div>
         )}
@@ -37,19 +38,18 @@ export default function Campaigns() {
       <TestTabs />
       <ErrorNote error={list.error} />
       {list.data && !list.data.length && (
-        <div className="empty">
-          <h3>{red ? t("No campaign is assigned to you yet.") : t("No campaigns yet")}</h3>
-          {!red && (
-            <p>
-              {t("A campaign groups the tests of a scenario. For a single test without planning, use a quick test.")}
-            </p>
-          )}
-          {editor && (
-            <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
-              {t("+ New campaign")}
-            </button>
-          )}
-        </div>
+        <EmptyState
+          title={red ? t("No campaign is assigned to you yet.") : t("No campaigns yet")}
+          action={
+            editor && (
+              <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
+                {t("New campaign")}
+              </button>
+            )
+          }
+        >
+          {!red && t("A campaign groups the tests of a scenario. For a single test without planning, use a quick test.")}
+        </EmptyState>
       )}
       {list.data && list.data.length > 0 && (
         <section className="card table-card">

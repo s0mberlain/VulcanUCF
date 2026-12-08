@@ -150,7 +150,7 @@ team test (see [Purple team tests](#6-purple-team-tests)).
   assigned to L3 rules
 
 **Log sources**, also assigned to L3 rules, have their own page under **Build → Log sources**:
-**+ New log source** adds one, and the details of a log source offer **Rename** and **Delete**.
+**New log source** adds one, and the details of a log source offer **Rename** and **Delete**.
 Renaming updates every rule; a log source that is still in use is only deleted after the list of
 rules that use it was shown and confirmed.
 
@@ -262,7 +262,7 @@ rules that use it, and clicking a threat actor shows all L2 use cases with that 
 
 ### Create a use case or rule
 
-Analysts and admins can add to the catalogue with **+ New** on the *Use cases* page:
+Analysts and admins can add to the catalogue with **New** on the *Use cases* page:
 
 1. Choose **L1 use case**, **L2 use case** or **L3 rule**.
 2. For an L1, enter a two-letter identifier and a name. For an L2, select its L1 first and enter a
@@ -272,7 +272,7 @@ Analysts and admins can add to the catalogue with **+ New** on the *Use cases* p
 4. Click **Create**. A new rule starts in *Onboarding*; you set metrics, data sources and status on
    the rule page that opens.
 
-On an empty L2 use case, **+ Add first rule** does the same. To delete an L1 or L2, open **Edit**
+On an empty L2 use case, **Add first rule** does the same. To delete an L1 or L2, open **Edit**
 on it; this works only when it has no children left. A rule is deleted with **Delete rule** on its
 page. Deleting a rule also deletes its
 verifications, status changes and configuration history. If systems are linked to it through an
@@ -291,7 +291,7 @@ and history:
 | Field | Use |
 |---|---|
 | **Rule name**, **Description**, **Comments** | Free text; description and comments support Markdown |
-| **SIEM name** | The name the rule should have in the SIEM, built from the format set by an admin (for example `MYCORP:AO-ACC-01:Detect Unauthorized Usage of Valid Accounts`). Use **Copy** to paste it into the SIEM |
+| **SIEM name** | The name the rule should have in the SIEM, built from the format set by an admin (for example `MYCORP:AO-ACC-01:Detect Unauthorized Usage of Valid Accounts`). Use **More → Copy SIEM name** to paste it into the SIEM |
 | **ATT&CK techniques** | The techniques the rule detects. Drives the ATT&CK coverage page and test proposals |
 | **SIEM rule IDs** | The ID or saved search name in the SIEM, separated by `;`. Links the rule to the SIEM inventory, alert counts and incident imports |
 | **Log sources**, **Detection technologies**, **Scopes** | From the reference lists |
@@ -299,7 +299,7 @@ and history:
 | **Verify every (days)** | Overrides the default re-verification interval |
 | **Onboarded on** | When the rule went live |
 
-Metrics and details are saved with **Save changes**. The definition-of-done checklist, status,
+Metrics and details are saved with **Save changes**; when nothing is left to save, the header says *All changes saved*. **More** holds *Copy SIEM name* and, for admins, *Delete rule*. Until a rule is mapped to ATT&CK, has log sources and metrics and was checked once, a **Next steps** box lists what is missing. The definition-of-done checklist, status,
 verification, output metrics and configuration are saved as soon as you change them.
 
 The lower part of the page shows the rule's **tests** (scope coverage and open gaps), **output
@@ -465,8 +465,8 @@ preset, or a new kind of log source) would deliver them.
 The L3 rules and the L1 inherit the links. Each change is written to the audit log.
 
 To maintain the drivers themselves, open **Settings → Business drivers**: add business drivers with
-**+ Business driver**, compliance sources (for example *ISO 27001*) with **+ Compliance source**,
-and their requirements with **+ Requirement**. The page shows the coverage of each driver and
+**New business driver**, compliance sources (for example *ISO 27001*) with **New compliance source**,
+and their requirements with **Add requirement**. The page shows the coverage of each driver and
 marks gaps. Deleting a driver that is linked asks first and lists the use cases that lose the
 link.
 
@@ -496,7 +496,7 @@ Name and description are always edited one use case at a time.
 
 Tasks keep track of work on a use case or rule, such as a review, tuning or a settings change.
 
-1. Open a rule, or an L2 use case in the tree, and click **+ Add task** in the *Tasks* box.
+1. Open a rule, or an L2 use case in the tree, and click **Add task** in the *Tasks* box.
 2. Choose the **kind**, enter a **title** and, if you like, a **due date**, an **assignee** and a
    description (Markdown).
 3. Click **Add task**. The task shows who created it and when.
@@ -548,7 +548,7 @@ and checks whether the SOC can detect them. What is missing becomes a **detectio
 
 ### Add a system
 
-1. Open **Threat modelling** and click **+ System**.
+1. Open **Threat modelling** and click **New system**.
 2. Enter the name, the business owner (a contact, not a user account), department, e-mail,
    criticality (1–5), data classification, whether it is internet-facing and the **review
    interval** in months (12 by default).
@@ -572,7 +572,7 @@ without log sources; click an entry to go there.
 
 **1 · Interview.** Interview date, participants and notes (Markdown). Attach **evidence** such as
 architecture diagrams, PDFs, images, Threat Modeling Tool files or PowerPoint presentations
-(.pptx; up to 20 MB each) by drag and drop or **+ Add files**.
+(.pptx; up to 20 MB each) by drag and drop or **Add files**.
 
 **2 · Components.** Split the system into a few **components** (for example web front end, API,
 database, admin access) and choose the **log sources** each one sends to the SIEM. Proposed use
@@ -609,7 +609,7 @@ For each threat that applies:
 - With the log source filter on, use cases whose active rules need log sources the component
   does not deliver are **held back** and listed separately.
 
-You can add use cases (a whole L2 or a single rule) with **+ Use case** and remove proposals with a
+You can add use cases (a whole L2 or a single rule) with **Add use case** and remove proposals with a
 reason. The **risk / coverage matrix** shows each component × threat as *Covered*, *Partly
 covered*, *Gap* or *Below threshold*; click a cell to jump to the risk. Switch between **By risk**
 and **By use case**. A cell with ↗ and a number has that many detection requests.
@@ -617,7 +617,7 @@ and **By use case**. A cell with ↗ and a number has that many detection reques
 **Detection requests** ask the use case team for a new detection. You can add them to **any threat
 that applies**, also when use cases already cover it, and a threat can have **several** requests:
 
-1. Click **+ Detection request** on the risk, or use the form under *Detection requests*.
+1. Click **Add detection request** on the risk, or use the form under *Detection requests*.
 2. Enter what the SOC should detect, choose the threat (STRIDE or one of your ATT&CK threats) and,
    optionally, describe why.
 3. Click **Save**. Requests can be edited or removed until the interview is completed.
@@ -705,14 +705,14 @@ linked to one or more rules and the **scopes** it covered. Find them under **Ver
 
 A **campaign** groups the tests of one scenario.
 
-1. Open **Verify → Campaigns** and click **+ New campaign**.
+1. Open **Verify → Campaigns** and click **New campaign**.
 2. Enter name, planned start and end, a description and the **red team accounts** that take part
    (an admin creates them on *Users*). Click **Save**.
 3. Add tests:
    - **Add from use cases**: choose L2 use cases; the app proposes one test per ATT&CK technique of
      their rules, uses a library template for that technique if there is one, and asks which
      scopes each test covers.
-   - **+ Add test**: enter title, technique, description, procedure, tools, expected detection,
+   - **Add test**: enter title, technique, description, procedure, tools, expected detection,
      prerequisites and cleanup, or start from a library template. Link the rules and choose the
      covered scopes.
 4. Choose the **collaboration** mode:
@@ -805,7 +805,7 @@ now sees the blue team's results. **Reopen** brings a campaign back to running.
 
 ### Quick tests
 
-For a single test without planning, use **Verify → Campaigns → Quick tests → + New quick test**, or
+For a single test without planning, use **Verify → Campaigns → Quick tests → New quick test**, or
 **Quick test** on a rule page. Execution and result are recorded at once. A quick test without a
 linked rule that fails becomes a gap of the technique itself (*No rule covers technique …*).
 Quick tests can be closed like campaign tests; the list marks them *Closed* or, for admins and
@@ -823,7 +823,7 @@ a later test opens the question again.
 ### Test library
 
 **Verify → Campaigns → Test library** holds reusable test scripts (title, technique, procedure, tools,
-expected detection, prerequisites and cleanup). Create a template with **+ New template**, or
+expected detection, prerequisites and cleanup). Create a template with **New template**, or
 use **Save to library** on an existing test. A test made from a template is a copy, so changing
 the template later does not change existing tests.
 

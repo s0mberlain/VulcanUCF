@@ -677,7 +677,7 @@ export default function SsoSettingsPage() {
             {!readOnly && (
               <div className="row-actions start">
                 <button type="button" className="btn btn-sm" onClick={() => update({ role_map: [...form.role_map, { value: "", role: "analyst" }] })}>
-                  {t("+ Add mapping")}
+                  {t("Add mapping")}
                 </button>
                 {entra && !groups && form.role_map.length === 0 && (
                   <button type="button" className="btn btn-sm" onClick={() => update({ role_map: SUGGESTED_APP_ROLES })}>

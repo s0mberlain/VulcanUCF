@@ -5,6 +5,7 @@ import { useAuth } from "../auth";
 import { ErrorNote, Modal, useLoad } from "../components/ui";
 import { fmtDate, pct } from "../lib/format";
 import { CLASSIFICATION_LABEL, SYSTEM_STATE_LABEL } from "../lib/stride";
+import EmptyState from "../components/EmptyState";
 import { t } from "../i18n";
 
 type SortKey = "name" | "owner_name" | "criticality" | "linked" | "coverage" | "gaps" | "last_interview" | "state";
@@ -286,7 +287,7 @@ export default function Systems() {
         {editor && (
           <div className="row-actions">
             <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
-              {t("+ System")}
+              {t("New system")}
             </button>
           </div>
         )}
@@ -369,18 +370,19 @@ export default function Systems() {
           </table>
         </div>
         {list.data && !rows.length && (
-          <div className="empty-flat empty-action">
-            <p className="muted">
-              {list.data.length
-                ? t("No system matches the filters.")
-                : t("No systems yet. Add the first system to plan an interview.")}
-            </p>
-            {editor && !list.data.length && (
-              <button type="button" className="btn" onClick={() => setCreating(true)}>
-                {t("Add the first system")}
-              </button>
-            )}
-          </div>
+          <EmptyState
+            title={list.data.length ? t("No system matches the filters.") : t("No systems yet")}
+            action={
+              editor &&
+              !list.data.length && (
+                <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
+                  {t("New system")}
+                </button>
+              )
+            }
+          >
+            {!list.data.length && t("Add the first system to plan an interview.")}
+          </EmptyState>
         )}
       </section>
 

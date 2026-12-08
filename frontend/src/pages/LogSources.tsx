@@ -47,7 +47,7 @@ export default function LogSources() {
               {t("Import DeTT&CT file")}
             </button>
             <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
-              {t("+ New log source")}
+              {t("New log source")}
             </button>
           </div>
         )}
@@ -279,7 +279,7 @@ export function LogSourceList({ mode }: { mode: "checks" | "catalogue" }) {
             {ready && !shown.length && (
               <tr className="row-empty">
                 <td colSpan={checks ? 6 : 6} className="muted">
-                  {all.length ? t("No log source matches the filter.") : t("No log sources yet. Add one with + New log source.")}
+                  {all.length ? t("No log source matches the filter.") : t("No log sources yet. Add one with New log source.")}
                 </td>
               </tr>
             )}

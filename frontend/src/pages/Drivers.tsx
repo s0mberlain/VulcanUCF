@@ -13,6 +13,7 @@ import { ConfirmDeleteDialog, CoverageCell } from "../components/Drivers";
 import { Markdown, MarkdownField } from "../components/Markdown";
 import { ErrorNote, Modal, useLoad } from "../components/ui";
 import { pct } from "../lib/format";
+import { RowActions } from "../components/MoreMenu";
 import { t } from "../i18n";
 
 type Deleting = { title: string; load: () => Promise<LinkedUseCase[]>; run: () => Promise<unknown> };
@@ -149,10 +150,10 @@ export default function Drivers() {
               className="btn btn-primary"
               onClick={() => setBd({ form: { code: "", name: "", description: "" } })}
             >
-              {t("+ Business driver")}
+              {t("New business driver")}
             </button>
-            <button type="button" className="btn btn-primary" onClick={() => setSource({ name: "" })}>
-              {t("+ Compliance source")}
+            <button type="button" className="btn" onClick={() => setSource({ name: "" })}>
+              {t("New compliance source")}
             </button>
           </div>
         )}
@@ -186,30 +187,22 @@ export default function Drivers() {
                 <LinkedCells d={data.data?.bdCov.get(d.id)} filter={`bd=${encodeURIComponent(d.code)}&view=table`} />
                 {editor && (
                   <td>
-                    <div className="row-actions">
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={() =>
-                          setBd({ id: d.id, form: { code: d.code, name: d.name, description: d.description } })
-                        }
-                      >
-                        {t("Edit")}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={() =>
-                          setDeleting({
-                            title: t("Delete {code}?", { code: d.code }),
-                            load: () => api.driverUseCases(d.id),
-                            run: () => api.deleteDriver(d.id),
-                          })
-                        }
-                      >
-                        {t("Delete")}
-                      </button>
-                    </div>
+                    <RowActions
+                      name={d.name}
+                      onEdit={() => setBd({ id: d.id, form: { code: d.code, name: d.name, description: d.description } })}
+                      more={[
+                        {
+                          label: t("Delete"),
+                          danger: true,
+                          onClick: () =>
+                            setDeleting({
+                              title: t("Delete {code}?", { code: d.code }),
+                              load: () => api.driverUseCases(d.id),
+                              run: () => api.deleteDriver(d.id),
+                            }),
+                        },
+                      ]}
+                    />
                   </td>
                 )}
               </tr>
@@ -250,7 +243,7 @@ export default function Drivers() {
                   className="btn btn-sm"
                   onClick={() => setCd({ sourceId: src.id, form: { ref: "", name: "", description: "" } })}
                 >
-                  {t("+ Requirement")}
+                  {t("Add requirement")}
                 </button>
                 <button
                   type="button"
@@ -298,34 +291,28 @@ export default function Drivers() {
                   <LinkedCells d={data.data?.cdCov.get(c.id)} filter={`cd=${c.id}&view=table`} />
                   {editor && (
                     <td>
-                      <div className="row-actions">
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() =>
-                            setCd({
-                              id: c.id,
-                              sourceId: src.id,
-                              form: { ref: c.ref, name: c.name, description: c.description },
-                            })
-                          }
-                        >
-                          {t("Edit")}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() =>
-                            setDeleting({
-                              title: t("Delete {name}?", { name: `${src.name} ${c.ref}` }),
-                              load: () => api.complianceDriverUseCases(c.id),
-                              run: () => api.deleteComplianceDriver(c.id),
-                            })
-                          }
-                        >
-                          {t("Delete")}
-                        </button>
-                      </div>
+                      <RowActions
+                        name={`${src.name} ${c.ref}`}
+                        onEdit={() =>
+                          setCd({
+                            id: c.id,
+                            sourceId: src.id,
+                            form: { ref: c.ref, name: c.name, description: c.description },
+                          })
+                        }
+                        more={[
+                          {
+                            label: t("Delete"),
+                            danger: true,
+                            onClick: () =>
+                              setDeleting({
+                                title: t("Delete {name}?", { name: `${src.name} ${c.ref}` }),
+                                load: () => api.complianceDriverUseCases(c.id),
+                                run: () => api.deleteComplianceDriver(c.id),
+                              }),
+                          },
+                        ]}
+                      />
                     </td>
                   )}
                 </tr>

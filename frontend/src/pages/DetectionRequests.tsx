@@ -8,6 +8,7 @@ import { NewL3Dialog, type L3Prefill } from "../components/NewRuleDialog";
 import { ErrorNote, ShowMore, useLoad, useShowMore } from "../components/ui";
 import { fmtTime } from "../lib/format";
 import { threatLabel } from "../lib/stride";
+import EmptyState from "../components/EmptyState";
 import { t } from "../i18n";
 
 /** All detection requests of all systems (PROJ-2): the work that is still to do at a glance. */
@@ -153,12 +154,16 @@ export default function DetectionRequests() {
       {systemUnknown && <div className="note-box">{t("The system from the link was not found. All systems are shown.")}</div>}
 
       {list.data && !all.length ? (
-        <section className="card empty-flat">
-          <p className="muted">{t("There are no detection requests yet. They are created in the threat modelling interview of a system.")}</p>
-          <Link className="btn btn-primary" to="/systems">
-            {t("Start an interview")}
-          </Link>
-        </section>
+        <EmptyState
+          title={t("No detection requests yet")}
+          action={
+            <Link className="btn btn-primary" to="/systems">
+              {t("Start an interview")}
+            </Link>
+          }
+        >
+          {t("They are created in the threat modelling interview of a system.")}
+        </EmptyState>
       ) : (
         <>
           <section className="card uc-filters" aria-label={t("Filter detection requests")}>

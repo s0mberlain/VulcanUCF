@@ -147,7 +147,7 @@ export default function CampaignDetail() {
           {editor && closed && <button type="button" className="btn" onClick={() => void setStatus("running")}>{t("Reopen")}</button>}
           {editor && <button type="button" className="btn" onClick={() => void followUp()}>{t("Copy as follow-up")}</button>}
           {canAdd && (
-            <button type="button" className="btn btn-primary" onClick={() => setDialog({ kind: "def", test: null })}>{t("+ Add test")}</button>
+            <button type="button" className="btn btn-primary" onClick={() => setDialog({ kind: "def", test: null })}>{t("Add test")}</button>
           )}
         </div>
       </header>

@@ -6,6 +6,7 @@ import { ErrorNote, useLoad } from "../components/ui";
 import { AcceptGapDialog, Technique } from "../components/TestParts";
 import { fmtTime } from "../lib/format";
 import { OUTCOME_LABEL, OUTCOME_PILL } from "../lib/tests";
+import EmptyState from "../components/EmptyState";
 import { t } from "../i18n";
 
 const QUICK = "quick";
@@ -66,9 +67,7 @@ export default function Gaps() {
         )}
       </div>
       {gaps.data && !groups.length && (
-        <div className="card">
-          <p className="muted">{t("No open findings. Tests that log or miss an attack show up here.")}</p>
-        </div>
+        <EmptyState title={t("No open findings")}>{t("Tests that log or miss an attack show up here.")}</EmptyState>
       )}
       <div className="test-list">
         {groups.map((list) => {

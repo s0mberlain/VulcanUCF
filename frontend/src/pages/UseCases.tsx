@@ -265,7 +265,7 @@ export default function UseCases() {
         </div>
         {editor && (
           <details className="menu-btn">
-            <summary className="btn btn-primary">{t("+ New")}</summary>
+            <summary className="btn btn-primary">{t("New")}</summary>
             <div className="menu-pop" role="menu">
               {(
                 [
@@ -296,17 +296,17 @@ export default function UseCases() {
       <ErrorNote error={cat.error} />
 
       <section className="card uc-filters" aria-label={t("Filter use cases")}>
-        <div className="view-toggle" role="group" aria-label={t("View")}>
+        <div className="segmented" role="radiogroup" aria-label={t("View")}>
           {(["tree", "table"] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              className={"filter-chip" + (view === v ? " active" : "")}
-              aria-pressed={view === v}
-              onClick={() => setParam({ view: v === "tree" ? null : v, ls: null })}
-            >
+            <label key={v} className={"segment" + (view === v ? " is-on" : "")}>
+              <input
+                type="radio"
+                name="uc-view"
+                checked={view === v}
+                onChange={() => setParam({ view: v === "tree" ? null : v, ls: null })}
+              />
               {v === "tree" ? t("Tree") : t("Table")}
-            </button>
+            </label>
           ))}
         </div>
         <span className="grow" />
@@ -571,7 +571,7 @@ export default function UseCases() {
               </p>
               {editor && (
                 <button type="button" className="btn btn-primary" onClick={() => setDialog("newL3")}>
-                  {t("+ Add first rule")}
+                  {t("Add first rule")}
                 </button>
               )}
             </div>
