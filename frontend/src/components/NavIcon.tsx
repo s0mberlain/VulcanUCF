@@ -9,6 +9,7 @@ const PATHS: Record<string, string> = {
   attack: "M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v4M12 18v4M2 12h4M18 12h4",
   output: "M5 20V11M12 20V4M19 20v-7",
   history: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3.5 2",
+  reports: "M6 3h9l4 4v14H6zM14 3v5h5M12 11v6M9 14l3 3 3-3",
   drivers: "M5 21V4M5 4h12l-2.5 4 2.5 4H5",
   stride: "M6 3v12M6 15a3 3 0 100 6 3 3 0 000-6zM18 9a3 3 0 100-6 3 3 0 000 6zM18 9c0 5-12 2-12 6",
   references: "M6 3h12v18H6zM9.5 8h5M9.5 12h5M9.5 16h3",

@@ -44,6 +44,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: t("Findings"), path: "/verification/findings", icon: "gaps", group: "verify" },
   { label: t("Output metrics"), path: "/output", icon: "output", group: "measure" },
   { label: t("History & trends"), path: "/history", icon: "history", group: "measure" },
+  { label: t("Reports & exports"), path: "/reports", icon: "reports", group: "measure" },
 ];
 
 /** The single entry at the foot of the menu; its sections are listed in SETTINGS_SECTIONS. */

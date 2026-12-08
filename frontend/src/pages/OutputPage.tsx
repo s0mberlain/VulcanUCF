@@ -1,8 +1,7 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { api, type CsvReport, type OutputSummary } from "../api";
+import { api, type OutputSummary } from "../api";
 import { useAuth } from "../auth";
-import IncidentImportCard from "../components/IncidentImport";
 import OutputChart, { OutputLegend, fmtCount } from "../components/OutputChart";
 import { ErrorNote, useLoad } from "../components/ui";
 import { pct } from "../lib/format";
@@ -37,6 +36,14 @@ export default function OutputPage() {
             <option value={12}>{t("Last 12 months")}</option>
             <option value={24}>{t("Last 24 months")}</option>
           </select>
+          <a className="btn btn-sm" href="/api/export/output-metrics.csv" download>
+            {t("Export CSV")}
+          </a>
+          {can("admin", "analyst") && (
+            <Link className="btn btn-sm" to="/settings/data#output-import">
+              {t("Import incidents or figures")}
+            </Link>
+          )}
         </div>
       </header>
       <ErrorNote error={sum.error} />
@@ -125,7 +132,7 @@ export default function OutputPage() {
           </div>
           {s && !s.rules.length && (
             <p className="muted empty-flat">
-              {t("No output metrics yet. Enter them on a rule's page or import a CSV file.")}
+              {t("No output metrics yet. Enter them on a rule's page or import a CSV file under Settings › Data exchange.")}
             </p>
           )}
           {s && s.rules.length > limit && (
@@ -137,110 +144,7 @@ export default function OutputPage() {
             </div>
           )}
         </section>
-        <div className="split-side stack-lg">
-          {can("admin", "analyst") && <IncidentImportCard onImported={() => void sum.reload()} />}
-          <CsvCard editor={can("admin", "analyst")} onImported={() => void sum.reload()} />
-        </div>
       </div>
     </>
-  );
-}
-
-export function CsvCard({ editor, onImported }: { editor: boolean; onImported?: () => void }) {
-  const input = useRef<HTMLInputElement>(null);
-  const [file, setFile] = useState<File | null>(null);
-  const [report, setReport] = useState<CsvReport | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function run(dry: boolean) {
-    if (!file) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const r = await api.importOutputCsv(file, dry);
-      setReport(r);
-      if (!dry && !r.errors.length) {
-        setFile(null);
-        if (input.current) input.current.value = "";
-        onImported?.();
-      }
-    } catch (e) {
-      setError((e as Error).message);
-      setReport(null);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <section className="card stack" aria-labelledby="csv">
-      <h2 id="csv">{t("CSV import and export")}</h2>
-      <p className="small muted" style={{ margin: 0 }}>
-        {t("One row per rule and month, for example exported from your SIEM or ticket system. Columns:")}{" "}
-        <span className="mono">{t("rule, period, alerts, incidents, false_positives, false_negatives, note")}</span>
-        {t(". Period is")} <span className="mono">YYYY-MM</span>
-        {t("; comma or semicolon separated. Existing months are overwritten.")}
-      </p>
-      <div className="row-actions start">
-        <a className="btn" href="/api/export/output-metrics.csv" download>
-          {t("Export CSV")}
-        </a>
-      </div>
-      {editor && (
-        <>
-          <label className="field">
-            {t("File to import")}
-            <input
-              ref={input}
-              className="input"
-              type="file"
-              accept=".csv,text/csv,text/plain"
-              onChange={(e) => {
-                setFile(e.target.files?.[0] ?? null);
-                setReport(null);
-              }}
-            />
-          </label>
-          <div className="row-actions start">
-            <button type="button" className="btn" disabled={!file || busy} onClick={() => void run(true)}>
-              {t("Check")}
-            </button>
-            <button type="button" className="btn btn-primary" disabled={!file || busy} onClick={() => void run(false)}>
-              {t("Import")}
-            </button>
-          </div>
-        </>
-      )}
-      <ErrorNote error={error} />
-      {report && (
-        <div className={report.errors.length ? "form-error stack-xs" : "form-notice stack-xs"} role="status">
-          <strong>
-            {report.errors.length
-              ? t("{n} row(s) have errors. Nothing was imported.", { n: report.errors.length })
-              : report.dry_run
-                ? t("Check passed: {created} new and {updated} updated months in {rows} rows.", {
-                    created: report.created,
-                    updated: report.updated,
-                    rows: report.rows,
-                  })
-                : t("Imported: {created} new and {updated} updated months.", {
-                    created: report.created,
-                    updated: report.updated,
-                  })}
-          </strong>
-          {report.errors.slice(0, 8).map((e) => (
-            <span key={e} className="small">
-              {e}
-            </span>
-          ))}
-          {report.errors.length > 8 && (
-            <span className="small">
-              {t("… and")} {report.errors.length - 8} {t("more")}
-            </span>
-          )}
-        </div>
-      )}
-    </section>
   );
 }

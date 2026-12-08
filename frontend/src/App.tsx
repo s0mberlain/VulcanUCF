@@ -36,6 +36,7 @@ const SystemDetail = lazyPage(() => import("./pages/SystemDetail"));
 const Systems = lazyPage(() => import("./pages/Systems"));
 const TestDetail = lazyPage(() => import("./pages/TestDetail"));
 const LogSources = lazyPage(() => import("./pages/LogSources"));
+const Reports = lazyPage(() => import("./pages/Reports"));
 const MyWork = lazyPage(() => import("./pages/MyWork"));
 const Tasks = lazyPage(() => import("./pages/Tasks"));
 const TestLibrary = lazyPage(() => import("./pages/TestLibrary"));
@@ -101,6 +102,7 @@ export default function App() {
           <Route path="verification/library" element={<TestLibrary />} />
           <Route path="verification/tests/:id" element={<TestDetail />} />
           <Route path="my-work" element={<MyWork />} />
+          <Route path="reports" element={<Reports />} />
           <Route path="tasks" element={<Tasks />} />
           <Route path="systems" element={<Systems />} />
           <Route path="systems/:id" element={<SystemDetail />} />

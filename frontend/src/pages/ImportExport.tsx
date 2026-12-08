@@ -1,7 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { api, type GitStatus, type ImportReport } from "../api";
 import { useAuth } from "../auth";
 import { DettectImportDialog } from "../components/DettectImport";
+import IncidentImportCard from "../components/IncidentImport";
+import { CsvCard } from "../components/OutputCsv";
 import { confirmDialog, ErrorNote, useLoad } from "../components/ui";
 import { fmtTime } from "../lib/format";
 import { t } from "../i18n";
@@ -95,6 +98,11 @@ export default function ImportExport() {
   const [report, setReport] = useState<ImportReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { hash } = useLocation();
+  // links such as "Import incidents or figures" on Output metrics jump to their card
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" });
+  }, [hash]);
 
   async function run(dryRun: boolean) {
     if (!file) return;
@@ -129,22 +137,10 @@ export default function ImportExport() {
         </div>
       </header>
 
-      <section className="card stack" aria-labelledby="exp-h">
-        <h2 id="exp-h">{t("Export")}</h2>
-        <p className="muted" style={{ margin: 0 }}>
-          {t(
-            "The Excel file has the classic sheets (L1 UC, L2 UC, L3 UC, Drivers, References) with the original formulas, so it still works as the classic tool. Fields the classic tool does not know, such as lifecycle status and verification dates, are in extra columns on the right. The JSON export also contains verifications, status changes, output metrics and the full JSON configuration history. It is meant for other tools and cannot be imported again: back up the database to be able to restore.",
-          )}
-        </p>
-        <div className="row-actions start">
-          <a className="btn btn-primary" href="/api/export/excel" download>
-            {t("Download Excel (.xlsx)")}
-          </a>
-          <a className="btn" href="/api/export/json" download="magma-ucf-export.json">
-            {t("Download JSON export")}
-          </a>
-        </div>
-      </section>
+      <div className="note-box">
+        {t("Downloads (Excel, JSON, PDF report, ATT&CK Navigator layer, output metrics) are under")}{" "}
+        <Link to="/reports">{t("Measure › Reports & exports")}</Link>.
+      </div>
 
       {editor ? (
         <section className="card stack" aria-labelledby="imp-h">
@@ -203,6 +199,16 @@ export default function ImportExport() {
       )}
 
       {editor && <DettectCard />}
+      {editor && (
+        <div id="output-import" className="split">
+          <div className="split-main">
+            <IncidentImportCard />
+          </div>
+          <div className="split-main">
+            <CsvCard editor />
+          </div>
+        </div>
+      )}
       {can("admin") && <GitCard />}
       {can("admin") && <DemoCard />}
     </>

@@ -287,10 +287,10 @@ negatives. *Output metrics* shows monthly totals and the rules with the most fal
 There are three ways to fill them:
 
 1. **By hand** on the rule page.
-2. **CSV import** on *Output metrics*: columns `rule, period, alerts, incidents, false_positives,
+2. **CSV import** under *Settings → Import / Export*: columns `rule, period, alerts, incidents, false_positives,
    false_negatives, note`; period `YYYY-MM`; comma or semicolon separated. **Check** runs a dry
    run, and a file with any error imports nothing.
-3. **Import incident export**: the incident list exported from Microsoft Sentinel or Defender XDR
+3. **Import incident export** (same place): the incident list exported from Microsoft Sentinel or Defender XDR
    (one row per incident; columns `Name`, `Incident ID`, `Created on`, `Classification` are used,
    the others are ignored). Each incident is matched to a rule by its name: the whole name is the
    rule's code, a SIEM rule ID or its SIEM name; or a part of the name
@@ -306,16 +306,16 @@ There are three ways to fill them:
 
 The SIEM can also push the counts itself, see [SIEM integration](#siem-integration).
 
-**Download PDF report** on the dashboard creates a management report: KPIs, the SOC score trend,
+**Download PDF report** (*Measure → Reports & exports*, also on Home) creates a management report: KPIs, the SOC score trend,
 detection per L1, top priorities, driver coverage, ATT&CK coverage per tactic, the noisiest rules
 and overdue verifications.
 
 ### Import / export
 
-*Import / Export* writes the classic MaGMa UCF Tool layout (L1 UC, L2 UC, L3 UC, Drivers,
+*Measure → Reports & exports* downloads the classic MaGMa UCF Tool layout (L1 UC, L2 UC, L3 UC, Drivers,
 References) with its formulas, plus extra columns for app fields. Import reads the same layout,
 including the original tool, with a preview before anything is saved. *Merge* adds and updates by
-ID; *Replace* (admin) also removes what is not in the file.
+ID; *Replace* (admin) also removes what is not in the file. The import is under *Settings → Import / Export*.
 
 - The L2 business driver and policy / regulator columns hold one value each, as in the classic
   tool: export writes the first link there and every link in the app columns *All business
