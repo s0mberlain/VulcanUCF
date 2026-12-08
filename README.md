@@ -132,11 +132,11 @@ risk, drivers, ATT&CK technique, system …). Admins and analysts create, edit a
 - **Verification**: operational rules must be re-verified every `DEFAULT_VERIFICATION_DAYS` (180)
   days unless the rule sets its own interval. Never verified counts as overdue. *Verify now* on
   the rule page records a verification; a successful purple team test does the same.
-- **Log source verification** (*Verification → Log sources*): each log source is checked for log
+- **Log source verification** (*Build → Log sources*): each log source is checked for log
   intake, configuration, filtering and responsibilities, by default every 180 days (admin setting,
   per log source override). Overdue or failed log sources are flagged on the rules that use them.
 
-**Reference lists** (*Setup → Reference lists*) hold the threat actors (assigned to L2), log
+**Reference lists** (*Settings → Reference lists*) hold the threat actors (assigned to L2), log
 sources, detection technologies and scopes (assigned to L3). Each entry shows where it is used,
 and the rule page links to the other rules that use the same entries.
 
@@ -156,7 +156,7 @@ YAML versions stay in the history. Old L2 configurations stay in the database an
 backup but are no longer shown.
 
 **SIEM name.** Each rule page shows the rule's name as it should appear in the SIEM, with a Copy
-button. Admins set the format under *Setup → Settings*, e.g. `$companyName:$ucID:$ucName` with
+button. Admins set the format under *Settings → SIEM name of rules*, e.g. `$companyName:$ucID:$ucName` with
 the variable `companyName = MYCORP` gives `MYCORP:IA-CMT-LOG-02:Failed Login Monitoring`.
 `$ucID`, `$ucName`, `$l2ID` and `$l1ID` come from the rule; unknown `$names` stay as they are. The
 default format is `$ucID:$ucName`. Settings are stored in the database (`app_settings`).
@@ -208,7 +208,7 @@ business owner, criticality, detection coverage, gaps and interview status.
   likelihood × impact grid (risk 1–25). Threats beyond STRIDE can be added as custom threats with
   ATT&CK techniques. A live summary shows progress, the threats that apply, the use cases and what
   still needs attention.
-- An admin-maintained **STRIDE mapping** (*Setup → STRIDE mapping*) proposes the L2 use cases for
+- An admin-maintained **STRIDE mapping** (*Settings → STRIDE mapping*) proposes the L2 use cases for
   each threat above a threshold; with the log source filter on, an L2 is held back when its rules
   need log sources the component does not deliver. Analysts can add use cases (a whole L2 or a
   single rule) or remove proposals with a reason.
@@ -225,7 +225,7 @@ business owner, criticality, detection coverage, gaps and interview status.
 - Completing an interview links the system to those use cases (system coverage, *Use cases* filter
   by system, risk boost in *Priorities*) and sends its **detection requests** to the use case team.
   Requests have a status (open, in progress, implemented, rejected, not feasible) and are listed
-  for all systems under *Use cases → Detection requests*.
+  for all systems under *Build → Detection requests*.
 - Interviews go Draft → Completed → Confirmed: export the interview as PDF, send it to the owner
   and record the owner's sign-off. Evidence files can be attached. A re-interview starts as a copy
   of the previous one; systems are due again after their review interval (12 months by default).
@@ -241,7 +241,7 @@ scopes they cover.
 - The **Verification** page lists the running campaigns (share of closed tests, results, whose
   turn it is) and the open gaps. A campaign shows its figures, its tests by ATT&CK tactic, a result
   matrix, the team and an activity feed, and can be copied as a follow-up. Rule re-verification is
-  under **Verification → Rule verification**.
+  under **Verify → Rule verification**.
 - Each test runs in **rounds**. The test page shows the latest round in three columns: *Run*
   (timeline, sources and targets of the attack), *Red team* (description, operator guidance,
   execution) and *Blue team* (outcome, notes, hit or no hit per linked rule, evidence files). The
@@ -349,13 +349,13 @@ configuration history, so leave both off in production.
 | auditor | read everything incl. the audit log, no changes |
 | red_team | local accounts with an end date: only the purple team campaigns they are assigned to; they record the execution of tests and see the blue team's results once the campaign is closed (or at once when the campaign is open for collaboration) |
 
-Admins manage local accounts under *Administration → Users* (create, disable, reset password or
-second factor). The **audit log** (*Administration → Audit log*, admins and auditors) records
+Admins manage local accounts under *Settings → Users* (create, disable, reset password or
+second factor). The **audit log** (*Settings → Audit log*, admins and auditors) records
 sign-ins, every change with old and new values, imports, settings changes and the client address.
 
 ### Single sign-on (OIDC)
 
-Admins set up SSO in the app under *Administration → Single sign-on*, in four steps:
+Admins set up SSO in the app under *Settings → Single sign-on*, in four steps:
 
 1. **Information for your IAM team**: the redirect URI (`<BASE_URL>/api/auth/oidc/callback`),
    flow, scopes and roles the identity provider needs. *Copy as text for a ticket* puts it all

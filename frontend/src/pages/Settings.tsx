@@ -15,6 +15,46 @@ const BUILTIN_HINT: Record<(typeof RULE_NAME_BUILTINS)[number], string> = {
   l1ID: t("ID of the L1 use case"),
 };
 
+/** Heading of a settings section that has no page of its own. */
+function SectionHeader({ title, subtitle }: { title: string; subtitle?: string }) {
+  return (
+    <header className="page-header">
+      <div>
+        <h1>{title}</h1>
+        {subtitle && <div className="subtitle">{subtitle}</div>}
+      </div>
+    </header>
+  );
+}
+
+export function SettingsAttack() {
+  return (
+    <>
+      <SectionHeader title={t("MITRE ATT&CK data")} />
+      <AttackDataCard />
+    </>
+  );
+}
+
+export function SettingsVerification() {
+  return (
+    <>
+      <SectionHeader title={t("Verification intervals")} />
+      <LogSourceIntervalCard />
+    </>
+  );
+}
+
+export function SettingsEvidence() {
+  return (
+    <>
+      <SectionHeader title={t("Evidence storage")} />
+      <EvidenceStorageCard />
+    </>
+  );
+}
+
+/** SIEM name format of rules (Settings › General). */
 export default function Settings() {
   const { can } = useAuth();
   const admin = can("admin");
@@ -67,12 +107,7 @@ export default function Settings() {
 
   return (
     <>
-      <header className="page-header">
-        <div>
-          <h1>{t("Settings")}</h1>
-          <div className="subtitle">{t("Settings that apply to everyone using this app.")}</div>
-        </div>
-      </header>
+      <SectionHeader title={t("SIEM name of rules")} subtitle={t("Settings that apply to everyone using this app.")} />
 
       <form className="card stack" aria-labelledby="rn-h" onSubmit={save}>
         <div className="stack-xs">
@@ -198,9 +233,6 @@ export default function Settings() {
         </div>
       </form>
 
-      <LogSourceIntervalCard />
-      <AttackDataCard />
-      <EvidenceStorageCard />
     </>
   );
 }

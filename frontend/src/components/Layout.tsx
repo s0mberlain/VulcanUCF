@@ -1,9 +1,9 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
-import { api, changeCount } from "../api";
+import { api, changeCount, type Role } from "../api";
 import { ROLE_LABEL, useAuth } from "../auth";
 import { isOverdue } from "../lib/verification";
-import { NAV_GROUPS, NAV_ITEMS, type NavItem } from "../nav";
+import { NAV_GROUPS, NAV_ITEMS, SETTINGS_ITEM, SETTINGS_SECTIONS, type NavItem } from "../nav";
 import LanguageSelect from "./LanguageSelect";
 import Logo from "./Logo";
 import NavIcon from "./NavIcon";
@@ -58,13 +58,14 @@ export default function Layout() {
   // one title per screen, so browser tabs and history entries can be told apart
   useEffect(() => {
     const hit = NAV_ITEMS.filter((n) => belongs(n, path)).sort((x, y) => y.path.length - x.path.length)[0];
-    const label = hit ? hit.label : path.startsWith("/account") ? t("Account") : "";
+    const section = SETTINGS_SECTIONS.find((x) => path === `/settings/${x.key}` || path.startsWith(`/settings/${x.key}/`));
+    const label = section ? section.label : hit ? hit.label : path.startsWith("/account") ? t("Account") : path.startsWith("/settings") ? t("Settings") : "";
     document.title = label ? `${label} · ${t("Vulcan UCF")}` : t("Vulcan UCF");
   }, [path]);
   // red team accounts see only the entries that name their role; everyone else the rest
-  const visible = NAV_ITEMS.filter((item) =>
-    user?.role === "red_team" ? !!item.roles?.includes("red_team") : !item.roles || can(...item.roles),
-  );
+  const allowed = (item: { roles?: Role[] }) =>
+    user?.role === "red_team" ? !!item.roles?.includes("red_team") : !item.roles || can(...item.roles);
+  const visible = NAV_ITEMS.filter(allowed);
   // open work shown next to the entries that lead to it
   const [counts, setCounts] = useState({ requests: 0, overdue: 0, tasks: 0 });
   // reloaded after a change was saved, or when they are older than five minutes
@@ -90,7 +91,7 @@ export default function Layout() {
   }, [user?.username, path]);
   const countOf = (item: NavItem): { n: number; text: string } | null => {
     const n =
-      item.path === "/usecases/requests"
+      item.path === "/requests"
         ? counts.requests
         : item.path === "/verification/rules"
           ? counts.overdue
@@ -106,27 +107,21 @@ export default function Layout() {
           : t("{n} open", { n });
     return { n, text };
   };
-  // entries with sub-entries open and close; the one with the current page is open
-  const [opened, setOpened] = useState<Set<string>>(new Set());
-  const isOpen = (item: NavItem) => opened.has(item.path) || (belongs(item, path) && visible.some((c) => c.parent === item.path)) || visible.some((c) => c.parent === item.path && belongs(c, path));
-  const expand = (p: string) => setOpened((x) => (x.has(p) ? x : new Set(x).add(p)));
-  const toggle = (p: string) =>
-    setOpened((x) => {
-      const next = new Set(x);
-      if (!next.delete(p)) next.add(p);
-      return next;
-    });
+  // the current entry stays in view when the menu is taller than the window
+  const navRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    navRef.current?.querySelector<HTMLElement>(".nav-link.active")?.scrollIntoView({ block: "nearest" });
+  }, [path]);
 
-  const link = (item: NavItem, active: boolean, sub: boolean, onClick?: () => void) => {
+  const link = (item: NavItem, active: boolean) => {
     const c = countOf(item);
     return (
       <Link
         key={item.path}
         to={item.path}
-        className={"nav-link" + (sub ? " nav-link-sub" : "") + (active ? " active" : "")}
+        className={"nav-link" + (active ? " active" : "")}
         aria-current={active ? "page" : undefined}
         title={item.label}
-        onClick={onClick}
       >
         <NavIcon name={item.icon} />
         <span className="nav-label">{item.label}</span>
@@ -142,55 +137,16 @@ export default function Layout() {
     );
   };
 
+  // the longest matching path wins, so /verification/rules is not also "/verification/..."
+  const current = [...visible, SETTINGS_ITEM].filter((n) => belongs(n, path)).sort((x, y) => y.path.length - x.path.length)[0];
+
   const group = (g: (typeof NAV_GROUPS)[number]) => {
     const items = visible.filter((item) => item.group === g.key);
     if (!items.length) return null;
     return (
-      <div key={g.key} className={"nav-group" + (g.key === "manage" ? " nav-group-manage" : "")} role="group" aria-label={g.label}>
-        <span className="nav-group-head">{g.label}</span>
-        {items
-          .filter((item) => !item.parent || !items.some((p) => p.path === item.parent))
-          .map((item) => {
-            const subs = items.filter((c) => c.parent === item.path);
-            const expanded = isOpen(item);
-            const onSub = subs.some((c) => belongs(c, path));
-            const active = belongs(item, path) && !onSub;
-            return (
-              <div key={item.path} className="nav-branch">
-                <div className={"nav-row" + (onSub ? " is-ancestor" : "")}>
-                  {/* a click on the entry opens its sub-entries (the arrow also closes them) */}
-                  {link(item, active, false, () => subs.length > 0 && expand(item.path))}
-                  {subs.length > 0 && (
-                    <button
-                      type="button"
-                      className="nav-expand"
-                      aria-expanded={expanded}
-                      aria-controls={expanded ? `nav-sub-${item.path.slice(1)}` : undefined}
-                      aria-label={t("Show entries under {name}", { name: item.label })}
-                      title={t("Show entries under {name}", { name: item.label })}
-                      onClick={() => toggle(item.path)}
-                    >
-                      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-                        <path
-                          d={expanded ? "M2 4l4 4 4-4" : "M4 2l4 4-4 4"}
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                    </button>
-                  )}
-                </div>
-                {subs.length > 0 && (
-                  <div id={`nav-sub-${item.path.slice(1)}`} className={"nav-sub" + (expanded ? "" : " is-folded")}>
-                    {subs.map((c) => link(c, belongs(c, path), true))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+      <div key={g.key} className="nav-group" role="group" aria-label={g.label ?? t("Start")}>
+        {g.label && <span className="nav-group-head">{g.label}</span>}
+        {items.map((item) => link(item, item === current))}
       </div>
     );
   };
@@ -238,9 +194,11 @@ export default function Layout() {
           </button>
         </div>
         <div id="nav-menu" className="nav-menu">
-          <div className="nav-scroll">{NAV_GROUPS.filter((g) => g.key !== "manage").map(group)}</div>
+          <div className="nav-scroll" ref={navRef}>
+            {NAV_GROUPS.map(group)}
+          </div>
           <div className="nav-foot">
-            {NAV_GROUPS.filter((g) => g.key === "manage").map(group)}
+            {allowed(SETTINGS_ITEM) && <div className="nav-group">{link(SETTINGS_ITEM, SETTINGS_ITEM === current)}</div>}
             {user && (
               <div className="user-box">
                 <Link

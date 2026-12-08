@@ -312,7 +312,7 @@ export default function Suggestions({
                     ? t("updated online")
                     : t("imported"),
             })}{" "}
-            {can("admin") && <Link to="/settings#attack">{t("Change in Settings")}</Link>}
+            {can("admin") && <Link to="/settings/attack">{t("Change in Settings")}</Link>}
           </div>
         )}
       </section>
@@ -320,7 +320,7 @@ export default function Suggestions({
       {res.data && !mapped && (
         <div className="note-box" role="status">
           {t("No log source has data components yet. Map them on the Log sources page; suggestions appear as soon as one is mapped.")}{" "}
-          <Link to="/verification/log-sources">{t("Open log sources")}</Link>
+          <Link to="/log-sources">{t("Open log sources")}</Link>
         </div>
       )}
 
@@ -822,7 +822,7 @@ function Detail({
                   <td className="small">
                     {c.sources.map((x) => (
                       <div key={x.id}>
-                        <Link to="/verification/log-sources">{x.name}</Link>{" "}
+                        <Link to="/log-sources">{x.name}</Link>{" "}
                         <span className="muted">
                           {LEVEL_LABEL[x.level]}
                           {x.note ? ` · ${x.note}` : ""}

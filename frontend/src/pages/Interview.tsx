@@ -1940,7 +1940,7 @@ function StepProposals({
         {v.components.some((c) => c.threats.some((x) => x.custom)) &&
           t("Custom threats propose the L2 use cases whose rules cover one of their ATT&CK techniques.")}{" "}
         {v.log_source_filter && t("Use cases whose active rules need other log sources than the component delivers are held back.")}{" "}
-        <Link to="/stride-mapping">{t("STRIDE mapping")}</Link>
+        <Link to="/settings/stride">{t("STRIDE mapping")}</Link>
       </p>
       {(v.components_without_log_sources?.length ?? 0) > 0 && (
         <div className="note-box">
@@ -2806,7 +2806,7 @@ function CompletedView({
           </li>
           <li>
             {openReqs > 0 ? t("{n} detection requests are open or in progress.", { n: openReqs }) : t("No open detection requests.")}{" "}
-            <Link to={`/usecases/requests?system=${iv.system_id}`}>{t("Show requests")}</Link>
+            <Link to={`/requests?system=${iv.system_id}`}>{t("Show requests")}</Link>
           </li>
           {iv.status === "completed" && <li>{t("Send the PDF to the business owner, then record the confirmation above.")}</li>}
         </ul>

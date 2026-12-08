@@ -248,7 +248,7 @@ export default function SystemDetail() {
           <div id="sys-requests">
             <div className="section-head">
               <h3 className="small strong">{t("Detection requests")}</h3>
-              <Link className="small" to={`/usecases/requests?system=${sid}`}>
+              <Link className="small" to={`/requests?system=${sid}`}>
                 {t("Show all requests")}
               </Link>
             </div>

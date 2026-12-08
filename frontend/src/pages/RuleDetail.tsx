@@ -657,7 +657,7 @@ export default function RuleDetail() {
                           </li>
                         ))}
                       </ul>
-                      <Link to="/verification/log-sources" className="small">
+                      <Link to="/log-sources" className="small">
                         {t("Open log source verification")}
                       </Link>
                     </div>

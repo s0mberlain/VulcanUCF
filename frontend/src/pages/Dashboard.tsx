@@ -123,11 +123,11 @@ function Attention({
 }) {
   const items = [
     { n: overdue, label: t("rules never verified or overdue"), to: "/verification/rules", action: t("Verify") },
-    { n: requests, label: t("open or in-progress detection requests"), to: "/usecases/requests", action: t("Show requests") },
+    { n: requests, label: t("open or in-progress detection requests"), to: "/requests", action: t("Show requests") },
     { n: gaps, label: t("gaps in systems"), to: "/systems", action: t("Show systems") },
     { n: interviews, label: t("interviews due"), to: "/systems?due=1", action: t("Show systems") },
     { n: testGaps, label: t("detection gaps from tests"), to: "/verification/gaps", action: t("Show gaps") },
-    { n: logSources, label: t("log sources overdue or with failed checks"), to: "/verification/log-sources", action: t("Show log sources") },
+    { n: logSources, label: t("log sources overdue or with failed checks"), to: "/log-sources", action: t("Show log sources") },
     { n: tasksLate, label: t("tasks past their due date"), to: "/tasks?overdue=1", action: t("Show tasks") },
     { n: tasksMine, label: t("open tasks assigned to you"), to: "/tasks?assignee=me", action: t("Show tasks") },
   ].filter((x) => x.n);
@@ -352,7 +352,7 @@ function DriverCoverageCards({ data, error }: { data: DriverCoverageReport | nul
       <section className="card table-card" aria-labelledby="bdc">
         <div className="table-title section-head">
           <h2 id="bdc">{t("Coverage per business driver")}</h2>
-          <Link to="/drivers" className="small">
+          <Link to="/settings/drivers" className="small">
             {t("Drivers")}
           </Link>
         </div>
