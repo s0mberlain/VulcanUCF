@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   api,
   LOG_SOURCE_CHECKS,
@@ -24,16 +24,49 @@ const WINDOWS = [
   { days: 90, label: t("Next 90 days") },
 ];
 
-/** Overview of log source verification (issue #75): what is due, overdue or found issues. */
+const FILTER_PARAM: Record<string, Filter> = { overdue: "overdue", failed: "issues", soon: "due" };
+
+/** Build › Log sources: what each log source delivers, who owns it and how healthy it is. */
 export default function LogSources() {
   const { can } = useAuth();
   const editor = can("admin", "analyst");
+  const [importing, setImporting] = useState(false);
+  const [version, setVersion] = useState(0);
+  return (
+    <>
+      <header className="page-header">
+        <div>
+          <h1>{t("Log sources")}</h1>
+          <div className="subtitle">{t("What each log source delivers to the SIEM, who owns it and whether its last check is in time.")}</div>
+        </div>
+        {editor && (
+          <div className="row-actions">
+            <button type="button" className="btn" onClick={() => setImporting(true)}>
+              {t("Import DeTT&CT file")}
+            </button>
+          </div>
+        )}
+      </header>
+      <LogSourceList key={version} mode="catalogue" />
+      {importing && <DettectImportDialog onClose={() => setImporting(false)} onDone={() => setVersion((n) => n + 1)} />}
+    </>
+  );
+}
+
+/**
+ * The log source table in two modes: "checks" (Verify › Due checks: what is due, overdue or found
+ * issues, issue #75) and "catalogue" (Build › Log sources: owner, use and data components).
+ */
+export function LogSourceList({ mode }: { mode: "checks" | "catalogue" }) {
+  const { can } = useAuth();
+  const editor = can("admin", "analyst");
+  const checks = mode === "checks";
+  const [params] = useSearchParams();
   const [days, setDays] = useState(30);
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<Filter>(() => (checks && FILTER_PARAM[params.get("f") ?? ""]) || "all");
   const [q, setQ] = useState("");
   const [verifying, setVerifying] = useState<LogSourceStatus | null>(null);
   const [details, setDetails] = useState<LogSourceStatus | null>(null);
-  const [importing, setImporting] = useState(false);
   const rows = useLoad(() => api.logSourceStatuses(days), [days]);
   const catalogue = useLoad(() => api.dataComponents(), []);
   const dcTotal = catalogue.data?.groups.reduce((n, g) => n + g.components.length, 0) ?? 0;
@@ -79,22 +112,7 @@ export default function LogSources() {
 
   return (
     <>
-      <header className="page-header">
-        <div>
-          <h1>{t("Log source verification")}</h1>
-          <div className="subtitle">
-            {t("Check log intake, configuration, filtering and responsibilities of each log source at regular intervals.")}
-          </div>
-        </div>
-        {editor && (
-          <div className="row-actions">
-            <button type="button" className="btn" onClick={() => setImporting(true)}>
-              {t("Import DeTT&CT file")}
-            </button>
-          </div>
-        )}
-      </header>
-
+      {checks && (
       <section className="kpi-grid" aria-label={t("Verification figures")}>
         {cards.map((c) =>
           c.key ? (
@@ -118,8 +136,10 @@ export default function LogSources() {
           ),
         )}
       </section>
+      )}
 
       <div className="filter-bar">
+        {checks ? (
         <div role="group" aria-label={t("Window")} className="chips">
           {WINDOWS.map((w) => (
             <button
@@ -133,6 +153,7 @@ export default function LogSources() {
             </button>
           ))}
         </div>
+        ) : <span />}
         <input
           className="input filter-search tap"
           type="search"
@@ -150,10 +171,10 @@ export default function LogSources() {
             <tr>
               <th>{t("Log source")}</th>
               <th>{t("Owner")}</th>
-              <th>{t("Used by")}</th>
-              <th>{t("Data components")}</th>
-              <th>{t("Last verified")}</th>
-              <th>{t("Due")}</th>
+              {!checks && <th>{t("Used by")}</th>}
+              {!checks && <th>{t("Data components")}</th>}
+              {checks && <th>{t("Last verified")}</th>}
+              {checks && <th>{t("Due")}</th>}
               <th>{t("State")}</th>
               <th>
                 <span className="sr-only">{t("Actions")}</span>
@@ -170,12 +191,15 @@ export default function LogSources() {
                   {x.description && <div className="small muted clamp-2">{x.description}</div>}
                 </td>
                 <td data-label={t("Owner")}>{x.owner || <span className="muted">–</span>}</td>
+                {!checks && (
                 <td data-label={t("Used by")} className="small">
                   <Link to={`/usecases?view=table&ref_kind=log_source&ref=${encodeURIComponent(x.name)}`}>
                     {t("{n} L3 rules", { n: x.rules.length })}
                   </Link>
                   {x.systems.length > 0 && <span className="muted"> · {t("{n} systems", { n: x.systems.length })}</span>}
                 </td>
+                )}
+                {!checks && (
                 <td data-label={t("Data components")} className="small">
                   {x.dc_full + x.dc_partial > 0 ? (
                     <button
@@ -198,6 +222,9 @@ export default function LogSources() {
                     </div>
                   )}
                 </td>
+                )}
+                {checks && (
+                <>
                 <td className="date" data-label={t("Last verified")}>
                   {fmtDate(x.last_verified_at)}
                   {x.last_verified_by && <span className="muted"> · {x.last_verified_by}</span>}
@@ -208,13 +235,25 @@ export default function LogSources() {
                     <div className="small muted">{t("every {n} days", { n: x.verification_interval_days })}</div>
                   )}
                 </td>
+                </>
+                )}
                 <td data-label={t("State")}>
-                  <span className={STATE_CLASS[x.status]}>{STATE_LABEL[x.status]}</span>
+                  {checks ? (
+                    <span className={STATE_CLASS[x.status]}>{STATE_LABEL[x.status]}</span>
+                  ) : (
+                    <Link to="/verification/due?tab=log-sources" className={STATE_CLASS[x.status] + " chip-link"} title={t("Open due checks")}>
+                      {STATE_LABEL[x.status]}
+                    </Link>
+                  )}
                 </td>
                 <td className="num cell-action">
-                  {editor ? (
+                  {editor && checks ? (
                     <button type="button" className="btn btn-sm tap" onClick={() => setVerifying(x)}>
-                      {t("Verify now")}
+                      {t("Record check")}
+                    </button>
+                  ) : !checks ? (
+                    <button type="button" className="btn btn-sm tap" onClick={() => setDetails(x)} aria-label={t("Details of {name}", { name: x.name })}>
+                      {t("Details")}
                     </button>
                   ) : (
                     <button type="button" className="btn btn-sm tap" onClick={() => setDetails(x)}>
@@ -226,7 +265,7 @@ export default function LogSources() {
             ))}
             {ready && !shown.length && (
               <tr className="row-empty">
-                <td colSpan={8} className="muted">
+                <td colSpan={checks ? 6 : 6} className="muted">
                   {all.length ? t("No log source matches the filter.") : t("The log source list is empty. Add log sources under Reference lists.")}
                 </td>
               </tr>
@@ -251,7 +290,6 @@ export default function LogSources() {
           }}
         />
       )}
-      {importing && <DettectImportDialog onClose={() => setImporting(false)} onDone={() => void rows.reload()} />}
     </>
   );
 }
@@ -440,7 +478,7 @@ function LogSourceDialog({
               )}
               <span className="grow" />
               <button type="button" className="btn btn-sm btn-primary" onClick={onVerify}>
-                {t("Verify now")}
+                {t("Record check")}
               </button>
             </div>
           )}

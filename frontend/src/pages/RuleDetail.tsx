@@ -25,6 +25,7 @@ import { fmtDate, num, pct, refHref } from "../lib/format";
 import { renderRuleName, ruleNameValues } from "../lib/ruleName";
 import { VerifiedCell, VerifyDialog } from "./UseCases";
 import { RuleTestsSection } from "../components/RuleTests";
+import VerifyMenu from "../components/VerifyMenu";
 import { t } from "../i18n";
 
 type Metric = "effectiveness" | "implementation" | "coverage";
@@ -97,6 +98,8 @@ function fitHeight(el: HTMLTextAreaElement | null) {
 
 export default function RuleDetail() {
   const { code = "" } = useParams();
+  // bumped after a quick test from the header, so the Tests section reloads
+  const [testsKey, setTestsKey] = useState(0);
   const { can } = useAuth();
   const editor = can("admin", "analyst");
   const navigate = useNavigate();
@@ -359,9 +362,7 @@ export default function RuleDetail() {
                   {t("Delete")}
                 </button>
               )}
-              <button type="button" className="btn btn-dark" onClick={() => setVerifying(true)}>
-                {t("Verify now")}
-              </button>
+              <VerifyMenu code={code} btnClass="btn btn-dark" onRecord={() => setVerifying(true)} onTested={() => setTestsKey((n) => n + 1)} />
               <button type="submit" className="btn btn-primary" disabled={busy || !dirty}>
                 {dirty ? t("Save changes") : t("Saved")}
               </button>
@@ -517,7 +518,7 @@ export default function RuleDetail() {
           </div>
 
           <div className="split-wide stack-lg">
-            <RuleTestsSection code={code} onChanged={() => void history.reload()} />
+            <RuleTestsSection key={testsKey} code={code} onChanged={() => void history.reload()} />
 
             <section className="card stack" aria-labelledby="dh">
               <h2 id="dh">{t("Details")}</h2>

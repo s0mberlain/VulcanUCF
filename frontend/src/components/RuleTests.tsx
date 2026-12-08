@@ -108,7 +108,7 @@ export function L2TestSummaryLine({ code }: { code: string }) {
             </span>
           ))}
           {d.open_gaps > 0 && (
-            <Link to="/verification/gaps" className="chip chip-info chip-link">
+            <Link to="/verification/findings" className="chip chip-info chip-link">
               {t("{n} open gaps", { n: d.open_gaps })}
             </Link>
           )}

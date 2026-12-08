@@ -101,8 +101,6 @@ export default function TestDetail() {
   return (
     <>
       <nav className="crumbs" aria-label={t("Breadcrumb")}>
-        <Link to="/verification">{t("Verification")}</Link>
-        <span aria-hidden="true">›</span>
         {d.campaign_id ? (
           <>
             <Link to="/verification/campaigns">{t("Campaigns")}</Link>
@@ -214,7 +212,7 @@ function StatusNote({ d, editor }: { d: Detail; editor: boolean }) {
     <p className="vc-status-note small muted">
       {hint && <span>{hint}</span>}
       {hint && gap && editor && d.open_gaps > 0 && (
-        <Link to="/verification/gaps">{t("Review gap")}</Link>
+        <Link to="/verification/findings">{t("Review finding")}</Link>
       )}
       {ready && <span className="vc-ready">{ready}</span>}
       {collab && <span>{collab}</span>}

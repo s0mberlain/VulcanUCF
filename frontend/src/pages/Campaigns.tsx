@@ -5,6 +5,7 @@ import { useAuth } from "../auth";
 import { ErrorNote, Modal, useLoad } from "../components/ui";
 import { fmtDate } from "../lib/format";
 import { CAMPAIGN_LABEL, CAMPAIGN_PILL, OUTCOMES, OUTCOME_LABEL, OUTCOME_PILL } from "../lib/tests";
+import TestTabs from "../components/TestTabs";
 import { t } from "../i18n";
 
 export default function Campaigns() {
@@ -33,6 +34,7 @@ export default function Campaigns() {
           </div>
         )}
       </header>
+      <TestTabs />
       <ErrorNote error={list.error} />
       {list.data && !list.data.length && (
         <div className="empty">

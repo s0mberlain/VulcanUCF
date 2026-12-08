@@ -4,6 +4,7 @@ import { useAuth } from "../auth";
 import { ErrorNote, useLoad } from "../components/ui";
 import { QuickTestDialog, TestCard, TestDialog } from "../components/TestParts";
 import { OUTCOMES, OUTCOME_LABEL } from "../lib/tests";
+import TestTabs from "../components/TestTabs";
 import { t } from "../i18n";
 
 export default function QuickTests() {
@@ -36,6 +37,7 @@ export default function QuickTests() {
           </div>
         )}
       </header>
+      <TestTabs />
       <ErrorNote error={list.error} />
 
       <section className="card stack-sm" aria-label={t("Quick tests")}>

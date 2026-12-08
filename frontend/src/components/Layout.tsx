@@ -93,14 +93,14 @@ export default function Layout() {
     const n =
       item.path === "/requests"
         ? counts.requests
-        : item.path === "/verification/rules"
+        : item.path === "/verification/due"
           ? counts.overdue
           : item.path === "/tasks"
             ? counts.tasks
             : 0;
     if (!n) return null;
     const text =
-      item.path === "/verification/rules"
+      item.path === "/verification/due"
         ? t("{n} overdue", { n })
         : item.path === "/tasks"
           ? t("{n} assigned to you", { n })
@@ -137,7 +137,7 @@ export default function Layout() {
     );
   };
 
-  // the longest matching path wins, so /verification/rules is not also "/verification/..."
+  // the longest matching path wins, so /verification/campaigns/1 is not also "/verification/..."
   const current = [...visible, SETTINGS_ITEM].filter((n) => belongs(n, path)).sort((x, y) => y.path.length - x.path.length)[0];
 
   const group = (g: (typeof NAV_GROUPS)[number]) => {

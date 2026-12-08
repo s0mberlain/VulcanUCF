@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api, type DueRule } from "../api";
 import { useAuth } from "../auth";
 import { ErrorNote, ShowMore, StatusPill, useLoad, useShowMore } from "../components/ui";
@@ -7,26 +7,76 @@ import { fmtDate } from "../lib/format";
 import { isOverdue, matchesDue, urgency, type DueFilter } from "../lib/verification";
 import { DueBadge } from "./Dashboard";
 import { VerifyDialog } from "./UseCases";
+import { LogSourceList } from "./LogSources";
+import VerifyMenu from "../components/VerifyMenu";
 import { t } from "../i18n";
 
-const WINDOWS = [
-  { days: 0, label: t("Overdue only") },
+/** The window chips of both tabs: what counts as "due soon". */
+export const WINDOWS = [
   { days: 30, label: t("Next 30 days") },
   { days: 90, label: t("Next 90 days") },
 ];
 
-export default function VerificationRules() {
+type Tab = "rules" | "log-sources";
+
+/**
+ * Due checks: rules and log sources that must be checked again (Verify group of the menu).
+ * ?tab=log-sources opens the second tab; ?f=overdue|failed|soon preselects a filter.
+ */
+export default function DueChecks() {
+  const [params, setParams] = useSearchParams();
+  const tab: Tab = params.get("tab") === "log-sources" ? "log-sources" : "rules";
+  const tabs: [Tab, string][] = [
+    ["rules", t("Rules")],
+    ["log-sources", t("Log sources")],
+  ];
+  return (
+    <>
+      <header className="page-header">
+        <div>
+          <h1>{t("Due checks")}</h1>
+          <div className="subtitle">
+            {t("Rules and log sources are checked again at regular intervals: does the rule still detect, does the log source still deliver?")}
+          </div>
+        </div>
+      </header>
+      <div role="tablist" aria-label={t("What to check")} className="tabs">
+        {tabs.map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            role="tab"
+            aria-selected={tab === k}
+            className={"tab" + (tab === k ? " active" : "")}
+            onClick={() => setParams(k === "rules" ? {} : { tab: k }, { replace: true })}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === "rules" ? <RuleChecks key="rules" /> : <LogSourceList key="ls" mode="checks" />}
+    </>
+  );
+}
+
+const FILTERS: DueFilter[] = ["overdue", "failed", "soon"];
+
+/** Rules to check: operational and maintenance rules by due date (was the Rule verification page). */
+function RuleChecks() {
   const { can } = useAuth();
   const editor = can("admin", "analyst");
+  const [params] = useSearchParams();
   const [days, setDays] = useState(30);
-  const [filter, setFilter] = useState<DueFilter>("all");
+  const [filter, setFilter] = useState<DueFilter>(() => {
+    const f = params.get("f") as DueFilter | null;
+    return f && FILTERS.includes(f) ? f : "all";
+  });
   const [q, setQ] = useState("");
   const [verifying, setVerifying] = useState<string | null>(null);
   const due = useLoad<DueRule[]>(() => api.due(days), [days]);
   const scores = useLoad(() => api.scores());
   const k = scores.data?.kpis;
-  // a rule whose last check found issues is always listed, whatever its due date
-  const rows = useMemo(() => due.data?.filter((d) => days > 0 || d.overdue || d.issues_at) ?? [], [due.data, days]);
+  const rows = useMemo(() => due.data ?? [], [due.data]);
   const overdue = rows.filter(isOverdue).length;
   const failed = rows.filter((d) => d.issues_at).length;
   const soon = rows.filter((d) => matchesDue(d, "soon")).length;
@@ -53,7 +103,7 @@ export default function VerificationRules() {
     { key: "failed", label: t("Failed last check"), value: ready ? String(failed) : "–", sub: t("Issues found; not verified until a check is OK") },
     {
       key: "soon",
-      label: days > 0 ? t("Due in {n} days", { n: days }) : t("Due soon"),
+      label: t("Due in {n} days", { n: days }),
       value: ready ? String(soon) : "–",
       sub: t("Verified, due in the chosen window"),
     },
@@ -61,19 +111,12 @@ export default function VerificationRules() {
 
   return (
     <>
-      <nav className="crumbs" aria-label={t("Breadcrumb")}>
-        <Link to="/verification">{t("Verification")}</Link> / <span>{t("Rule verification")}</span>
-      </nav>
-      <header className="page-header">
-        <div>
-          <h1>{t("Rule verification")}</h1>
-          <div className="subtitle">
-            {t("Operational and maintenance rules must be re-tested regularly")}
-            {k && ` ${t("(default every {n} days, per-rule override on the rule page)", { n: k.default_verification_days })}`}.
-          </div>
-        </div>
-      </header>
-
+      {k && (
+        <p className="muted small" style={{ margin: 0 }}>
+          {t("Operational and maintenance rules must be re-tested regularly")}{" "}
+          {t("(default every {n} days, per-rule override on the rule page)", { n: k.default_verification_days })}.
+        </p>
+      )}
       <section className="kpi-grid" aria-label={t("Verification figures")}>
         {cards.map((c) =>
           c.key ? (
@@ -174,9 +217,7 @@ export default function VerificationRules() {
                 </td>
                 {editor && (
                   <td className="num cell-action">
-                    <button type="button" className="btn btn-sm tap" onClick={() => setVerifying(d.code)}>
-                      {t("Verify now")}
-                    </button>
+                    <VerifyMenu code={d.code} onRecord={() => setVerifying(d.code)} onTested={() => void due.reload()} />
                   </td>
                 )}
               </tr>

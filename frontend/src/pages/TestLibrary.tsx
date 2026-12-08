@@ -6,6 +6,7 @@ import { Markdown, MarkdownField } from "../components/Markdown";
 import { Technique } from "../components/TestParts";
 import { fmtDate } from "../lib/format";
 import { TECHNIQUE_PATTERN } from "../lib/tests";
+import TestTabs from "../components/TestTabs";
 import { t } from "../i18n";
 
 export default function TestLibrary() {
@@ -41,6 +42,7 @@ export default function TestLibrary() {
           </div>
         )}
       </header>
+      <TestTabs />
       <ErrorNote error={error ?? list.error} />
       <section className="card uc-filters" aria-label={t("Filter templates")}>
         <label className="sr-only" htmlFor="lib-q">{t("Search")}</label>

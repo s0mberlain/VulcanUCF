@@ -43,7 +43,7 @@ All screenshots use generated demo data with made-up names.
    - [Run tests in rounds](#run-tests-in-rounds)
    - [Close the campaign](#close-the-campaign)
    - [Quick tests](#quick-tests)
-   - [Detection gaps](#detection-gaps)
+   - [Findings](#findings)
    - [Test library](#test-library)
 7. [Output metrics](#7-output-metrics)
 8. [ATT&CK coverage](#8-attck-coverage)
@@ -137,7 +137,7 @@ interval set on the rule. A rule that was never verified, or whose last verifica
 its interval, is **overdue**. A check that found issues does not count as a verification until a
 later check is OK.
 
-A verification is recorded by hand with **Verify now**, or automatically by a successful purple
+A verification is recorded by hand with **Record check**, or automatically by a successful purple
 team test (see [Purple team tests](#6-purple-team-tests)).
 
 ### Reference lists
@@ -188,7 +188,7 @@ the result.
 | *(top)* | Dashboard, Tasks |
 | **Plan** | Threat modelling, Priorities, ATT&CK coverage |
 | **Build** | Use cases, Detection requests, Log sources |
-| **Verify** | Rule verification, Campaigns, Quick tests, Test library, Detection gaps |
+| **Verify** | Due checks (rules and log sources), Campaigns (with the tabs Quick tests and Test library), Findings |
 | **Measure** | Output metrics, History & trends |
 | **Settings** *(bottom)* | One page with sections: SIEM name of rules, MITRE ATT&CK data, verification intervals, evidence storage, Business drivers, STRIDE mapping, Reference lists, Import / Export, Integrations, Users, Single sign-on, Audit log. Each role sees only the sections it may open |
 
@@ -316,7 +316,7 @@ Every commit is immutable and gets a revision number, a short hash, the author a
   download a version as `.json`, add a **Tag** (for example `prod`) or **Restore** an older
   version. Restore adds a new commit with the old content; nothing is lost.
 - **Diff** compares any two versions.
-- **Verify now** tags the current version as `verified-<date>`.
+- **Record check** tags the current version as `verified-<date>`.
 - If someone else committed while you were editing, your commit is refused and a diff shows their
   change. Load the latest version, or merge by hand and commit on top.
 
@@ -328,42 +328,34 @@ badge.
 
 To record that a rule was tested (for example by replaying logs):
 
-1. Click **Verify now** on the rule page, in the table view or on the **Verification → Rule
-   verification** page.
+1. Click **Record check** on the rule page, in the table view or on the **Verify → Due checks**
+   page. The arrow next to it offers **Run quick test** instead.
 2. Choose the **result**: *Works as expected* or *Issues found*.
 3. Add a note and, if the test was not today, the date. Click **Save verification**.
 
-The **Rule verification** page (under **Verification**) lists the operational and maintenance
-rules that are overdue or due soon (window: overdue only, next 30 or next 90 days), with
-verification health and the rules whose last check failed. From there you can also plan a campaign
-or start a quick test.
+**Verify → Due checks** has two tabs. **Rules** lists the operational and maintenance rules that
+are overdue or due soon (window: next 30 or next 90 days), with verification health and the rules
+whose last check failed; the figures filter the table. **Log sources** does the same for log
+source checks (see below). From there you can also plan a campaign or start a quick test.
 
-The **Verification** page itself is the landing page for tests:
-
-- **Running campaigns** as cards: the share of closed tests, the results so far (detected,
-  logged, missed) and how many tests wait for the red team, wait for the blue team or are ready to
-  close. A card opens the campaign; **All campaigns** lists the planned and closed ones too.
-- **Open detection gaps** that tests found, up to ten, with technique, result (*Not detected* or
-  *Logged*), campaign, rule and date. A row opens the test that found the gap; **Show all n gaps**
-  opens *Detection gaps*.
-
-Red team accounts go straight to their campaigns instead.
-
-![Verification](screenshots/verification.png)
+The interval is shown under **Settings → General → Verification intervals**. Red team accounts go
+straight to their campaigns.
 
 ### Verify log sources
 
 Rules only work when their logs arrive complete and unfiltered, so log sources are checked at
-intervals too. Open **Build → Log sources**:
+intervals too. Open **Verify → Due checks → Log sources**:
 
 - The figures show how many log sources are verified in time, how many are overdue (never verified
   or past the due date), how many failed their last check and how many are due in the window.
-- The table lists each log source with its owner, the rules and systems that use it, the last
-  check, the due date and the state.
+- The table lists each log source with its owner, the last check, the due date and the state.
+
+**Build → Log sources** is the catalogue: what each source delivers, who owns it, the rules that
+use it and its ATT&CK data components. Its state links to the due checks.
 
 ![Log source verification](screenshots/log-sources.png)
 
-To record a check, click **Verify now** and set each of the four items to *OK*, *Issues* or *Not
+To record a check, click **Record check** and set each of the four items to *OK*, *Issues* or *Not
 applicable*, with a note where needed:
 
 | Check | What to look at |
@@ -780,24 +772,24 @@ now sees the blue team's results. **Reopen** brings a campaign back to running.
 
 ### Quick tests
 
-For a single test without planning, use **Verify → Quick tests → + New quick test**, or
+For a single test without planning, use **Verify → Campaigns → Quick tests → + New quick test**, or
 **Quick test** on a rule page. Execution and result are recorded at once. A quick test without a
 linked rule that fails becomes a gap of the technique itself (*No rule covers technique …*).
 Quick tests can be closed like campaign tests; the list marks them *Closed* or, for admins and
 analysts, *Ready to close*.
 
-### Detection gaps
+### Findings
 
-**Verify → Detection gaps** lists every rule (or technique) whose latest test was *Logged*
+**Verify → Findings** lists every rule (or technique) whose latest test was *Logged*
 or *Not detected*. A gap closes when a later test succeeds. If you decide not to fix it, click
-**Accept** and give a reason; the gap then no longer counts as open but stays in the history, and
+**Accept** and give a reason; the finding then no longer counts as open but stays in the history, and
 a later test opens the question again.
 
-![Detection gaps](screenshots/detection-gaps.png)
+![Findings](screenshots/detection-gaps.png)
 
 ### Test library
 
-**Verify → Test library** holds reusable test scripts (title, technique, procedure, tools,
+**Verify → Campaigns → Test library** holds reusable test scripts (title, technique, procedure, tools,
 expected detection, prerequisites and cleanup). Create a template with **+ New template**, or
 use **Save to library** on an existing test. A test made from a template is a copy, so changing
 the template later does not change existing tests.

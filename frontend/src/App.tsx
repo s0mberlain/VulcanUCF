@@ -40,13 +40,15 @@ const Tasks = lazyPage(() => import("./pages/Tasks"));
 const TestLibrary = lazyPage(() => import("./pages/TestLibrary"));
 const UseCases = lazyPage(() => import("./pages/UseCases"));
 const Users = lazyPage(() => import("./pages/Users"));
-const Verification = lazyPage(() => import("./pages/Verification"));
-const VerificationRules = lazyPage(() => import("./pages/VerificationRules"));
+const DueChecks = lazyPage(() => import("./pages/DueChecks"));
 
 /** Old address -> new address (query string and #anchor are kept). */
 const LEGACY: [string, string][] = [
   ["usecases/requests", "/requests"],
-  ["verification/log-sources", "/log-sources"],
+  ["verification/log-sources", "/verification/due?tab=log-sources"],
+  ["verification", "/verification/due"],
+  ["verification/rules", "/verification/due"],
+  ["verification/gaps", "/verification/findings"],
   ["drivers", "/settings/drivers"],
   ["stride-mapping", "/settings/stride"],
   ["references", "/settings/references"],
@@ -59,7 +61,8 @@ const LEGACY: [string, string][] = [
 
 function LegacyRedirect({ to }: { to: string }) {
   const { search, hash } = useLocation();
-  return <Navigate to={to + search + hash} replace />;
+  const query = search ? (to.includes("?") ? "&" + search.slice(1) : search) : "";
+  return <Navigate to={to + query + hash} replace />;
 }
 
 export default function App() {
@@ -80,12 +83,11 @@ export default function App() {
           <Route path="usecases/l3/:code" element={<RuleDetail />} />
           <Route path="requests" element={<DetectionRequests />} />
           <Route path="log-sources" element={<LogSources />} />
-          <Route path="verification" element={<Verification />} />
-          <Route path="verification/rules" element={<VerificationRules />} />
+          <Route path="verification/due" element={<DueChecks />} />
           <Route path="verification/campaigns" element={<Campaigns />} />
           <Route path="verification/campaigns/:id" element={<CampaignDetail />} />
           <Route path="verification/quick-tests" element={<QuickTests />} />
-          <Route path="verification/gaps" element={<Gaps />} />
+          <Route path="verification/findings" element={<Gaps />} />
           <Route path="verification/library" element={<TestLibrary />} />
           <Route path="verification/tests/:id" element={<TestDetail />} />
           <Route path="tasks" element={<Tasks />} />
