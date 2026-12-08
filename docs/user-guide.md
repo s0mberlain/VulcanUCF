@@ -49,7 +49,7 @@ All screenshots use generated demo data with made-up names.
 8. [ATT&CK coverage](#8-attck-coverage)
 9. [History, trends and reports](#9-history-trends-and-reports)
 10. [Import, export and git](#10-import-export-and-git)
-11. [Administration](#11-administration)
+11. [Settings](#11-settings)
 12. [Your account and language](#12-your-account-and-language)
 13. [Common questions](#13-common-questions)
 
@@ -142,7 +142,7 @@ team test (see [Purple team tests](#6-purple-team-tests)).
 
 ### Reference lists
 
-*Setup → Reference lists* holds the pick lists that use cases and rules share:
+*Settings → Reference lists* holds the pick lists that use cases and rules share:
 
 - **Threat actors**, assigned to L2 use cases
 - **Log sources**, **detection technologies** and **scopes** (for example *All users* or
@@ -180,14 +180,21 @@ Buttons you are not allowed to use are hidden or disabled, and read-only pages s
 
 ## 2. Finding your way around
 
-The sidebar is grouped by what you do:
+The sidebar follows the use case cycle: plan what to detect, build it, verify it works and measure
+the result.
 
 | Group | Pages |
 |---|---|
-| **Daily work** | Dashboard, Use cases (with Detection requests), Verification (with Campaigns, Quick tests, Detection gaps, Test library, Log sources, Rule verification), Tasks, Priorities, Threat modelling |
-| **Analysis** | ATT&CK coverage, Output metrics, History & trends |
-| **Setup** | Business drivers, STRIDE mapping, Reference lists, Import / Export, Integrations |
-| **Administration** | Audit log, Users, Settings |
+| *(top)* | Dashboard, Tasks |
+| **Plan** | Threat modelling, Priorities, ATT&CK coverage |
+| **Build** | Use cases, Detection requests, Log sources |
+| **Verify** | Rule verification, Campaigns, Quick tests, Test library, Detection gaps |
+| **Measure** | Output metrics, History & trends |
+| **Settings** *(bottom)* | One page with sections: SIEM name of rules, MITRE ATT&CK data, verification intervals, evidence storage, Business drivers, STRIDE mapping, Reference lists, Import / Export, Integrations, Users, Single sign-on, Audit log. Each role sees only the sections it may open |
+
+If the window is lower than the menu, the menu scrolls and keeps the current page in view.
+Addresses from before December 2026 (such as `/drivers` or `/admin/users`) still work and lead to
+the new place.
 
 Badges next to an entry count what needs work, for example overdue verifications, open detection
 requests or open tasks assigned to you.
@@ -347,7 +354,7 @@ Red team accounts go straight to their campaigns instead.
 ### Verify log sources
 
 Rules only work when their logs arrive complete and unfiltered, so log sources are checked at
-intervals too. Open **Verification → Log sources**:
+intervals too. Open **Build → Log sources**:
 
 - The figures show how many log sources are verified in time, how many are overdue (never verified
   or past the due date), how many failed their last check and how many are due in the window.
@@ -436,7 +443,7 @@ preset, or a new kind of log source) would deliver them.
 
 The L3 rules and the L1 inherit the links. Each change is written to the audit log.
 
-To maintain the drivers themselves, open **Setup → Business drivers**: add business drivers with
+To maintain the drivers themselves, open **Settings → Business drivers**: add business drivers with
 **+ Business driver**, compliance sources (for example *ISO 27001*) with **+ Compliance source**,
 and their requirements with **+ Requirement**. The page shows the coverage of each driver and
 marks gaps. Deleting a driver that is linked asks first and lists the use cases that lose the
@@ -652,7 +659,7 @@ new draft as a copy of the last interview, so you only change what is different.
 
 ### Work on detection requests
 
-Detection requests are the to-do list that interviews produce. **Use cases → Detection requests**
+Detection requests are the to-do list that interviews produce. **Build → Detection requests**
 lists them for all systems; each system page lists its own.
 
 1. Click **Change status** on a request.
@@ -673,7 +680,7 @@ linked to one or more rules and the **scopes** it covered. Find them under **Ver
 
 A **campaign** groups the tests of one scenario.
 
-1. Open **Verification → Campaigns** and click **+ New campaign**.
+1. Open **Verify → Campaigns** and click **+ New campaign**.
 2. Enter name, planned start and end, a description and the **red team accounts** that take part
    (an admin creates them on *Users*). Click **Save**.
 3. Add tests:
@@ -773,7 +780,7 @@ now sees the blue team's results. **Reopen** brings a campaign back to running.
 
 ### Quick tests
 
-For a single test without planning, use **Verification → Quick tests → + New quick test**, or
+For a single test without planning, use **Verify → Quick tests → + New quick test**, or
 **Quick test** on a rule page. Execution and result are recorded at once. A quick test without a
 linked rule that fails becomes a gap of the technique itself (*No rule covers technique …*).
 Quick tests can be closed like campaign tests; the list marks them *Closed* or, for admins and
@@ -781,7 +788,7 @@ analysts, *Ready to close*.
 
 ### Detection gaps
 
-**Verification → Detection gaps** lists every rule (or technique) whose latest test was *Logged*
+**Verify → Detection gaps** lists every rule (or technique) whose latest test was *Logged*
 or *Not detected*. A gap closes when a later test succeeds. If you decide not to fix it, click
 **Accept** and give a reason; the gap then no longer counts as open but stays in the history, and
 a later test opens the question again.
@@ -790,7 +797,7 @@ a later test opens the question again.
 
 ### Test library
 
-**Verification → Test library** holds reusable test scripts (title, technique, procedure, tools,
+**Verify → Test library** holds reusable test scripts (title, technique, procedure, tools,
 expected detection, prerequisites and cleanup). Create a template with **+ New template**, or
 use **Save to library** on an existing test. A test made from a template is a copy, so changing
 the template later does not change existing tests.
@@ -876,7 +883,7 @@ noisiest rules and overdue verifications.
 
 ## 10. Import, export and git
 
-**Setup → Import / Export** exchanges the catalogue with the classic **MaGMa UCF Tool** Excel
+**Settings → Import / Export** exchanges the catalogue with the classic **MaGMa UCF Tool** Excel
 workbook:
 
 - **Download Excel (.xlsx)** writes the classic layout (L1 UC, L2 UC, L3 UC, Drivers, References)
@@ -903,23 +910,26 @@ could not be taken over (conflict, invalid JSON, unknown path) are listed here. 
 
 ---
 
-## 11. Administration
+## 11. Settings
 
-These pages are for admins (the audit log also for auditors).
+All setup and administration pages are sections of **Settings** at the bottom of the sidebar.
+Users, Single sign-on and the app settings are for admins, the audit log also for auditors;
+Business drivers, STRIDE mapping, Reference lists, Import / Export and Integrations are open to
+analysts too (auditors read only).
 
 | Page | What you do there |
 |---|---|
 | **Users** | Add local users with a role (**Add local user**), change roles, disable or delete accounts, reset passwords and two-factor login. Red team accounts have an end date: fixed, or following the end of their campaigns. SSO accounts get their role from the identity provider |
 | **Audit log** | Every sign-in and change with old and new values, imports, settings changes and the client address |
 | **Single sign-on** | Sign-in through Microsoft Entra ID or another OpenID Connect provider: the values your IAM team needs (with a text to copy into a ticket), tenant or issuer, client ID and secret, **Check connection**, which IdP roles or groups give which app role, and **Test sign-in** |
-| **Settings** | The **SIEM name** format of rules, such as `$companyName:$ucID:$ucName`, with your own variables (`companyName = MYCORP`). Built-in variables: `$ucID`, `$ucName`, `$l2ID`, `$l1ID`. The default **interval for log source checks**. Also shows the space used by interview evidence |
+| **SIEM name of rules, MITRE ATT&CK data, Verification intervals, Evidence storage** | The **SIEM name** format of rules, such as `$companyName:$ucID:$ucName`, with your own variables (`companyName = MYCORP`). Built-in variables: `$ucID`, `$ucName`, `$l2ID`, `$l1ID`. The ATT&CK data in use (offline or online). The default **interval for log source checks**. The space used by interview evidence |
 | **STRIDE mapping** | Which L2 use cases each STRIDE category proposes in interviews, the **proposal threshold** (1–25) and the **log source filter**. Lists L2 use cases no category proposes. **Restore default mapping** resets it |
 | **Reference lists** | Threat actors, log sources, detection technologies and scopes (analysts too) |
 | **Business drivers** | Business drivers, compliance sources and requirements (analysts too) |
 | **Integrations** | **API tokens** for the SIEM (*SIEM push only*, *Read only* or both), the SIEM rule inventory, SIEM rules without a use case (with suggestions by ATT&CK technique) and rules disabled in the SIEM but operational in the app |
 | **Import / Export** | Replace imports, git sync and, where enabled, loading demo data |
 
-**Single sign-on.** Set it up under *Administration → Single sign-on* in four steps:
+**Single sign-on.** Set it up under *Settings → Single sign-on* in four steps:
 
 1. **Information for your IAM team.** The redirect URI, flow, scopes and roles the identity provider
    needs. **Copy as text for a ticket** puts it all into one text.

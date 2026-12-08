@@ -41,7 +41,7 @@ router = APIRouter(prefix="/auth/oidc", tags=["auth"])
 STATE_COOKIE = "magma_oidc"
 STATE_TTL = 600
 ROLE_RANK = {Role.admin: 3, Role.analyst: 2, Role.auditor: 1}
-SSO_PAGE = "/admin/sso"  # the settings page, where a test sign-in returns to
+SSO_PAGE = "/settings/sso"  # the settings page, where a test sign-in returns to
 _discovery: dict[str, tuple[float, dict]] = {}
 
 # Microsoft Graph of each Entra ID cloud, by sign-in host (for the groups overage, _entra_groups).

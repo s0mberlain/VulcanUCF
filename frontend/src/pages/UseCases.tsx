@@ -756,7 +756,7 @@ function L2Header({
           <span className="chips" style={{ display: "inline-flex" }}>
             {stride.length ? (
               stride.map((c) => (
-                <Link key={c} to="/stride-mapping" className="chip chip-info chip-link" title={STRIDE_HINT[c]}>
+                <Link key={c} to="/settings/stride" className="chip chip-info chip-link" title={STRIDE_HINT[c]}>
                   {STRIDE_LABEL[c]}
                 </Link>
               ))

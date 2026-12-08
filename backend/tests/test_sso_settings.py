@@ -46,7 +46,7 @@ def start_test(admin, idp, claims):
     idp.nonce, idp.claims = q["nonce"][0], claims
     params = {"code": "c0de", "state": q["state"][0]}
     r = admin.get("/api/auth/oidc/callback", params=params, follow_redirects=False)
-    assert r.headers["location"] == "/admin/sso?test=done"
+    assert r.headers["location"] == "/settings/sso?test=done"
     return q, admin.get("/api/settings/sso/test").json()
 
 
@@ -170,7 +170,7 @@ def test_test_sign_in_when_the_provider_is_down(admin, entra):
     admin.put("/api/settings/sso", json=FORM)
     entra.down = True
     r = admin.get("/api/auth/oidc/test", follow_redirects=False)
-    assert r.headers["location"] == "/admin/sso?test=done"
+    assert r.headers["location"] == "/settings/sso?test=done"
     res = admin.get("/api/settings/sso/test").json()
     assert not res["ok"] and res["error"] == "unreachable" and "503" in res["detail"]
 

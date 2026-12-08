@@ -1,6 +1,7 @@
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, RequireAuth } from "./auth";
 import Layout from "./components/Layout";
+import SettingsLayout, { SettingsIndex } from "./components/SettingsLayout";
 import { ConfirmHost } from "./components/ui";
 import { lazyPage } from "./lazyPage";
 import Dashboard from "./pages/Dashboard";
@@ -26,6 +27,9 @@ const QuickTests = lazyPage(() => import("./pages/QuickTests"));
 const References = lazyPage(() => import("./pages/References"));
 const RuleDetail = lazyPage(() => import("./pages/RuleDetail"));
 const Settings = lazyPage(() => import("./pages/Settings"));
+const SettingsAttack = lazyPage(() => import("./pages/Settings").then((m) => ({ default: m.SettingsAttack })));
+const SettingsVerification = lazyPage(() => import("./pages/Settings").then((m) => ({ default: m.SettingsVerification })));
+const SettingsEvidence = lazyPage(() => import("./pages/Settings").then((m) => ({ default: m.SettingsEvidence })));
 const SsoSettings = lazyPage(() => import("./pages/SsoSettings"));
 const StrideMappingPage = lazyPage(() => import("./pages/StrideMappingPage"));
 const SystemDetail = lazyPage(() => import("./pages/SystemDetail"));
@@ -38,6 +42,25 @@ const UseCases = lazyPage(() => import("./pages/UseCases"));
 const Users = lazyPage(() => import("./pages/Users"));
 const Verification = lazyPage(() => import("./pages/Verification"));
 const VerificationRules = lazyPage(() => import("./pages/VerificationRules"));
+
+/** Old address -> new address (query string and #anchor are kept). */
+const LEGACY: [string, string][] = [
+  ["usecases/requests", "/requests"],
+  ["verification/log-sources", "/log-sources"],
+  ["drivers", "/settings/drivers"],
+  ["stride-mapping", "/settings/stride"],
+  ["references", "/settings/references"],
+  ["import-export", "/settings/data"],
+  ["integrations", "/settings/integrations"],
+  ["audit", "/settings/audit"],
+  ["admin/users", "/settings/users"],
+  ["admin/sso", "/settings/sso"],
+];
+
+function LegacyRedirect({ to }: { to: string }) {
+  const { search, hash } = useLocation();
+  return <Navigate to={to + search + hash} replace />;
+}
 
 export default function App() {
   return (
@@ -55,7 +78,8 @@ export default function App() {
           <Route index element={<Dashboard />} />
           <Route path="usecases" element={<UseCases />} />
           <Route path="usecases/l3/:code" element={<RuleDetail />} />
-          <Route path="usecases/requests" element={<DetectionRequests />} />
+          <Route path="requests" element={<DetectionRequests />} />
+          <Route path="log-sources" element={<LogSources />} />
           <Route path="verification" element={<Verification />} />
           <Route path="verification/rules" element={<VerificationRules />} />
           <Route path="verification/campaigns" element={<Campaigns />} />
@@ -63,54 +87,35 @@ export default function App() {
           <Route path="verification/quick-tests" element={<QuickTests />} />
           <Route path="verification/gaps" element={<Gaps />} />
           <Route path="verification/library" element={<TestLibrary />} />
-          <Route path="verification/log-sources" element={<LogSources />} />
           <Route path="verification/tests/:id" element={<TestDetail />} />
           <Route path="tasks" element={<Tasks />} />
-          <Route path="drivers" element={<Drivers />} />
           <Route path="systems" element={<Systems />} />
           <Route path="systems/:id" element={<SystemDetail />} />
           <Route path="interviews/:id" element={<Interview />} />
-          <Route path="stride-mapping" element={<StrideMappingPage />} />
-          <Route path="references" element={<References />} />
-          <Route path="import-export" element={<ImportExport />} />
           <Route path="history" element={<History />} />
           <Route path="priorities" element={<Priorities />} />
           <Route path="attack" element={<AttackPage />} />
           <Route path="output" element={<OutputPage />} />
-          <Route path="integrations" element={<Integrations />} />
           <Route path="account" element={<Account />} />
-          <Route
-            path="audit"
-            element={
-              <RequireAuth roles={["admin", "auditor"]}>
-                <AuditLog />
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="settings"
-            element={
-              <RequireAuth roles={["admin"]}>
-                <Settings />
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="admin/sso"
-            element={
-              <RequireAuth roles={["admin"]}>
-                <SsoSettings />
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="admin/users"
-            element={
-              <RequireAuth roles={["admin"]}>
-                <Users />
-              </RequireAuth>
-            }
-          />
+          <Route path="settings" element={<SettingsLayout />}>
+            <Route index element={<SettingsIndex />} />
+            <Route path="general" element={<RequireAuth roles={["admin"]}><Settings /></RequireAuth>} />
+            <Route path="attack" element={<RequireAuth roles={["admin"]}><SettingsAttack /></RequireAuth>} />
+            <Route path="verification" element={<RequireAuth roles={["admin"]}><SettingsVerification /></RequireAuth>} />
+            <Route path="evidence" element={<RequireAuth roles={["admin"]}><SettingsEvidence /></RequireAuth>} />
+            <Route path="drivers" element={<Drivers />} />
+            <Route path="stride" element={<StrideMappingPage />} />
+            <Route path="references" element={<References />} />
+            <Route path="data" element={<ImportExport />} />
+            <Route path="integrations" element={<Integrations />} />
+            <Route path="users" element={<RequireAuth roles={["admin"]}><Users /></RequireAuth>} />
+            <Route path="sso" element={<RequireAuth roles={["admin"]}><SsoSettings /></RequireAuth>} />
+            <Route path="audit" element={<RequireAuth roles={["admin", "auditor"]}><AuditLog /></RequireAuth>} />
+          </Route>
+          {/* addresses of the menu before December 2026: bookmarks and links in old notes keep working */}
+          {LEGACY.map(([from, to]) => (
+            <Route key={from} path={from} element={<LegacyRedirect to={to} />} />
+          ))}
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
