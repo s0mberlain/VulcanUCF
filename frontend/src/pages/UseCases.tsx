@@ -789,7 +789,7 @@ function L2Header({
               {t("Edit drivers")}
             </button>
             <button type="button" className="btn btn-sm" onClick={onVerify}>
-              {t("Verify now")}
+              {t("Record check")}
             </button>
           </div>
         )}

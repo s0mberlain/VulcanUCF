@@ -37,9 +37,20 @@ export function SettingsAttack() {
 }
 
 export function SettingsVerification() {
+  const scores = useLoad(() => api.scores());
+  const days = scores.data?.kpis.default_verification_days;
   return (
     <>
       <SectionHeader title={t("Verification intervals")} />
+      <section className="card stack-sm" aria-labelledby="rv-h">
+        <h2 id="rv-h">{t("Rule verification")}</h2>
+        <p style={{ margin: 0 }}>
+          {days == null ? "…" : t("Operational and maintenance rules are due for a check every {n} days.", { n: days })}
+        </p>
+        <span className="muted small">
+          {t("Set on the server (DEFAULT_VERIFICATION_DAYS). A rule can have its own interval on its page.")}
+        </span>
+      </section>
       <LogSourceIntervalCard />
     </>
   );

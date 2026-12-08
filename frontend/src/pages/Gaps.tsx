@@ -37,13 +37,10 @@ export default function Gaps() {
 
   return (
     <>
-      <nav className="crumbs" aria-label={t("Breadcrumb")}>
-        <Link to="/verification">{t("Verification")}</Link> / <span>{t("Detection gaps")}</span>
-      </nav>
       <header className="page-header">
         <div>
-          <h1>{t("Detection gaps")}</h1>
-          <div className="subtitle">{t("Rules where a test logged the attack or missed it. A later successful test closes the gap.")}</div>
+          <h1>{t("Findings")}</h1>
+          <div className="subtitle">{t("Tests where the attack was only logged or not detected. A later successful test closes the finding.")}</div>
         </div>
       </header>
       <ErrorNote error={gaps.error} />

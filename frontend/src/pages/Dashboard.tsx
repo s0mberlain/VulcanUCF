@@ -37,7 +37,7 @@ function kpiTiles(k: Kpis): { main: Tile[]; more: Tile[] } {
         label: t("Verification health"),
         value: k.verification_health,
         sub: t("{a} of {b} rules overdue", { a: k.verification_overdue, b: k.operational_rules }),
-        to: "/verification/rules",
+        to: "/verification/due",
       },
     ],
     more: [
@@ -122,12 +122,12 @@ function Attention({
   ready: boolean;
 }) {
   const items = [
-    { n: overdue, label: t("rules never verified or overdue"), to: "/verification/rules", action: t("Verify") },
+    { n: overdue, label: t("rules never verified or overdue"), to: "/verification/due", action: t("Verify") },
     { n: requests, label: t("open or in-progress detection requests"), to: "/requests", action: t("Show requests") },
     { n: gaps, label: t("gaps in systems"), to: "/systems", action: t("Show systems") },
     { n: interviews, label: t("interviews due"), to: "/systems?due=1", action: t("Show systems") },
-    { n: testGaps, label: t("detection gaps from tests"), to: "/verification/gaps", action: t("Show gaps") },
-    { n: logSources, label: t("log sources overdue or with failed checks"), to: "/log-sources", action: t("Show log sources") },
+    { n: testGaps, label: t("open findings from tests"), to: "/verification/findings", action: t("Show findings") },
+    { n: logSources, label: t("log sources overdue or with failed checks"), to: "/verification/due?tab=log-sources", action: t("Show log sources") },
     { n: tasksLate, label: t("tasks past their due date"), to: "/tasks?overdue=1", action: t("Show tasks") },
     { n: tasksMine, label: t("open tasks assigned to you"), to: "/tasks?assignee=me", action: t("Show tasks") },
   ].filter((x) => x.n);
@@ -293,7 +293,7 @@ export default function Dashboard() {
           <section className="card stack-sm" aria-labelledby="vh">
             <div className="section-head">
               <h2 id="vh">{t("Verification due")}</h2>
-              <Link to="/verification/rules" className="small">
+              <Link to="/verification/due" className="small">
                 {t("All")} {due.data?.length ?? ""}
               </Link>
             </div>

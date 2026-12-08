@@ -38,7 +38,7 @@ configuration and operations.
 |---|---|
 | **Use case catalogue** | The MaGMa L1 / L2 / L3 hierarchy with effectiveness, implementation and coverage per rule, weights, potential, SOC detection score and catalogue coverage; reference lists (threat actors, log sources, detection technologies, scopes) with usage links |
 | **Rules** | Free-form JSON configuration per rule with git-like history (diff, restore, tags), SIEM name template, ATT&CK techniques, SIEM rule IDs, lifecycle with definition of done; bulk edit of L2 use cases from the tree |
-| **Verification** | Re-verification interval per rule, *Verify now*, overdue list on the dashboard; log source checks (intake, configuration, filtering, responsibilities) with owner and interval, flagged on the rules that use the log source |
+| **Verification** | Re-verification interval per rule, *Record check*, overdue list on the dashboard and under *Verify → Due checks*; log source checks (intake, configuration, filtering, responsibilities) with owner and interval, flagged on the rules that use the log source |
 | **Tasks** | Review, tuning and settings tasks on use cases and rules with Markdown text, due date and assignee; central task list |
 | **Priorities** | Risk level and target implementation per use case; rules sorted by gap to target × risk × driver boost |
 | **Drivers** | Business and compliance drivers linked to L2 use cases, driver coverage and gaps |
@@ -130,9 +130,10 @@ risk, drivers, ATT&CK technique, system …). Admins and analysts create, edit a
   but an applicable L2 without scored rules counts as 0 (the rule driver coverage uses). One
   perfect rule in one of ten L2s gives a 100 % SOC score but 10 % catalogue coverage.
 - **Verification**: operational rules must be re-verified every `DEFAULT_VERIFICATION_DAYS` (180)
-  days unless the rule sets its own interval. Never verified counts as overdue. *Verify now* on
-  the rule page records a verification; a successful purple team test does the same.
-- **Log source verification** (*Build → Log sources*): each log source is checked for log
+  days unless the rule sets its own interval. Never verified counts as overdue. *Record check* on
+  the rule page or in *Verify → Due checks* records a verification; a successful purple team test does the same.
+- **Log source verification** (*Verify → Due checks → Log sources*; the catalogue itself is
+  under *Build → Log sources*): each log source is checked for log
   intake, configuration, filtering and responsibilities, by default every 180 days (admin setting,
   per log source override). Overdue or failed log sources are flagged on the rules that use them.
 
@@ -146,7 +147,7 @@ Every L3 rule can keep a free-form JSON configuration (query, thresholds, owner 
 only group rules and have no configuration.
 It works like git without needing git: each save is an immutable commit (sha, author, message),
 with history, diff between any two versions, restore (a new commit with the old content) and tags.
-"Verify now" tags the current version as `verified-<date>`. If someone else saved in between,
+"Record check" tags the current version as `verified-<date>`. If someone else saved in between,
 your save is refused with a diff and you merge by hand. The only check is that the text is valid
 JSON (an empty text means no configuration). Upload and download use `.json` files.
 
@@ -238,10 +239,10 @@ scopes they cover.
 - **Campaigns** (planned → running → closed) group the tests of a scenario; tests can be proposed
   from the ATT&CK techniques of chosen use cases or taken from the **test library**. **Quick
   tests** cover a single test without planning.
-- The **Verification** page lists the running campaigns (share of closed tests, results, whose
-  turn it is) and the open gaps. A campaign shows its figures, its tests by ATT&CK tactic, a result
+- **Verify → Campaigns** lists the campaigns (share of closed tests, results, whose turn it is),
+  with tabs for *Quick tests* and the *Test library*; **Verify → Findings** lists the open gaps. A campaign shows its figures, its tests by ATT&CK tactic, a result
   matrix, the team and an activity feed, and can be copied as a follow-up. Rule re-verification is
-  under **Verify → Rule verification**.
+  under **Verify → Due checks**.
 - Each test runs in **rounds**. The test page shows the latest round in three columns: *Run*
   (timeline, sources and targets of the attack), *Red team* (description, operator guidance,
   execution) and *Blue team* (outcome, notes, hit or no hit per linked rule, evidence files). The

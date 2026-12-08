@@ -124,7 +124,7 @@ export default function CampaignDetail() {
   return (
     <>
       <nav className="crumbs" aria-label={t("Breadcrumb")}>
-        <Link to="/verification">{t("Verification")}</Link> / <Link to="/verification/campaigns">{t("Campaigns")}</Link> / <span>{c.name}</span>
+        <Link to="/verification/campaigns">{t("Campaigns")}</Link> / <span>{c.name}</span>
       </nav>
       <header className="page-header">
         <div>
