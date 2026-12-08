@@ -145,8 +145,13 @@ team test (see [Purple team tests](#6-purple-team-tests)).
 *Settings → Reference lists* holds the pick lists that use cases and rules share:
 
 - **Threat actors**, assigned to L2 use cases
-- **Log sources**, **detection technologies** and **scopes** (for example *All users* or
-  *Wireless networks*), assigned to L3 rules
+- **Detection technologies** and **scopes** (for example *All users* or *Wireless networks*),
+  assigned to L3 rules
+
+**Log sources**, also assigned to L3 rules, have their own page under **Build → Log sources**:
+**+ New log source** adds one, and the details of a log source offer **Rename** and **Delete**.
+Renaming updates every rule; a log source that is still in use is only deleted after the list of
+rules that use it was shown and confirmed.
 
 Each entry shows which use cases and rules use it. Renaming an entry updates every rule; deleting
 an entry that is in use asks first and removes it everywhere. Scopes matter for purple team
@@ -186,7 +191,7 @@ the result.
 | Group | Pages |
 |---|---|
 | *(top)* | Dashboard, Tasks |
-| **Plan** | Threat modelling, Priorities, ATT&CK coverage |
+| **Plan** | Threat modelling, Priorities, ATT&CK coverage (Matrix, Suggestions, Coverage gaps) |
 | **Build** | Use cases, Detection requests, Log sources |
 | **Verify** | Due checks (rules and log sources), Campaigns (with the tabs Quick tests and Test library), Findings |
 | **Measure** | Output metrics, History & trends |
@@ -200,7 +205,7 @@ Badges next to an entry count what needs work, for example overdue verifications
 requests or open tasks assigned to you.
 
 The **Dashboard** is the starting point. It shows the key figures, a **Needs attention** list
-(overdue verifications, open detection requests, gaps in systems, interviews that are due,
+(overdue verifications, open detection requests, uncovered threats in systems, interviews that are due,
 detection gaps from tests, log sources that are overdue or failed their check, overdue tasks and
 tasks assigned to you), detection per L1 use case, upcoming verifications, recent configuration
 commits and the coverage per business driver and compliance source.
@@ -391,7 +396,8 @@ components** tab:
   log. Admins and analysts can edit, the other roles can read.
 
 The **Data components** column of the log source table shows the share of Full and Partial
-components and links to the suggestions for that source.
+components and links to the suggestions for that source (**Plan → ATT&CK coverage →
+Suggestions**).
 
 **Import DeTT&CT file** reads a DeTT&CT data source administration file (YAML). You assign each
 product in the file to a log source (products with the same name are assigned already), then merge:
@@ -402,7 +408,7 @@ The same import is on the **Import / Export** page.
 
 ### Use case suggestions
 
-**Use cases → Suggestions** lists the ATT&CK techniques your log sources can see, ranked by:
+**Plan → ATT&CK coverage → Suggestions** lists the ATT&CK techniques your log sources can see, ranked by:
 
 score = data coverage × risk level ÷ 5 × (1 + driver boost) × 100
 
@@ -423,7 +429,7 @@ techniques linked to any of your drivers or threat actors) and log source. Click
 which log source delivers each component and why it is ranked there. **Create use case** opens the
 new rule form with the technique, the suggested L2 use case and the log sources filled in.
 
-The **Gaps** view lists techniques with risk 4 or more (after the driver boost) that have no rule
+The **Coverage gaps** tab lists techniques with risk 4 or more (after the driver boost) that have no rule
 yet, with the missing or partial data components and which log source (an existing one raised to its
 preset, or a new kind of log source) would deliver them.
 
@@ -653,6 +659,10 @@ new draft as a copy of the last interview, so you only change what is different.
 
 Detection requests are the to-do list that interviews produce. **Build → Detection requests**
 lists them for all systems; each system page lists its own.
+
+Open a request to see its description. **Create rule** opens the new rule form with the request
+title as the rule name; pick the L2 use case it belongs to. Set the request to *Implemented* once
+the rule is in place.
 
 1. Click **Change status** on a request.
 2. Choose *Open*, *In progress*, *Implemented*, *Rejected* or *Not feasible*. Rejected and not
@@ -916,7 +926,7 @@ analysts too (auditors read only).
 | **Single sign-on** | Sign-in through Microsoft Entra ID or another OpenID Connect provider: the values your IAM team needs (with a text to copy into a ticket), tenant or issuer, client ID and secret, **Check connection**, which IdP roles or groups give which app role, and **Test sign-in** |
 | **SIEM name of rules, MITRE ATT&CK data, Verification intervals, Evidence storage** | The **SIEM name** format of rules, such as `$companyName:$ucID:$ucName`, with your own variables (`companyName = MYCORP`). Built-in variables: `$ucID`, `$ucName`, `$l2ID`, `$l1ID`. The ATT&CK data in use (offline or online). The default **interval for log source checks**. The space used by interview evidence |
 | **STRIDE mapping** | Which L2 use cases each STRIDE category proposes in interviews, the **proposal threshold** (1–25) and the **log source filter**. Lists L2 use cases no category proposes. **Restore default mapping** resets it |
-| **Reference lists** | Threat actors, log sources, detection technologies and scopes (analysts too) |
+| **Reference lists** | Threat actors, detection technologies and scopes (analysts too); log sources are under *Build → Log sources* |
 | **Business drivers** | Business drivers, compliance sources and requirements (analysts too) |
 | **Integrations** | **API tokens** for the SIEM (*SIEM push only*, *Read only* or both), the SIEM rule inventory, SIEM rules without a use case (with suggestions by ATT&CK technique) and rules disabled in the SIEM but operational in the app |
 | **Import / Export** | Replace imports, git sync and, where enabled, loading demo data |

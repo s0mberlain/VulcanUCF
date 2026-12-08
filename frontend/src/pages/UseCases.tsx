@@ -45,10 +45,9 @@ import {
   REF_KIND_PARAM,
   REF_PARAM,
   STATUS_LABEL,
-  today,
 } from "../lib/format";
 import { STRIDE, STRIDE_HINT, STRIDE_LABEL } from "../lib/stride";
-import Suggestions from "../components/Suggestions";
+import { NewL3Dialog } from "../components/NewRuleDialog";
 import { t } from "../i18n";
 
 /** STRIDE categories an L2 use case is mapped to. */
@@ -103,7 +102,6 @@ export default function UseCases() {
   const [dialog, setDialog] = useState<null | "editL2" | "newL2" | "newL3" | "verifyL2" | "newL1">(null);
   const [editL1, setEditL1] = useState<L1 | null>(null);
   const [driversOf, setDriversOf] = useState<L2 | null>(null);
-  const [prefill, setPrefill] = useState<L3Prefill | null>(null);
   // multi edit in the tree (issue #73)
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -162,7 +160,7 @@ export default function UseCases() {
   const matchesFilters = (l2: L2) => matchesDrivers(l2, filter) && matchesRef(l2);
   const filtering = !!(filter.bd || filter.src || filter.cd || filter.sys || refActive);
   const viewParam = params.get("view");
-  const view = viewParam === "table" || viewParam === "suggestions" ? viewParam : "tree";
+  const view = viewParam === "table" ? viewParam : "tree";
   /** Change some URL parameters and keep the others (filters, view, selection). */
   const setParam = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -299,7 +297,7 @@ export default function UseCases() {
 
       <section className="card uc-filters" aria-label={t("Filter use cases")}>
         <div className="view-toggle" role="group" aria-label={t("View")}>
-          {(["tree", "table", "suggestions"] as const).map((v) => (
+          {(["tree", "table"] as const).map((v) => (
             <button
               key={v}
               type="button"
@@ -307,13 +305,11 @@ export default function UseCases() {
               aria-pressed={view === v}
               onClick={() => setParam({ view: v === "tree" ? null : v, ls: null })}
             >
-              {v === "tree" ? t("Tree") : v === "table" ? t("Table") : t("Suggestions")}
+              {v === "tree" ? t("Tree") : t("Table")}
             </button>
           ))}
         </div>
         <span className="grow" />
-        {view !== "suggestions" && (
-          <>
         <details className="uc-filter-more" open={filtering || undefined}>
           <summary className="btn btn-sm">
             {t("Filters")}
@@ -381,8 +377,6 @@ export default function UseCases() {
             {t("Clear filters")}
           </button>
         )}
-          </>
-        )}
       </section>
 
       {refMissing && (
@@ -392,18 +386,6 @@ export default function UseCases() {
             {t("Clear filter")}
           </button>
         </div>
-      )}
-
-      {view === "suggestions" && cat.data && (
-        <Suggestions
-          l2s={cat.data.l2s}
-          drivers={cat.data.drivers}
-          sources={cat.data.sources}
-          logSource={Number(params.get("ls")) || null}
-          onLogSource={(id) => setParam({ ls: id ? String(id) : null })}
-          editor={editor}
-          onCreate={setPrefill}
-        />
       )}
 
       {ruleTable && cat.data && !refMissing && (
@@ -641,13 +623,6 @@ export default function UseCases() {
             setEditL1(null);
           }}
           onSaved={refresh}
-        />
-      )}
-      {prefill && (
-        <NewL3Dialog
-          prefill={prefill}
-          onClose={() => setPrefill(null)}
-          onCreated={(code) => navigate(`/usecases/l3/${code}`)}
         />
       )}
       {dialog === "newL3" && selected && (
@@ -1499,142 +1474,6 @@ function NewL2Dialog({
           </button>
           <button type="submit" className="btn btn-primary">
             {t("Create")} {l1}-{suffix.toUpperCase() || "___"}
-          </button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
-/** What the Suggestions view hands to the new rule form. */
-export interface L3Prefill {
-  name: string;
-  technique: string;
-  techniqueName: string;
-  logSources: string[];
-  /** L2 use cases to choose from; the first is preselected. */
-  choices: { code: string; name: string; hint: string }[];
-}
-
-export function NewL3Dialog({
-  l2: fixedL2,
-  prefill,
-  onClose,
-  onCreated,
-}: {
-  l2?: { code: string };
-  prefill?: L3Prefill;
-  onClose: () => void;
-  onCreated: (code: string) => void;
-}) {
-  const [l2Code, setL2Code] = useState(fixedL2?.code ?? prefill?.choices[0]?.code ?? "");
-  const l2 = { code: l2Code };
-  const next = useLoad(() => (l2Code ? api.nextL3Code(l2Code) : Promise.resolve({ code: "" })), [l2Code]);
-  const [code, setCode] = useState<string | null>(null);
-  const [name, setName] = useState(prefill?.name ?? "");
-  const [onboarded, setOnboarded] = useState(today()); // issue #27: defaults to today
-  const [error, setError] = useState<string | null>(null);
-  const value = code ?? next.data?.code ?? "";
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    try {
-      await api.createL3({
-        code: value,
-        name,
-        lifecycle_status: "onboarding",
-        onboarded_at: onboarded || null,
-        ...(prefill ? { attack_techniques: [prefill.technique], log_sources: prefill.logSources } : {}),
-      });
-      onCreated(value);
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  }
-
-  return (
-    <Modal title={prefill ? t("New rule for {id}", { id: prefill.technique }) : t("New rule in {code}", { code: l2.code })} open onClose={onClose}>
-      <form className="stack" onSubmit={submit}>
-        <ErrorNote error={error ?? next.error} />
-        {prefill && (
-          <label className="field">
-            {t("L2 use case")}
-            <select
-              className="input"
-              required
-              value={l2Code}
-              onChange={(e) => {
-                setL2Code(e.target.value);
-                setCode(null);
-              }}
-            >
-              {prefill.choices.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.code} · {c.name}
-                  {c.hint ? ` (${c.hint})` : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <label className="field">
-          {t("Rule ID")}
-          <input
-            className="input mono"
-            required
-            value={value}
-            pattern="[A-Za-z]{2}-[A-Za-z0-9]{3}-([A-Za-z0-9]+-)*[0-9]{2,3}"
-            maxLength={64}
-            aria-describedby="l3-code-hint"
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-          />
-          <span id="l3-code-hint" className="small muted" style={{ fontWeight: 400 }}>
-            {t("Format {a}; extra identifiers may go before the number, e.g. {b}.", {
-              a: `${l2.code}-NN`,
-              b: `${l2.code}-WIN-AD-01`,
-            })}
-          </span>
-        </label>
-        <label className="field">
-          {t("Name")}
-          <input
-            className="input"
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={t("e.g. Detect credential dumping attempt")}
-          />
-        </label>
-        <label className="field">
-          {t("Onboarded on")}
-          <input
-            type="date"
-            className="input"
-            value={onboarded}
-            max={today()}
-            onChange={(e) => setOnboarded(e.target.value)}
-          />
-        </label>
-        {prefill && (
-          <p className="small" style={{ margin: 0 }}>
-            {t("ATT&CK technique: {id} {name}", { id: prefill.technique, name: prefill.techniqueName })}
-            {prefill.logSources.length > 0 && (
-              <>
-                <br />
-                {t("Log sources: {list}", { list: prefill.logSources.join(", ") })}
-              </>
-            )}
-          </p>
-        )}
-        <p className="muted small" style={{ margin: 0 }}>
-          {t("The rule starts in onboarding. Set metrics, data sources and status on the next page.")}
-        </p>
-        <div className="row-actions">
-          <button type="button" className="btn" onClick={onClose}>
-            {t("Cancel")}
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={!value}>
-            {t("Create rule")}
           </button>
         </div>
       </form>

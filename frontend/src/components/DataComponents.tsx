@@ -158,7 +158,7 @@ export function DataComponentsEditor({
               {t("Start from preset…")}
             </button>
           )}
-          <Link className="btn btn-sm" to={`/usecases?view=suggestions&ls=${source.id}`}>
+          <Link className="btn btn-sm" to={`/attack?tab=suggestions&ls=${source.id}`}>
             {t("Show suggestions for this source")}
           </Link>
         </div>

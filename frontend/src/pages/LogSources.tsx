@@ -12,6 +12,7 @@ import { useAuth } from "../auth";
 import { Markdown, MarkdownField } from "../components/Markdown";
 import { DataComponentsEditor, DcBar } from "../components/DataComponents";
 import { DettectImportDialog } from "../components/DettectImport";
+import { deleteRefConfirmed, RefFormDialog } from "../components/RefEditor";
 import { ErrorNote, Modal, ShowMore, useLoad, useShowMore } from "../components/ui";
 import { fmtDate } from "../lib/format";
 import { CHECK_HINT, CHECK_LABEL, STATE_CLASS, STATE_LABEL } from "../lib/logSources";
@@ -31,6 +32,7 @@ export default function LogSources() {
   const { can } = useAuth();
   const editor = can("admin", "analyst");
   const [importing, setImporting] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [version, setVersion] = useState(0);
   return (
     <>
@@ -44,10 +46,21 @@ export default function LogSources() {
             <button type="button" className="btn" onClick={() => setImporting(true)}>
               {t("Import DeTT&CT file")}
             </button>
+            <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
+              {t("+ New log source")}
+            </button>
           </div>
         )}
       </header>
       <LogSourceList key={version} mode="catalogue" />
+      {adding && (
+        <RefFormDialog
+          kind="log_source"
+          title={t("New log source")}
+          onClose={() => setAdding(false)}
+          onSaved={() => setVersion((n) => n + 1)}
+        />
+      )}
       {importing && <DettectImportDialog onClose={() => setImporting(false)} onDone={() => setVersion((n) => n + 1)} />}
     </>
   );
@@ -218,7 +231,7 @@ export function LogSourceList({ mode }: { mode: "checks" | "catalogue" }) {
                   )}
                   {x.dc_full + x.dc_partial > 0 && (
                     <div>
-                      <Link to={`/usecases?view=suggestions&ls=${x.id}`}>{t("Suggestions for this source")}</Link>
+                      <Link to={`/attack?tab=suggestions&ls=${x.id}`}>{t("Suggestions for this source")}</Link>
                     </div>
                   )}
                 </td>
@@ -266,7 +279,7 @@ export function LogSourceList({ mode }: { mode: "checks" | "catalogue" }) {
             {ready && !shown.length && (
               <tr className="row-empty">
                 <td colSpan={checks ? 6 : 6} className="muted">
-                  {all.length ? t("No log source matches the filter.") : t("The log source list is empty. Add log sources under Reference lists.")}
+                  {all.length ? t("No log source matches the filter.") : t("No log sources yet. Add one with + New log source.")}
                 </td>
               </tr>
             )}
@@ -284,6 +297,10 @@ export function LogSourceList({ mode }: { mode: "checks" | "catalogue" }) {
           editor={editor}
           onClose={() => setDetails(null)}
           onSaved={() => void rows.reload()}
+          onDeleted={() => {
+            setDetails(null);
+            void rows.reload();
+          }}
           onVerify={() => {
             setVerifying(details);
             setDetails(null);
@@ -396,14 +413,24 @@ function LogSourceDialog({
   editor,
   onClose,
   onSaved,
+  onDeleted,
   onVerify,
 }: {
   source: LogSourceStatus;
   editor: boolean;
   onClose: () => void;
   onSaved: () => void;
+  onDeleted: () => void;
   onVerify: () => void;
 }) {
+  const [renaming, setRenaming] = useState(false);
+  async function remove() {
+    try {
+      if (await deleteRefConfirmed("log_source", source)) onDeleted();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
   const history = useLoad(() => api.logSourceHistory(source.id), [source.id]);
   const [tab, setTab] = useState<"dc" | "history">("dc");
   const [owner, setOwner] = useState(source.owner);
@@ -477,6 +504,12 @@ function LogSourceDialog({
                 </span>
               )}
               <span className="grow" />
+              <button type="button" className="btn btn-sm" onClick={() => setRenaming(true)}>
+                {t("Rename")}
+              </button>
+              <button type="button" className="btn btn-sm btn-danger" onClick={() => void remove()}>
+                {t("Delete")}
+              </button>
               <button type="button" className="btn btn-sm btn-primary" onClick={onVerify}>
                 {t("Record check")}
               </button>
@@ -538,6 +571,18 @@ function LogSourceDialog({
         </ul>
         </div>
       </div>
+      {renaming && (
+        <RefFormDialog
+          kind="log_source"
+          title={t("Rename log source")}
+          item={source}
+          onClose={() => setRenaming(false)}
+          onSaved={() => {
+            onSaved();
+            onClose();
+          }}
+        />
+      )}
     </Modal>
   );
 }

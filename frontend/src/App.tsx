@@ -65,6 +65,15 @@ function LegacyRedirect({ to }: { to: string }) {
   return <Navigate to={to + query + hash} replace />;
 }
 
+/** The suggestions moved from Use cases (?view=suggestions) to ATT&CK coverage; ?ls= is kept. */
+function UseCasesRoute() {
+  const { search } = useLocation();
+  const p = new URLSearchParams(search);
+  if (p.get("view") !== "suggestions") return <UseCases />;
+  const ls = p.get("ls");
+  return <Navigate to={"/attack?tab=suggestions" + (ls ? `&ls=${encodeURIComponent(ls)}` : "")} replace />;
+}
+
 export default function App() {
   return (
     <AuthProvider>
@@ -79,7 +88,7 @@ export default function App() {
           }
         >
           <Route index element={<Dashboard />} />
-          <Route path="usecases" element={<UseCases />} />
+          <Route path="usecases" element={<UseCasesRoute />} />
           <Route path="usecases/l3/:code" element={<RuleDetail />} />
           <Route path="requests" element={<DetectionRequests />} />
           <Route path="log-sources" element={<LogSources />} />

@@ -1,14 +1,22 @@
 import { useMemo, useState, type CSSProperties, type FormEvent } from "react";
-import { Link } from "react-router-dom";
-import { api, ApiError, type RefItem, type RefKind } from "../api";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { api, type RefItem, type RefKind } from "../api";
 import { useAuth } from "../auth";
-import { confirmDialog, ErrorNote, useLoad } from "../components/ui";
+import { ErrorNote, useLoad } from "../components/ui";
+import { deleteRefConfirmed } from "../components/RefEditor";
 import { codeList, REF_KINDS, refHref } from "../lib/format";
 import { t } from "../i18n";
 
+/** Log sources have their own page under Build; the other lists stay here. */
+const KINDS = REF_KINDS.filter((k) => k.kind !== "log_source");
+
 export default function References() {
-  const [kind, setKind] = useState<RefKind>("log_source");
-  const info = REF_KINDS.find((k) => k.kind === kind)!;
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("kind");
+  const kind = (KINDS.find((k) => k.kind === asked) ?? KINDS[0]).kind as RefKind;
+  const setKind = (k: RefKind) => setParams({ kind: k }, { replace: true });
+  if (asked === "log_source") return <Navigate to="/log-sources" replace />;
+  const info = KINDS.find((k) => k.kind === kind)!;
   return (
     <>
       <header className="page-header">
@@ -20,7 +28,7 @@ export default function References() {
         </div>
       </header>
       <div role="tablist" aria-label={t("Lists")} className="tabs">
-        {REF_KINDS.map((k) => (
+        {KINDS.map((k) => (
           <button
             key={k.kind}
             type="button"
@@ -34,7 +42,7 @@ export default function References() {
         ))}
       </div>
       <p className="muted" style={{ margin: 0 }}>
-        {info.hint}
+        {info.hint} {t("Log sources are kept under")} <Link to="/log-sources">{t("Build › Log sources")}</Link>.
       </p>
       <RefList key={kind} kind={kind} />
     </>
@@ -125,56 +133,13 @@ function RefList({ kind }: { kind: RefKind }) {
     }
   };
 
-  /** Delete an entry. One that is still in use is only removed after the list of use cases was
-   *  shown and confirmed. */
   async function remove(item: RefItem) {
     setError(null);
-    const sure = await confirmDialog(t('Delete "{name}"?', { name: item.name }), {
-      title: t("Delete entry"),
-      confirmLabel: t("Delete"),
-      danger: true,
-    });
-    if (!sure) return;
     try {
-      await api.deleteRef(kind, item.id);
+      if (await deleteRefConfirmed(kind, item)) await list.reload();
     } catch (e) {
-      const data = e instanceof ApiError && e.status === 409 ? (e.data as { used_by?: string[]; used_by_systems?: string[] }) : null;
-      const used = data?.used_by ?? null;
-      const systems = data?.used_by_systems ?? [];
-      if (!used) {
-        setError((e as Error).message);
-        return;
-      }
-      const ok = await confirmDialog(
-        t('"{name}" is used by {n} use cases or rules. Deleting it removes it from all of them.', {
-          name: item.name,
-          n: used.length,
-        }),
-        {
-          title: t("Entry is in use"),
-          confirmLabel: t("Delete and remove everywhere"),
-          danger: true,
-          body: (
-            <>
-              <ul className="confirm-list mono">
-                {used.map((c) => (
-                  <li key={c}>{c}</li>
-                ))}
-              </ul>
-              {systems.length > 0 && (
-                <p className="small">
-                  {t("Interviews of these systems list it on a component: {list}", { list: systems.join(", ") })}
-                </p>
-              )}
-            </>
-          ),
-        },
-      );
-      if (!ok) return;
-      await run(() => api.deleteRef(kind, item.id, true));
-      return;
+      setError((e as Error).message);
     }
-    await list.reload();
   }
 
   async function add(e: FormEvent) {

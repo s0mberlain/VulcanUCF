@@ -1,9 +1,10 @@
 import { Fragment, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, REQUEST_STATUSES, type OverviewRequest, type RequestStatus } from "../api";
 import { useAuth } from "../auth";
 import { isTodo, StatusChip, StatusDetails, StatusDialog, statusLabel } from "../components/RequestStatus";
 import { Markdown } from "../components/Markdown";
+import { NewL3Dialog, type L3Prefill } from "../components/NewRuleDialog";
 import { ErrorNote, ShowMore, useLoad, useShowMore } from "../components/ui";
 import { fmtTime } from "../lib/format";
 import { threatLabel } from "../lib/stride";
@@ -25,6 +26,23 @@ export default function DetectionRequests() {
   const [params, setParams] = useSearchParams();
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<OverviewRequest | null>(null);
+  const navigate = useNavigate();
+  const [prefill, setPrefill] = useState<L3Prefill | null>(null);
+  const [ruleError, setRuleError] = useState<string | null>(null);
+  /** "Create rule" on a request: the new rule form with the request title; any L2 use case. */
+  async function createRule(r: OverviewRequest) {
+    setRuleError(null);
+    try {
+      const l2s = await api.l2s();
+      setPrefill({
+        name: r.title,
+        logSources: [],
+        choices: l2s.map((x) => ({ code: x.code, name: x.name, hint: "" })),
+      });
+    } catch (e) {
+      setRuleError((e as Error).message);
+    }
+  }
   // rows changed here stay in the list until the filters change or the page is loaded again
   const [changed, setChanged] = useState<Set<string>>(new Set());
 
@@ -131,14 +149,14 @@ export default function DetectionRequests() {
           </div>
         </div>
       </header>
-      <ErrorNote error={list.error} />
+      <ErrorNote error={list.error ?? ruleError} />
       {systemUnknown && <div className="note-box">{t("The system from the link was not found. All systems are shown.")}</div>}
 
       {list.data && !all.length ? (
         <section className="card empty-flat">
           <p className="muted">{t("There are no detection requests yet. They are created in the threat modelling interview of a system.")}</p>
-          <Link className="btn" to="/systems">
-            {t("Threat modelling")}
+          <Link className="btn btn-primary" to="/systems">
+            {t("Start an interview")}
           </Link>
         </section>
       ) : (
@@ -260,6 +278,11 @@ export default function DetectionRequests() {
                                 <StatusDetails r={r} />
                                 {editor && !r.archived && (
                                   <div className="row-actions start">
+                                    {todo && (
+                                      <button type="button" className="btn btn-sm btn-primary" onClick={() => void createRule(r)}>
+                                        {t("Create rule")}
+                                      </button>
+                                    )}
                                     <button type="button" className="btn btn-sm" onClick={() => setEditing(r)}>
                                       {t("Change status")}
                                     </button>
@@ -288,6 +311,9 @@ export default function DetectionRequests() {
         </>
       )}
 
+      {prefill && (
+        <NewL3Dialog prefill={prefill} onClose={() => setPrefill(null)} onCreated={(code) => navigate(`/usecases/l3/${code}`)} />
+      )}
       {editing && (
         <StatusDialog
           systemId={editing.system_id}

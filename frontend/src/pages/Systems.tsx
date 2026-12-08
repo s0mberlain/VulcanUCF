@@ -334,7 +334,7 @@ export default function Systems() {
                 {head("criticality", t("Criticality"), true)}
                 {head("linked", t("Linked L2"), true)}
                 {head("coverage", t("Detection coverage"), true)}
-                {head("gaps", t("Gaps"), true)}
+                {head("gaps", t("Uncovered threats"), true)}
                 {head("last_interview", t("Last interview"))}
                 {head("state", t("Interview status"))}
               </tr>
@@ -357,7 +357,7 @@ export default function Systems() {
                     {s.linked ? <Link to={`/usecases?sys=${s.id}&view=table`}>{s.linked}</Link> : <span className="muted">0</span>}
                   </td>
                   <td className="num" data-label={t("Detection coverage")}>{pct(s.coverage)}</td>
-                  <td className="num" data-label={t("Gaps")}>{s.gaps ? <span className="count-gap">{s.gaps}</span> : <span className="muted">0</span>}</td>
+                  <td className="num" data-label={t("Uncovered threats")}>{s.gaps ? <span className="count-gap">{s.gaps}</span> : <span className="muted">0</span>}</td>
                   <td data-label={t("Last interview")}>{fmtDate(s.last_interview)}</td>
                   <td data-label={t("Interview status")}>
                     <StatePill state={s.state} />

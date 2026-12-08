@@ -14,7 +14,7 @@ import { LEVEL_LABEL } from "./DataComponents";
 import { ErrorNote, Modal, ShowMore, useLoad, useShowMore } from "./ui";
 import { fmtDate } from "../lib/format";
 import { attackUrl } from "../lib/attack";
-import type { L3Prefill } from "../pages/UseCases";
+import type { L3Prefill } from "./NewRuleDialog";
 import { t } from "../i18n";
 
 const PLATFORM_KEY = "magma.suggestions.platforms";
@@ -54,6 +54,8 @@ export default function Suggestions({
   logSource,
   onLogSource,
   editor,
+  mode,
+  onMode: setMode,
   onCreate,
 }: {
   l2s: L2[];
@@ -62,12 +64,14 @@ export default function Suggestions({
   logSource: number | null;
   onLogSource: (id: number | null) => void;
   editor: boolean;
+  /** suggestions, or the coverage gaps (high-priority techniques without a use case) */
+  mode: "suggestions" | "gaps";
+  onMode: (m: "suggestions" | "gaps") => void;
   onCreate: (p: L3Prefill) => void;
 }) {
   const { can } = useAuth();
   const [plats, setPlats] = useState<string[] | null>(storedPlatforms);
   const res = useLoad(() => api.suggestions(plats ?? [], logSource), [JSON.stringify(plats), logSource]);
-  const [mode, setMode] = useState<"suggestions" | "gaps">("suggestions");
   const [driver, setDriver] = useState("any");
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<SuggestionFilter>("all");
@@ -188,19 +192,6 @@ export default function Suggestions({
       <ErrorNote error={res.error} />
       <section className="card stack-sm" aria-label={t("Suggestion filters")}>
         <div className="sg-head">
-          <div className="segmented" role="radiogroup" aria-label={t("Show")}>
-            {(
-              [
-                ["suggestions", t("Suggestions")],
-                ["gaps", t("Gaps")],
-              ] as const
-            ).map(([k, label]) => (
-              <label key={k} className={"segment" + (mode === k ? " is-on" : "")}>
-                <input type="radio" name="sg-mode" checked={mode === k} onChange={() => setMode(k)} />
-                {label}
-              </label>
-            ))}
-          </div>
           <span className="small muted grow">
             {mode === "suggestions"
               ? t("Techniques your log sources can see, ranked by data component coverage, risk level and threat driver boost.")
@@ -375,7 +366,7 @@ export default function Suggestions({
             aria-pressed={mode === "gaps"}
             onClick={() => setMode("gaps")}
           >
-            <span className="kpi-label">{t("Priority gaps")}</span>
+            <span className="kpi-label">{t("Coverage gaps")}</span>
             <span className="kpi-value">{gaps.length}</span>
             <span className="kpi-sub">
               {t("Risk {n} or more (after driver boost) without a use case", { n: GAP_PRIORITY })}
@@ -682,7 +673,7 @@ function SnoozeDialog({ s, onClose, onSaved }: { s: Suggestion; onClose: () => v
         <ErrorNote error={error} />
         <p className="muted small" style={{ margin: 0 }}>
           {t(
-            "{name} is hidden from the suggestions for everyone until the date, or for good when not applicable. It stays visible under Gaps, marked as snoozed, and can be woken at any time.",
+            "{name} is hidden from the suggestions for everyone until the date, or for good when not applicable. It stays visible under Coverage gaps, marked as snoozed, and can be woken at any time.",
             { name: s.parent_name ? `${s.parent_name}: ${s.name}` : s.name },
           )}
         </p>
@@ -970,7 +961,7 @@ function Gaps({
     return [...agg.values()].sort((a, b) => b.techs.size - a.techs.size).slice(0, 4);
   }, [gaps]);
 
-  if (!gaps.length) return <div className="card empty-flat muted">{t("No priority gaps for this filter.")}</div>;
+  if (!gaps.length) return <div className="card empty-flat muted">{t("No coverage gaps for this filter.")}</div>;
   return (
     <>
       {top.length > 0 && (
