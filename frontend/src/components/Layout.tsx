@@ -1,8 +1,8 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
-import { api, changeCount, type Role } from "../api";
+import type { Role } from "../api";
 import { ROLE_LABEL, useAuth } from "../auth";
-import { isOverdue } from "../lib/verification";
+import { useWork, workCounts } from "../lib/work";
 import { NAV_GROUPS, NAV_ITEMS, SETTINGS_ITEM, SETTINGS_SECTIONS, type NavItem } from "../nav";
 import LanguageSelect from "./LanguageSelect";
 import Logo from "./Logo";
@@ -27,8 +27,6 @@ function belongs(item: NavItem, path: string): boolean {
   if (item.path === "/") return path === "/";
   return [item.path, ...(item.also ?? [])].some((p) => path === p || path.startsWith(p + "/"));
 }
-
-const COUNTS_MAX_AGE = 5 * 60 * 1000;
 
 export default function Layout() {
   const { user, logout, can } = useAuth();
@@ -66,44 +64,23 @@ export default function Layout() {
   const allowed = (item: { roles?: Role[] }) =>
     user?.role === "red_team" ? !!item.roles?.includes("red_team") : !item.roles || can(...item.roles);
   const visible = NAV_ITEMS.filter(allowed);
-  // open work shown next to the entries that lead to it
-  const [counts, setCounts] = useState({ requests: 0, overdue: 0, tasks: 0 });
-  // reloaded after a change was saved, or when they are older than five minutes
-  const countsFrom = useRef<{ user: string; changes: number; at: number } | null>(null);
-  useEffect(() => {
-    if (!user || user.role === "red_team") return;
-    const last = countsFrom.current;
-    if (last && last.user === user.username && last.changes === changeCount() && Date.now() - last.at < COUNTS_MAX_AGE) return;
-    const from = { user: user.username, changes: changeCount(), at: Date.now() };
-    countsFrom.current = from;
-    Promise.all([api.detectionRequests(), api.due(30), api.tasks({ assignee: user.username })])
-      .then(([r, d, tk]) => {
-        if (countsFrom.current !== from) return; // a newer load is on its way
-        setCounts({
-          requests: r.requests.filter((x) => !x.archived && (x.status === "open" || x.status === "in_progress")).length,
-          overdue: d.filter(isOverdue).length,
-          tasks: tk.length,
-        });
-      })
-      .catch(() => {
-        if (countsFrom.current === from) countsFrom.current = null; // try again on the next page
-      });
-  }, [user?.username, path]);
+  // open work shown next to the entries that lead to it; reloaded after a change was saved
+  const counts = workCounts(useWork(user, path));
   const countOf = (item: NavItem): { n: number; text: string } | null => {
     const n =
       item.path === "/requests"
         ? counts.requests
         : item.path === "/verification/due"
           ? counts.overdue
-          : item.path === "/tasks"
-            ? counts.tasks
+          : item.path === "/my-work"
+            ? counts.mine
             : 0;
     if (!n) return null;
     const text =
       item.path === "/verification/due"
         ? t("{n} overdue", { n })
-        : item.path === "/tasks"
-          ? t("{n} assigned to you", { n })
+        : item.path === "/my-work"
+          ? t("{n} for you", { n })
           : t("{n} open", { n });
     return { n, text };
   };

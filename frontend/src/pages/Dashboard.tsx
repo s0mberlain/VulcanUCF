@@ -122,14 +122,14 @@ function Attention({
   ready: boolean;
 }) {
   const items = [
-    { n: overdue, label: t("rules never verified or overdue"), to: "/verification/due", action: t("Verify") },
+    { n: overdue, label: t("rules never verified or overdue"), to: "/verification/due?f=overdue", action: t("Show checks") },
     { n: requests, label: t("open or in-progress detection requests"), to: "/requests", action: t("Show requests") },
     { n: gaps, label: t("uncovered threats in systems"), to: "/systems", action: t("Show systems") },
     { n: interviews, label: t("interviews due"), to: "/systems?due=1", action: t("Show systems") },
     { n: testGaps, label: t("open findings from tests"), to: "/verification/findings", action: t("Show findings") },
     { n: logSources, label: t("log sources overdue or with failed checks"), to: "/verification/due?tab=log-sources", action: t("Show log sources") },
     { n: tasksLate, label: t("tasks past their due date"), to: "/tasks?overdue=1", action: t("Show tasks") },
-    { n: tasksMine, label: t("open tasks assigned to you"), to: "/tasks?assignee=me", action: t("Show tasks") },
+    { n: tasksMine, label: t("open tasks assigned to you"), to: "/my-work?type=task", action: t("Show my work") },
   ].filter((x) => x.n);
   return (
     <section className="card stack-sm attention" aria-labelledby="needh">
@@ -156,7 +156,6 @@ function Attention({
 }
 
 export default function Dashboard() {
-  const { can } = useAuth();
   const scores = useLoad<Scores>(() => api.scores());
   const due = useLoad<DueRule[]>(() => api.due(30));
   const commits = useLoad<RecentCommit[]>(() => api.recentCommits(5));
@@ -176,7 +175,7 @@ export default function Dashboard() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("Dashboard")}</h1>
+          <h1>{t("Home")}</h1>
           <div className="subtitle">
             {t("Workspace: Default SOC")}
             {s &&
@@ -187,11 +186,9 @@ export default function Dashboard() {
           <a className="btn" href="/api/report.pdf" download>
             {t("Download PDF report")}
           </a>
-          {can("admin", "analyst") && (
-            <Link className="btn btn-primary" to="/usecases">
-              {t("Edit use cases")}
-            </Link>
-          )}
+          <Link className="btn" to="/my-work">
+            {t("My work")}
+          </Link>
         </div>
       </header>
 
