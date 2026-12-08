@@ -52,7 +52,7 @@ export default function QuickTests() {
               </button>
             ))}
             <button type="button" className={"filter-chip" + (gapsOnly ? " active" : "")} aria-pressed={gapsOnly} onClick={() => setGapsOnly((x) => !x)}>
-              {t("Open gaps")}
+              {t("Open findings")}
             </button>
           </div>
           <label className="sr-only" htmlFor="qt-tech">{t("ATT&CK technique")}</label>

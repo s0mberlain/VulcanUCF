@@ -67,7 +67,7 @@ export default function Gaps() {
       </div>
       {gaps.data && !groups.length && (
         <div className="card">
-          <p className="muted">{t("No open gaps. Tests that log or miss an attack show up here.")}</p>
+          <p className="muted">{t("No open findings. Tests that log or miss an attack show up here.")}</p>
         </div>
       )}
       <div className="test-list">

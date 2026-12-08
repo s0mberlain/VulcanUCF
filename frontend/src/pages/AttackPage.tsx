@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, type AttackCoverage, type AttackTech, type RemapResult } from "../api";
 import { useAuth } from "../auth";
 import { ErrorNote, Modal, useLoad } from "../components/ui";
+import Suggestions from "../components/Suggestions";
+import { NewL3Dialog, type L3Prefill } from "../components/NewRuleDialog";
 import { attackUrl } from "../lib/attack";
 import { pct } from "../lib/format";
 import { t } from "../i18n";
@@ -26,7 +28,96 @@ function level(tt: AttackTech): string {
   return `w${i}`;
 }
 
+type Tab = "matrix" | "suggestions" | "gaps";
+const TABS: [Tab, string][] = [
+  ["matrix", t("Matrix")],
+  ["suggestions", t("Suggestions")],
+  ["gaps", t("Coverage gaps")],
+];
+
+/** Plan › ATT&CK coverage: the matrix, the use case suggestions and the coverage gaps (?tab=). */
 export default function AttackPage() {
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("tab");
+  const tab: Tab = asked === "suggestions" || asked === "gaps" ? asked : "matrix";
+  /** Switch tab; the log source filter (?ls=) only applies to the suggestion tabs. */
+  const setTab = (next: Tab) => {
+    const p = new URLSearchParams(params);
+    if (next === "matrix") p.delete("tab");
+    else p.set("tab", next);
+    p.delete("t");
+    if (next === "matrix") p.delete("ls");
+    setParams(p, { replace: true });
+  };
+  return (
+    <>
+      <header className="page-header">
+        <div>
+          <h1>{t("ATT&CK coverage")}</h1>
+          <div className="subtitle">
+            {t("Which ATT&CK techniques your rules detect, and which ones to tackle next.")}
+          </div>
+        </div>
+      </header>
+      <div role="tablist" aria-label={t("View")} className="tabs">
+        {TABS.map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            role="tab"
+            aria-selected={tab === k}
+            className={"tab" + (tab === k ? " active" : "")}
+            onClick={() => setTab(k)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === "matrix" ? <AttackMatrix /> : <SuggestionsTab mode={tab === "gaps" ? "gaps" : "suggestions"} onMode={(m) => setTab(m)} />}
+    </>
+  );
+}
+
+/** Suggestions and coverage gaps, with the new rule form they open. */
+function SuggestionsTab({ mode, onMode }: { mode: "suggestions" | "gaps"; onMode: (m: "suggestions" | "gaps") => void }) {
+  const { can } = useAuth();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const [prefill, setPrefill] = useState<L3Prefill | null>(null);
+  const data = useLoad(async () => {
+    const [l2s, drivers, sources] = await Promise.all([api.l2s(), api.drivers(), api.compliance()]);
+    return { l2s, drivers, sources };
+  });
+  const setLs = (id: number | null) => {
+    const p = new URLSearchParams(params);
+    if (id) p.set("ls", String(id));
+    else p.delete("ls");
+    setParams(p, { replace: true });
+  };
+  return (
+    <>
+      <ErrorNote error={data.error} />
+      {data.data && (
+        <Suggestions
+          l2s={data.data.l2s}
+          drivers={data.data.drivers}
+          sources={data.data.sources}
+          logSource={Number(params.get("ls")) || null}
+          onLogSource={setLs}
+          editor={can("admin", "analyst")}
+          mode={mode}
+          onMode={onMode}
+          onCreate={setPrefill}
+        />
+      )}
+      {prefill && (
+        <NewL3Dialog prefill={prefill} onClose={() => setPrefill(null)} onCreated={(code) => navigate(`/usecases/l3/${code}`)} />
+      )}
+    </>
+  );
+}
+
+function AttackMatrix() {
   const { can } = useAuth();
   const cov = useLoad<AttackCoverage>(() => api.attackCoverage());
   const [sel, setSel] = useState<AttackTech | null>(null);
@@ -65,20 +156,15 @@ export default function AttackPage() {
 
   return (
     <>
-      <header className="page-header">
-        <div>
-          <h1>{t("ATT&CK coverage")}</h1>
-          <div className="subtitle">
-            {t("MITRE ATT&CK Enterprise")} {c ? t("(data {v})", { v: c.version }) : ""}{" "}
-            {t("· colour = best weight of an operational rule for the technique")}
-          </div>
-        </div>
-        <div className="row-actions">
-          <a className="btn" href="/api/attack/navigator.json" download>
-            {t("Download Navigator layer")}
-          </a>
-        </div>
-      </header>
+      <div className="tab-toolbar">
+        <span className="small muted grow">
+          {t("MITRE ATT&CK Enterprise")} {c ? t("(data {v})", { v: c.version }) : ""}{" "}
+          {t("· colour = best weight of an operational rule for the technique")}
+        </span>
+        <a className="btn btn-sm" href="/api/attack/navigator.json" download>
+          {t("Download Navigator layer")}
+        </a>
+      </div>
       <ErrorNote error={cov.error} />
 
       {c && c.outdated.length > 0 && (

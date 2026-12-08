@@ -137,8 +137,9 @@ risk, drivers, ATT&CK technique, system …). Admins and analysts create, edit a
   intake, configuration, filtering and responsibilities, by default every 180 days (admin setting,
   per log source override). Overdue or failed log sources are flagged on the rules that use them.
 
-**Reference lists** (*Settings → Reference lists*) hold the threat actors (assigned to L2), log
-sources, detection technologies and scopes (assigned to L3). Each entry shows where it is used,
+**Reference lists** (*Settings → Reference lists*) hold the threat actors (assigned to L2),
+detection technologies and scopes (assigned to L3). Log sources are kept under *Build → Log
+sources*. Each entry shows where it is used,
 and the rule page links to the other rules that use the same entries.
 
 ### Rules and JSON configurations

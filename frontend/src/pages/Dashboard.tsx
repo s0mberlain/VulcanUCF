@@ -124,7 +124,7 @@ function Attention({
   const items = [
     { n: overdue, label: t("rules never verified or overdue"), to: "/verification/due", action: t("Verify") },
     { n: requests, label: t("open or in-progress detection requests"), to: "/requests", action: t("Show requests") },
-    { n: gaps, label: t("gaps in systems"), to: "/systems", action: t("Show systems") },
+    { n: gaps, label: t("uncovered threats in systems"), to: "/systems", action: t("Show systems") },
     { n: interviews, label: t("interviews due"), to: "/systems?due=1", action: t("Show systems") },
     { n: testGaps, label: t("open findings from tests"), to: "/verification/findings", action: t("Show findings") },
     { n: logSources, label: t("log sources overdue or with failed checks"), to: "/verification/due?tab=log-sources", action: t("Show log sources") },
