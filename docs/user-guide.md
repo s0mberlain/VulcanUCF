@@ -17,6 +17,7 @@ All screenshots use generated demo data with made-up names.
    - [Reference lists](#reference-lists)
    - [Business and compliance drivers](#business-and-compliance-drivers)
    - [Roles](#roles)
+   - [Glossary](#glossary)
 2. [Finding your way around](#2-finding-your-way-around)
 3. [Use cases and rules](#3-use-cases-and-rules)
    - [Browse and filter the catalogue](#browse-and-filter-the-catalogue)
@@ -170,6 +171,20 @@ Drivers are linked to L2 use cases. The L3 rules and the L1 of that L2 inherit t
 rules counts as 0. A driver without any linked use case is a *gap*; one below 30 % has *low
 coverage*.
 
+### Glossary
+
+Some words sound alike but mean different things:
+
+| Term | Meaning |
+|---|---|
+| **Check** | Recording by hand that a rule or log source still works (*Record check*). Due again after its interval |
+| **Test** | A purple team test: the red team runs an attack, the blue team records whether it was detected. A successful test also counts as a check |
+| **Due checks** | Rules and log sources whose check failed, is overdue or is due soon (*Verify → Due checks*) |
+| **Findings** | Tests where the attack was only logged or not detected (*Verify → Findings*) |
+| **Coverage gaps** | High-risk ATT&CK techniques without a use case (*Plan → ATT&CK coverage*) |
+| **Driver gaps** | Business or compliance drivers without a linked use case (*Plan → Priorities*) |
+| **Uncovered threats** | Threats of a system from the interview that no use case addresses (*Plan → Threat modelling*) |
+
 ### Roles
 
 | Role | Can |
@@ -194,7 +209,7 @@ the result.
 | **Plan** | Threat modelling, Priorities, ATT&CK coverage (Matrix, Suggestions, Coverage gaps) |
 | **Build** | Use cases, Detection requests, Log sources |
 | **Verify** | Due checks (rules and log sources), Campaigns (with the tabs Quick tests and Test library), Findings |
-| **Measure** | Output metrics, History & trends |
+| **Measure** | Output metrics, History & trends, Reports & exports |
 | **Settings** *(bottom)* | One page with sections: SIEM name of rules, MITRE ATT&CK data, verification intervals, evidence storage, Business drivers, STRIDE mapping, Reference lists, Import / Export, Integrations, Users, Single sign-on, Audit log. Each role sees only the sections it may open |
 
 If the window is lower than the menu, the menu scrolls and keeps the current page in view.
@@ -826,13 +841,15 @@ most false positives: tuning those first cuts the most noise.
 There are four ways to fill them:
 
 1. **By hand**: in the *Output metrics* table of a rule page, click **Add** or **Edit** for a month.
-2. **CSV import**: on *Output metrics*, upload a file with the columns `rule, period, alerts,
+2. **CSV import**: under *Settings → Import / Export* (or **Import incidents or figures** on
+   *Output metrics*), upload a file with the columns `rule, period, alerts,
    incidents, false_positives, false_negatives, note` (period `YYYY-MM`, comma or semicolon
    separated). Click **Check** first: a file with any error imports nothing. Existing months are
-   overwritten. **Export CSV** downloads the current numbers in the same format.
+   overwritten. **Export CSV** on *Output metrics* or under *Measure → Reports & exports* downloads
+   the current numbers in the same format.
 3. **Incident export from Microsoft Sentinel or Defender XDR**:
    1. Export the incident list (one row per incident) as CSV.
-   2. In **Import incident export**, choose the file and click **Check and preview**.
+   2. Under *Settings → Import / Export*, in **Import incident export**, choose the file and click **Check and preview**.
    3. Review the preview: incidents in the file, matched to a use case, new or changed months
       (before → after) and ignored incidents.
    4. Click **Apply to … months**.
@@ -885,7 +902,11 @@ version in use is shown on the suggestions page.
   removed.
 - The **Change log** lists all status changes, filterable by change driver.
 
-**Download PDF report** on the dashboard creates a management report: key figures, the SOC score
+**Measure → Reports & exports** collects every download: the PDF management report, the Excel
+and JSON exports, the ATT&CK Navigator layer, the output metrics CSV and a pointer to the interview
+reports of each system. Imports are under *Settings → Import / Export*.
+
+**Download PDF report** (also on Home) creates a management report: key figures, the SOC score
 trend, detection per L1, top priorities, driver coverage, ATT&CK coverage per tactic, the
 noisiest rules and overdue verifications.
 
@@ -894,7 +915,7 @@ noisiest rules and overdue verifications.
 ## 10. Import, export and git
 
 **Settings → Import / Export** exchanges the catalogue with the classic **MaGMa UCF Tool** Excel
-workbook:
+workbook. Downloads are under **Measure → Reports & exports**:
 
 - **Download Excel (.xlsx)** writes the classic layout (L1 UC, L2 UC, L3 UC, Drivers, References)
   with its formulas, plus extra columns for fields only the app has.
@@ -937,7 +958,7 @@ analysts too (auditors read only).
 | **Reference lists** | Threat actors, detection technologies and scopes (analysts too); log sources are under *Build → Log sources* |
 | **Business drivers** | Business drivers, compliance sources and requirements (analysts too) |
 | **Integrations** | **API tokens** for the SIEM (*SIEM push only*, *Read only* or both), the SIEM rule inventory, SIEM rules without a use case (with suggestions by ATT&CK technique) and rules disabled in the SIEM but operational in the app |
-| **Import / Export** | Replace imports, git sync and, where enabled, loading demo data |
+| **Import / Export** | Excel import (replace: admin only), DeTT&CT import, incident export and output metrics CSV, git sync and, where enabled, loading demo data |
 
 **Single sign-on.** Set it up under *Settings → Single sign-on* in four steps:
 

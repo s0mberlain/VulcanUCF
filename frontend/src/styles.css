@@ -1850,3 +1850,9 @@ a.tech-link:hover, a.tech-link:focus-visible { text-decoration: underline; }
 .split-btn > .btn { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .split-btn > .split-more > summary { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 0; padding: 0 10px; height: 100%; }
 .split-btn > .split-more > summary::after { margin-left: 0; }
+
+/* Measure › Reports & exports */
+.report-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.report-card { display: flex; flex-direction: column; }
+.report-card h2 { font-size: 1rem; margin: 0; }
+.report-card p { margin: 0; flex: 1; }
