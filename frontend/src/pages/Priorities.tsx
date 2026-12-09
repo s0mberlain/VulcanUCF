@@ -105,7 +105,7 @@ export default function Priorities() {
                     <span className={`risk risk-${lvl}`}>{lvl}</span>
                     <div className="bar">
                       <div
-                        className="bar-accent"
+                        className="bar-gap"
                         style={{ width: `${b.rules ? (b.below_target / b.rules) * 100 : 0}%` }}
                       />
                     </div>

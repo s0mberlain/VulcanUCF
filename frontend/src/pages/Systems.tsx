@@ -294,7 +294,7 @@ export default function Systems() {
       </header>
       <ErrorNote error={list.error} />
 
-      <section className="card uc-filters" aria-label={t("Filter systems")}>
+      <section className="toolbar uc-filters" aria-label={t("Filter systems")}>
         <label className="sr-only" htmlFor="sys-q">
           {t("Search by name or owner")}
         </label>

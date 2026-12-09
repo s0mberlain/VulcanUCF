@@ -21,15 +21,50 @@ export function asUtc(iso: string): string {
 export function fmtDate(iso: string | null | undefined): string {
   if (!iso) return "–";
   const d = new Date(iso.length === 10 ? iso + "T00:00:00" : asUtc(iso));
-  return Number.isNaN(d.getTime()) ? iso : DATE_FMT.format(d);
+  return Number.isNaN(d.getTime()) ? iso : DATE_FMT.format(d).replace(/\bSept\b/, "Sep");
+}
+
+// One clock for the whole app: 24 hours, the interface language's conventions, never the browser default
+const CLOCK_FMT = new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const CLOCK_SEC_FMT = new Intl.DateTimeFormat(locale(), {
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23",
+  timeZoneName: "short",
+});
+const NUM_FMT = new Intl.NumberFormat(locale());
+
+/** Time of day, e.g. "09:05". Accepts an ISO string from the server or a Date. */
+export function fmtClock(at: string | Date): string {
+  const d = typeof at === "string" ? new Date(asUtc(at)) : at;
+  return Number.isNaN(d.getTime()) ? "–" : CLOCK_FMT.format(d);
 }
 
 /** Date and time, e.g. "14 Nov 2026 09:05"; null → "never". */
 export function fmtTime(iso: string | null | undefined): string {
   if (!iso) return t("never");
-  const d = new Date(asUtc(iso));
-  return `${fmtDate(iso)} ${d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}`;
+  return `${fmtDate(iso)} ${fmtClock(iso)}`;
 }
+
+/** Exact moment for records an auditor reads, e.g. "14 Nov 2026 09:05:12 CET"; null → "never". */
+export function fmtStamp(iso: string | null | undefined): string {
+  if (!iso) return t("never");
+  const d = new Date(asUtc(iso));
+  return Number.isNaN(d.getTime()) ? iso : `${fmtDate(iso)} ${CLOCK_SEC_FMT.format(d)}`;
+}
+
+/** Whole numbers with the interface language's grouping, e.g. "38,412". */
+export function fmtNum(v: number | null | undefined): string {
+  return v === null || v === undefined ? "–" : NUM_FMT.format(v);
+}
+
+/** Month labels for charts, in the interface language. */
+/** Month labels for chart axes. English (GB) writes "Sept"; every other month has three letters, so it does too. */
+export const fmtMonth = (opts: Intl.DateTimeFormatOptions) => {
+  const f = new Intl.DateTimeFormat(locale(), opts);
+  return { format: (d: Date | number) => f.format(d).replace(/\bSept\b/, "Sep") };
+};
 
 export function today(): string {
   const d = new Date();

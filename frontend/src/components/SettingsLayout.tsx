@@ -16,7 +16,7 @@ export default function SettingsLayout() {
   );
   return (
     <div className="hub-layout">
-      <nav className="card hub-nav" aria-label={t("Settings")}>
+      <nav className="hub-nav" aria-label={t("Settings")}>
         <span className="hub-nav-title">{t("Settings")}</span>
         {groups.map((g) => (
           <div key={g.label} className="hub-nav-group" role="group" aria-label={g.label}>

@@ -1,8 +1,17 @@
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type InputHTMLAttributes,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import { Link, useBlocker } from "react-router-dom";
 import { isLeavingSession, type Lifecycle } from "../api";
-import { STATUS_LABEL } from "../lib/format";
+import { fmtClock, fmtDate, STATUS_LABEL } from "../lib/format";
 import { t } from "../i18n";
 
 /** Load data on mount and when deps change; `reload` refetches. */
@@ -142,13 +151,30 @@ export function Modal({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
+  // the element that opened the dialog gets the focus back when it closes, also when it unmounts
+  const opener = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    return () => {
+      const el = opener.current;
+      requestAnimationFrame(() => {
+        if (el?.isConnected && document.activeElement === document.body) el.focus();
+      });
+    };
+  }, [open]);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
     if (open && !d.open) {
       d.showModal();
-      // the first field gets the focus, not the close button
-      d.querySelector<HTMLElement>("input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled])")?.focus();
+      // the first field gets the focus, not the close button; a dialog without fields focuses the
+      // button marked data-autofocus (in a destructive confirm that is Cancel, never the action)
+      (
+        d.querySelector<HTMLElement>(
+          "input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled])",
+        ) ?? d.querySelector<HTMLElement>("[data-autofocus]")
+      )?.focus();
     }
     if (!open && d.open) d.close();
   }, [open]);
@@ -540,13 +566,13 @@ export function ConfirmHost() {
         <p className="confirm-text">{pending.message}</p>
         {pending.body}
         <div className="row-actions">
-          <button type="button" className="btn" onClick={() => answer(false)}>
+          <button type="button" className="btn" data-autofocus={pending.danger ? "" : undefined} onClick={() => answer(false)}>
             {pending.cancelLabel ?? t("Cancel")}
           </button>
           <button
             type="button"
-            className={"btn " + (pending.danger ? "btn-danger-solid" : "btn-primary")}
-            autoFocus
+            className={"btn " + (pending.danger ? "btn-danger" : "btn-primary")}
+            data-autofocus={pending.danger ? undefined : ""}
             onClick={() => answer(true)}
           >
             {pending.confirmLabel ?? t("Continue")}
@@ -663,7 +689,7 @@ export function DraftRestoreBanner({ at, onRestore, onDiscard }: { at: number; o
     <div className="note-box draft-restore" role="status">
       <span>
         {t("Unsaved changes from {time} were kept when your session ended.", {
-          time: new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          time: fmtClock(new Date(at)),
         })}
       </span>
       <span className="grow" />
@@ -674,5 +700,24 @@ export function DraftRestoreBanner({ at, onRestore, onDiscard }: { at: number; o
         {t("Discard")}
       </button>
     </div>
+  );
+}
+
+/**
+ * A date field. The browser draws the field in its own order (mm/dd/yyyy in an English browser),
+ * so the chosen date is repeated underneath in the app's own format: no one has to guess whether
+ * 09/02 is September or February.
+ */
+export function DateInput(props: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
+  const v = typeof props.value === "string" ? props.value : "";
+  return (
+    <>
+      <input {...props} type="date" />
+      {v && (
+        <span className="date-echo" aria-hidden="true">
+          {fmtDate(v)}
+        </span>
+      )}
+    </>
   );
 }

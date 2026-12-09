@@ -35,6 +35,8 @@ import {
   StatusPill,
   useLoad,
   useShowMore,
+  DateInput,
+  MetricBars,
 } from "../components/ui";
 import {
   fmtDate,
@@ -48,6 +50,7 @@ import {
 } from "../lib/format";
 import { STRIDE, STRIDE_HINT, STRIDE_LABEL } from "../lib/stride";
 import { NewL3Dialog } from "../components/NewRuleDialog";
+import { useMenu } from "../components/MoreMenu";
 import { t } from "../i18n";
 
 /** STRIDE categories an L2 use case is mapped to. */
@@ -252,6 +255,7 @@ export default function UseCases() {
     void rules.reload();
   };
 
+  const newMenu = useMenu();
   const total = cat.data
     ? `${cat.data.l1s.length} L1 · ${cat.data.l2s.length} L2 · ${cat.data.l1s.reduce((a, x) => a + x.l3_count, 0)} ${t("L3 rules")}`
     : "…";
@@ -264,8 +268,10 @@ export default function UseCases() {
           <div className="subtitle">{total}</div>
         </div>
         {editor && (
-          <details className="menu-btn">
-            <summary className="btn btn-primary">{t("New")}</summary>
+          <details className="menu-btn" ref={newMenu.ref} onKeyDown={newMenu.onKeyDown}>
+            <summary className="btn btn-primary" aria-haspopup="menu">
+              {t("New")}
+            </summary>
             <div className="menu-pop" role="menu">
               {(
                 [
@@ -280,8 +286,8 @@ export default function UseCases() {
                   role="menuitem"
                   disabled={d === "newL3" && !selected}
                   title={d === "newL3" && !selected ? t("Select an L2 use case first") : undefined}
-                  onClick={(e) => {
-                    e.currentTarget.closest("details")?.removeAttribute("open");
+                  onClick={() => {
+                    newMenu.close();
                     setDialog(d);
                   }}
                 >
@@ -295,7 +301,7 @@ export default function UseCases() {
 
       <ErrorNote error={cat.error} />
 
-      <section className="card uc-filters" aria-label={t("Filter use cases")}>
+      <section className="toolbar uc-filters" aria-label={t("Filter use cases")}>
         <div className="segmented" role="radiogroup" aria-label={t("View")}>
           {(["tree", "table"] as const).map((v) => (
             <label key={v} className={"segment" + (view === v ? " is-on" : "")}>
@@ -422,7 +428,8 @@ export default function UseCases() {
             <input
               id="uc-search"
               className="input input-sm grow"
-              placeholder={t("Search use cases, rules, ATT&CK IDs")}
+              placeholder={t("ID, name or ATT&CK ID")}
+              title={t("Search use cases, rules, ATT&CK IDs")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -440,9 +447,7 @@ export default function UseCases() {
               </button>
             )}
           </div>
-          {selecting && (
-            <BulkBar count={picked.size} onAction={setBulk} onClear={() => setPicked(new Set())} />
-          )}
+          {selecting && <BulkBar count={picked.size} onAction={setBulk} onClear={() => setPicked(new Set())} />}
           {cat.data?.l1s.map((l1) => {
             const children = cat.data!.l2s.filter((x) => x.l1_code === l1.code && matches(x));
             const l1Hit = !!q && (l1.code.toLowerCase().includes(q) || l1.name.toLowerCase().includes(q));
@@ -451,44 +456,44 @@ export default function UseCases() {
             return (
               <div key={l1.code} className="tree-group">
                 <div className={"tree-l1-row" + (selecting ? " selecting" : "")}>
-                {selecting && (
-                  <TreeCheck
-                    label={t("Select all in {code}", { code: l1.code })}
-                    codes={children.map((x) => x.code)}
-                    picked={picked}
-                    onChange={togglePick}
-                  />
-                )}
-                <button
-                  type="button"
-                  className="tree-l1"
-                  aria-expanded={!!open}
-                  onClick={() =>
-                    setCollapsed((c) => {
-                      const n = new Set(c);
-                      if (n.has(l1.code)) n.delete(l1.code);
-                      else n.add(l1.code);
-                      return n;
-                    })
-                  }
-                >
-                  <span className="caret" aria-hidden="true">
-                    {open ? "▾" : "▸"}
-                  </span>
-                  <span className="code-tag">{l1.code}</span>
-                  <span className="grow">{l1.name}</span>
-                  <span className="small muted">{l1.applicable ? l1.l2_count : t("n/a")}</span>
-                </button>
-                {editor && (
+                  {selecting && (
+                    <TreeCheck
+                      label={t("Select all in {code}", { code: l1.code })}
+                      codes={children.map((x) => x.code)}
+                      picked={picked}
+                      onChange={togglePick}
+                    />
+                  )}
                   <button
                     type="button"
-                    className="link-btn small tree-edit"
-                    aria-label={t("Edit {code}", { code: l1.code })}
-                    onClick={() => setEditL1(l1)}
+                    className="tree-l1"
+                    aria-expanded={!!open}
+                    onClick={() =>
+                      setCollapsed((c) => {
+                        const n = new Set(c);
+                        if (n.has(l1.code)) n.delete(l1.code);
+                        else n.add(l1.code);
+                        return n;
+                      })
+                    }
                   >
-                    {t("Edit")}
+                    <span className="caret" aria-hidden="true">
+                      {open ? "▾" : "▸"}
+                    </span>
+                    <span className="code-tag">{l1.code}</span>
+                    <span className="grow">{l1.name}</span>
+                    <span className="small muted">{l1.applicable ? l1.l2_count : t("n/a")}</span>
                   </button>
-                )}
+                  {editor && (
+                    <button
+                      type="button"
+                      className="link-btn small tree-edit"
+                      aria-label={t("Edit {code}", { code: l1.code })}
+                      onClick={() => setEditL1(l1)}
+                    >
+                      {t("Edit")}
+                    </button>
+                  )}
                 </div>
                 {open &&
                   children.map((l2) => {
@@ -497,35 +502,35 @@ export default function UseCases() {
                     const hits = ruleHits.get(l2.code) ?? [];
                     return (
                       <div key={l2.code} className={"tree-l2-wrap" + (selecting ? " selecting" : "")}>
-                      {selecting && (
-                        <TreeCheck
-                          label={t("Select {code}", { code: l2.code })}
-                          codes={[l2.code]}
-                          picked={picked}
-                          onChange={togglePick}
-                        />
-                      )}
-                      <button
-                        type="button"
-                        className={"tree-l2" + (l2.code === selectedCode ? " active" : "")}
-                        aria-current={l2.code === selectedCode ? "true" : undefined}
-                        onClick={() => setParam({ l2: l2.code })}
-                      >
-                        <span className="mono small muted tree-code">{l2.code}</span>
-                        <span className="grow">{l2.name}</span>
-                        <span className={gap ? "count-gap" : "count"} title={gap ? t("Detection gap") : t("Rules")}>
-                          {l2.l3_count}
-                        </span>
-                      </button>
-                      {hits.slice(0, 6).map((r) => (
-                        <Link key={r.code} to={`/usecases/l3/${r.code}`} className="tree-rule">
-                          <span className="mono small muted">{r.code}</span>
-                          <span className="grow">{r.name}</span>
-                        </Link>
-                      ))}
-                      {hits.length > 6 && (
-                        <span className="tree-rule muted small">{t("and {n} more rules", { n: hits.length - 6 })}</span>
-                      )}
+                        {selecting && (
+                          <TreeCheck
+                            label={t("Select {code}", { code: l2.code })}
+                            codes={[l2.code]}
+                            picked={picked}
+                            onChange={togglePick}
+                          />
+                        )}
+                        <button
+                          type="button"
+                          className={"tree-l2" + (l2.code === selectedCode ? " active" : "")}
+                          aria-current={l2.code === selectedCode ? "true" : undefined}
+                          onClick={() => setParam({ l2: l2.code })}
+                        >
+                          <span className="mono small muted tree-code">{l2.code}</span>
+                          <span className="grow">{l2.name}</span>
+                          <span className={gap ? "count-gap" : "count"} title={gap ? t("Detection gap") : t("Rules")}>
+                            {l2.l3_count}
+                          </span>
+                        </button>
+                        {hits.slice(0, 6).map((r) => (
+                          <Link key={r.code} to={`/usecases/l3/${r.code}`} className="tree-rule">
+                            <span className="mono small muted">{r.code}</span>
+                            <span className="grow">{r.name}</span>
+                          </Link>
+                        ))}
+                        {hits.length > 6 && (
+                          <span className="tree-rule muted small">{t("and {n} more rules", { n: hits.length - 6 })}</span>
+                        )}
                       </div>
                     );
                   })}
@@ -534,7 +539,8 @@ export default function UseCases() {
           })}
         </section>
 
-        <section className="split-wide stack-lg" aria-labelledby="l2title">
+        {/* the selected use case reads as one sheet divided by seams, like the rule page */}
+        <section className={"split-wide stack-lg" + (selected ? " sheet-col" : "")} aria-labelledby="l2title">
           {cat.data && filtering && !refMissing && !cat.data.l2s.some(matches) && (
             <p className="muted">{t("No L2 use case matches the filters.")}</p>
           )}
@@ -892,18 +898,17 @@ function RuleTable({
   const ls = useLoad(loadLogSourceMap);
   return (
     <div className="card table-card">
-      <table className="table">
+      <table className="table table-fit">
         <thead>
           <tr>
             <th>{t("Rule")}</th>
             <th>{t("Status")}</th>
-            <th className="num" title={t("Effectiveness / Implementation / Coverage")}>
-              {t("Eff / Impl / Cov")}
+            <th className="num" title={t("Effectiveness × implementation × coverage; the bars show the three values")}>
+              {t("Weight")}
             </th>
-            <th className="num">{t("Weight")}</th>
-            <th>{t("Data sources")}</th>
+            <th className="col-narrow-hide">{t("Data sources")}</th>
             <th>{t("Last verified")}</th>
-            <th>{t("Config")}</th>
+            <th className="col-optional">{t("Config")}</th>
           </tr>
         </thead>
         <tbody>
@@ -921,17 +926,12 @@ function RuleTable({
               <td>
                 <StatusPill status={r.lifecycle_status} />
               </td>
-              <td className="num metric-trio">
-                {pct(r.effectiveness)}
-                <span className="sep" aria-hidden="true">/</span>
-                {pct(r.implementation)}
-                <span className="sep" aria-hidden="true">/</span>
-                {pct(r.coverage)}
+              <td className="num">
+                {/* one number plus the three bars, instead of a wide "100 % / 89 % / 100 %" run */}
+                <span className="strong">{r.assessed ? num(r.weight) : <span className="muted">{t("not assessed")}</span>}</span>
+                <MetricBars e={r.effectiveness} i={r.implementation} c={r.coverage} />
               </td>
-              <td className="num strong">
-                {r.assessed ? num(r.weight) : <span className="muted">{t("not assessed")}</span>}
-              </td>
-              <td>
+              <td className="col-narrow-hide">
                 <Chips
                   items={r.log_sources}
                   href={(s) => refLink("log_source", s)}
@@ -942,7 +942,7 @@ function RuleTable({
               <td>
                 <VerifiedCell rule={r} />
               </td>
-              <td className="mono small">
+              <td className="mono small col-optional">
                 {heads[r.code] ? (
                   <span title={heads[r.code].message}>
                     r{heads[r.code].rev}
@@ -972,7 +972,7 @@ export function VerifiedCell({ rule }: { rule: L3 }) {
   if (!rule.last_verified_at)
     return scoredState ? (
       <span className="chips">
-        <span className="badge-gap">{t("Never")}</span>
+        <span className="pill pill-warn pill-mark">{t("Never")}</span>
         {issues}
       </span>
     ) : (
@@ -980,13 +980,10 @@ export function VerifiedCell({ rule }: { rule: L3 }) {
     );
   return (
     <span className="chips">
-      <span
-        className={rule.verification_overdue ? "badge-gap" : ""}
-        title={t("Due {date}", { date: fmtDate(rule.verification_due) })}
-      >
+      <span className="nowrap" title={t("Due {date}", { date: fmtDate(rule.verification_due) })}>
         {fmtDate(rule.last_verified_at)}
-        {rule.verification_overdue && t(" · overdue")}
       </span>
+      {rule.verification_overdue && <span className="pill pill-warn pill-mark">{t("Overdue")}</span>}
       {issues}
     </span>
   );
@@ -1135,9 +1132,9 @@ function EditL2Dialog({ l2, stride, onClose, onSaved }: { l2: L2; stride: Stride
           </label>
           <label className="field">
             {t("Onboarded on")}
-            <input
+            <DateInput
               className="input"
-              type="date"
+
               value={form.onboarded_at}
               onChange={(e) => set({ onboarded_at: e.target.value })}
             />
@@ -1394,7 +1391,7 @@ export function VerifyDialog({
         </label>
         <label className="field">
           {t("Date (leave empty for today)")}
-          <input className="input" type="date" value={when} onChange={(e) => setWhen(e.target.value)} />
+          <DateInput className="input" value={when} onChange={(e) => setWhen(e.target.value)} />
         </label>
         <div className="row-actions">
           <button type="button" className="btn" onClick={onClose}>

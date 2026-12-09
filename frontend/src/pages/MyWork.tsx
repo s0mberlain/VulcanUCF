@@ -80,7 +80,7 @@ export default function MyWork() {
       <ErrorNote error={error} />
       {work && work.failed > 0 && <div className="note-box">{t("Some lists could not be loaded and are missing here.")}</div>}
 
-      <section className="card uc-filters" aria-label={t("Filter work")}>
+      <section className="toolbar uc-filters" aria-label={t("Filter work")}>
         <div className="segmented" role="radiogroup" aria-label={t("Show")}>
           {(
             [

@@ -172,6 +172,8 @@ export default function StrideMappingPage() {
                           aria-label={t("Add {code} to {category}", { code: x.code, category: STRIDE_LABEL[c] })}
                           onClick={() => void addTo(x, c)}
                         >
+                          {/* these add to a category, they are not on/off toggles: the plus says so */}
+                          <span className="unm-plus" aria-hidden="true">+</span>
                           {LETTER[c]}
                         </button>
                       ))}

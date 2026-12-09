@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { fmtMonth, fmtNum } from "../lib/format";
 import { useState } from "react";
 
 export interface MonthBar {
@@ -8,8 +9,8 @@ export interface MonthBar {
   incidents: number;
 }
 
-const MONTH = new Intl.DateTimeFormat(undefined, { month: "short" });
-const MONTH_YEAR = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" });
+const MONTH = fmtMonth({ month: "short" });
+const MONTH_YEAR = fmtMonth({ month: "long", year: "numeric" });
 
 export function monthLabel(period: string, long = false): string {
   const d = new Date(period + "-01T00:00:00");
@@ -109,6 +110,7 @@ function niceStep(max: number): number {
   return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * mag;
 }
 
+/** Chart axis labels only: compact above 10,000 so the axis stays narrow. Figures elsewhere use fmtNum. */
 export function fmtCount(v: number): string {
-  return v >= 10000 ? `${Math.round(v / 1000)}k` : v.toLocaleString();
+  return v >= 10000 ? `${Math.round(v / 1000)}k` : fmtNum(v);
 }

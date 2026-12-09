@@ -4,7 +4,7 @@ import { api, type Level, type Task, type TaskKind } from "../api";
 import { useAuth } from "../auth";
 import { fmtDate } from "../lib/format";
 import { Markdown, MarkdownField } from "./Markdown";
-import { confirmDialog, ErrorNote, Modal, useLoad } from "./ui";
+import { confirmDialog, ErrorNote, Modal, useLoad, DateInput } from "./ui";
 import { t } from "../i18n";
 
 /** Tasks on L2 use cases and L3 rules (issue #74). */
@@ -94,7 +94,7 @@ export function TaskDialog({
           </label>
           <label className="field">
             {t("Due date (optional)")}
-            <input className="input" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+            <DateInput className="input" value={due} onChange={(e) => setDue(e.target.value)} />
           </label>
           <label className="field">
             {t("Assignee")}

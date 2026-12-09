@@ -1,14 +1,26 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, type Role, type User } from "../api";
 import { ROLE_LABEL, useAuth } from "../auth";
-import { confirmDialog, ErrorNote, Modal } from "../components/ui";
-import { locale, t } from "../i18n";
-import { asUtc } from "../lib/format";
+import { confirmDialog, ErrorNote, Modal, DateInput } from "../components/ui";
+import { t } from "../i18n";
+import { fmtTime } from "../lib/format";
 
 const ROLES: Role[] = ["admin", "analyst", "auditor", "red_team"];
+const USERNAME = /^[A-Za-z0-9._@-]{2,64}$/;
+type FieldErrors = { username?: string; password?: string; expires?: string };
+
+/** The add-user rules, said before submit and checked on submit, so no browser bubble has to explain them. */
+function checkNewUser(f: { username: string; password: string; role: Role; expires: string }): FieldErrors {
+  const err: FieldErrors = {};
+  if (!f.username.trim()) err.username = t("Enter a username.");
+  else if (!USERNAME.test(f.username)) err.username = t("Use 2 to 64 letters, digits or . _ @ - (no spaces).");
+  if (f.password.length < 12) err.password = t("The password needs at least 12 characters ({n} now).", { n: f.password.length });
+  if (f.role === "red_team" && !f.expires) err.expires = t("Pick the date the account ends.");
+  return err;
+}
 
 function fmt(ts: string | null): string {
-  return ts ? new Date(asUtc(ts)).toLocaleString(locale()) : t("never");
+  return fmtTime(ts);
 }
 
 export default function Users() {
@@ -26,6 +38,7 @@ export default function Users() {
     expires: "",
   });
   const [expiryUser, setExpiryUser] = useState<User | null>(null);
+  const [fieldErr, setFieldErr] = useState<FieldErrors>({});
 
   const reload = useCallback(() => {
     api
@@ -35,22 +48,31 @@ export default function Users() {
   }, []);
   useEffect(reload, [reload]);
 
-  async function run(action: () => Promise<unknown>, ok: string) {
+  async function run(action: () => Promise<unknown>, ok: string): Promise<boolean> {
     setError(null);
     setNotice(null);
     try {
       await action();
       setNotice(ok);
       reload();
+      return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : t("Failed"));
+      return false;
     }
   }
 
   async function create(e: FormEvent) {
     e.preventDefault();
     const red = form.role === "red_team";
-    await run(
+    const errs = checkNewUser(form);
+    setFieldErr(errs);
+    const first = (["username", "password", "expires"] as const).find((k) => errs[k]);
+    if (first) {
+      document.getElementById(`nu-${first}`)?.focus();
+      return;
+    }
+    const done = await run(
       () =>
         api.createUser({
           username: form.username,
@@ -63,7 +85,7 @@ export default function Users() {
         }),
       t("User {user} created", { user: form.username }),
     );
-    setForm({ username: "", display_name: "", role: "analyst", password: "", follows: true, expires: "" });
+    if (done) setForm({ username: "", display_name: "", role: "analyst", password: "", follows: true, expires: "" });
   }
 
   async function changeRole(u: User, role: Role) {
@@ -157,11 +179,13 @@ export default function Users() {
                     id={`role-${u.id}`}
                     className="input input-sm"
                     value={u.role}
-                    disabled={u.auth_source === "sso"}
+                    disabled={u.auth_source === "sso" || u.id === me?.id}
                     title={
                       u.auth_source === "sso"
                         ? t("The role of an SSO account comes from the groups at the identity provider")
-                        : undefined
+                        : u.id === me?.id
+                          ? t("You cannot change your own role. Ask another admin.")
+                          : undefined
                     }
                     onChange={(e) => void changeRole(u, e.target.value as Role)}
                   >
@@ -178,7 +202,7 @@ export default function Users() {
                 </td>
                 <td>{fmt(u.last_login_at)}</td>
                 <td>
-                  <span className={"pill " + (u.active ? "pill-ok" : "pill-warn")}>
+                  <span className={"pill " + (u.active ? "pill-good" : "pill-warn")}>
                     {u.active ? t("Active") : t("Disabled")}
                   </span>
                   {u.role === "red_team" && (
@@ -247,16 +271,24 @@ export default function Users() {
         <h2 id="new-user" style={{ marginBottom: 14 }}>
           {t("Add local user")}
         </h2>
-        <form className="form-grid" onSubmit={create}>
+        <form className="form-grid" onSubmit={create} noValidate>
           <label className="field">
             {t("Username")}
             <input
-              className="input"
+              id="nu-username"
+              className={"input" + (fieldErr.username ? " is-invalid" : "")}
               value={form.username}
-              onChange={(e) => setForm({ ...form, username: e.target.value })}
-              required
-              pattern="[A-Za-z0-9._@\-]{2,64}"
+              autoComplete="off"
+              aria-invalid={!!fieldErr.username}
+              aria-describedby="nu-username-msg"
+              onChange={(e) => {
+                setForm({ ...form, username: e.target.value });
+                if (fieldErr.username) setFieldErr({ ...fieldErr, username: undefined });
+              }}
             />
+            <span id="nu-username-msg" className={fieldErr.username ? "field-error" : "small muted"}>
+              {fieldErr.username ?? t("Letters, digits and . _ @ -, 2 to 64 characters.")}
+            </span>
           </label>
           <label className="field">
             {t("Display name")}
@@ -283,14 +315,21 @@ export default function Users() {
           <label className="field">
             {t("Initial password")}
             <input
-              className="input"
+              id="nu-password"
+              className={"input" + (fieldErr.password ? " is-invalid" : "")}
               type="password"
               autoComplete="new-password"
-              minLength={12}
               value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
-              required
+              aria-invalid={!!fieldErr.password}
+              aria-describedby="nu-password-msg"
+              onChange={(e) => {
+                setForm({ ...form, password: e.target.value });
+                if (fieldErr.password) setFieldErr({ ...fieldErr, password: undefined });
+              }}
             />
+            <span id="nu-password-msg" className={fieldErr.password ? "field-error" : "small muted"}>
+              {fieldErr.password ?? t("At least 12 characters.")}
+            </span>
           </label>
           {form.role === "red_team" && (
             <fieldset className="fieldset" style={{ gridColumn: "1 / -1" }}>
@@ -305,11 +344,27 @@ export default function Users() {
               </label>
               <label className="field">
                 {form.follows ? t("Until a campaign is assigned, the account ends on") : t("Date")} *
-                <input className="input" type="date" required value={form.expires} onChange={(e) => setForm({ ...form, expires: e.target.value })} />
+                <DateInput
+                  id="nu-expires"
+                  className={"input" + (fieldErr.expires ? " is-invalid" : "")}
+
+                  value={form.expires}
+                  aria-invalid={!!fieldErr.expires}
+                  aria-describedby={fieldErr.expires ? "nu-expires-msg" : undefined}
+                  onChange={(e) => {
+                    setForm({ ...form, expires: e.target.value });
+                    if (fieldErr.expires) setFieldErr({ ...fieldErr, expires: undefined });
+                  }}
+                />
+                {fieldErr.expires && (
+                  <span id="nu-expires-msg" className="field-error">
+                    {fieldErr.expires}
+                  </span>
+                )}
               </label>
             </fieldset>
           )}
-          <div style={{ display: "flex", alignItems: "flex-end" }}>
+          <div style={{ display: "flex", alignItems: "flex-start", paddingTop: 22 }}>
             <button type="submit" className="btn btn-primary">
               {t("Add user")}
             </button>
@@ -444,7 +499,7 @@ function ExpiryDialog({ user, onClose, onSaved }: { user: User; onClose: () => v
         </label>
         <label className="field">
           {follows ? t("Used until a campaign is assigned") : t("Date")}
-          <input className="input" type="date" required={!follows} value={date} onChange={(e) => setDate(e.target.value)} />
+          <DateInput className="input" required={!follows} value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
         {past && <p className="form-error" role="status">{t("This date is in the past: the account is locked at once.")}</p>}
         <div className="row-actions">

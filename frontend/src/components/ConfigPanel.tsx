@@ -8,15 +8,14 @@ import {
   type Level,
   type ConfigCheck,
 } from "../api";
-import { asUtc, fmtDate } from "../lib/format";
+import { fmtTime } from "../lib/format";
 import { confirmDialog, ErrorNote, useLoad } from "./ui";
 import { t } from "../i18n";
 
 type Tab = "editor" | "history" | "diff";
 
 function when(iso: string) {
-  const d = new Date(asUtc(iso));
-  return `${fmtDate(iso)} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+  return fmtTime(iso);
 }
 
 export function DiffView({ lines, empty = t("No differences.") }: { lines: DiffLine[]; empty?: string }) {
@@ -394,7 +393,7 @@ export default function ConfigPanel({
           <ul className="commits">
             {hist.data?.map((c) => (
               <li key={c.sha}>
-                <span className="mono small accent">r{c.rev}</span>
+                <span className="mono small ink-2">r{c.rev}</span>
                 <span className="mono small muted">{c.short}</span>
                 <span className="stack-xs grow">
                   <span className="strong-500">

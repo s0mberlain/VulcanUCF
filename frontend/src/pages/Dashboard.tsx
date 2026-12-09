@@ -4,6 +4,7 @@ import { useAuth } from "../auth";
 import { CoverageCell } from "../components/Drivers";
 import { ErrorNote, GapBadge, MetricBars, MetricLegend, useLoad } from "../components/ui";
 import { fmtDate, num, pct, today } from "../lib/format";
+import { matchesDue } from "../lib/verification";
 import { t } from "../i18n";
 
 interface Tile {
@@ -36,7 +37,7 @@ function kpiTiles(k: Kpis): { main: Tile[]; more: Tile[] } {
       {
         label: t("Verification health"),
         value: k.verification_health,
-        sub: t("{a} of {b} rules overdue", { a: k.verification_overdue, b: k.operational_rules }),
+        sub: t("{a} of {b} rules verified in time", { a: k.verified_in_time, b: k.operational_rules }),
         to: "/verification/due",
       },
     ],
@@ -68,10 +69,25 @@ export function rateKpi(value: number | null, lowerIsBetter: boolean): Rating | 
 
 const RATING_LABEL: Record<Rating, string> = { good: t("Good"), fair: t("Fair"), poor: t("Poor") };
 
-export function DueBadge({ d }: { d: Pick<DueRule, "due" | "overdue" | "days_left"> }) {
-  if (!d.due) return <span className="badge-gap">{t("Never verified")}</span>;
-  if (d.overdue) return <span className="badge-gap">{t("{n} days overdue", { n: -(d.days_left ?? 0) })}</span>;
-  return <span className="pill pill-ok">{t("due in {n} days", { n: d.days_left })}</span>;
+function dueText(d: Pick<DueRule, "due" | "overdue" | "days_left">): string {
+  if (!d.due) return t("Never verified");
+  if (d.overdue) return t("{n} days overdue", { n: -(d.days_left ?? 0) });
+  return t("Due in {n} days", { n: d.days_left });
+}
+
+/** One state per rule: a failed check (clay) outranks overdue or never verified (ochre), which outrank due (neutral). */
+export function DueBadge({ d }: { d: Pick<DueRule, "due" | "overdue" | "days_left" | "issues_at"> }) {
+  if (d.issues_at)
+    return (
+      <span className="due-state">
+        <span className="badge-gap" title={t("The last check on {date} found issues", { date: fmtDate(d.issues_at) })}>
+          {t("Last check found issues")}
+        </span>
+        <span className="small muted">{dueText(d)}</span>
+      </span>
+    );
+  if (!d.due || d.overdue) return <span className="pill pill-warn pill-mark">{dueText(d)}</span>;
+  return <span className="pill pill-ok">{dueText(d)}</span>;
 }
 
 /** One KPI tile: the label links to the list behind the figure. */
@@ -101,7 +117,10 @@ function KpiTile({ k, ready }: { k: Tile; ready: boolean }) {
 
 /** Work that is waiting, with a link to each list. Shown before the scores. */
 function Attention({
+  failed,
   overdue,
+  never,
+  soon,
   requests,
   gaps,
   interviews,
@@ -111,7 +130,10 @@ function Attention({
   logSources,
   ready,
 }: {
+  failed: number | null;
   overdue: number | null;
+  never: number | null;
+  soon: number | null;
   requests: number | null;
   gaps: number | null;
   interviews: number | null;
@@ -122,7 +144,10 @@ function Attention({
   ready: boolean;
 }) {
   const items = [
-    { n: overdue, label: t("rules never verified or overdue"), to: "/verification/due?f=overdue", action: t("Show checks") },
+    // ranked: a failed check is a detection gap now; overdue and never verified are next; due soon last
+    { n: failed, label: t("rules whose last check found issues"), to: "/verification/due?f=failed", action: t("Show failed checks"), tone: "poor" },
+    { n: overdue, label: t("rules past their check date"), to: "/verification/due?f=overdue", action: t("Show overdue checks"), tone: "fair" },
+    { n: never, label: t("rules never verified"), to: "/verification/due?f=never", action: t("Show unverified rules"), tone: "fair" },
     { n: requests, label: t("open or in-progress detection requests"), to: "/requests", action: t("Show requests") },
     { n: gaps, label: t("uncovered threats in systems"), to: "/systems", action: t("Show systems") },
     { n: interviews, label: t("interviews due"), to: "/systems?due=1", action: t("Show systems") },
@@ -130,7 +155,8 @@ function Attention({
     { n: logSources, label: t("log sources overdue or with failed checks"), to: "/verification/due?tab=log-sources", action: t("Show log sources") },
     { n: tasksLate, label: t("tasks past their due date"), to: "/tasks?overdue=1", action: t("Show tasks") },
     { n: tasksMine, label: t("open tasks assigned to you"), to: "/my-work?type=task", action: t("Show my work") },
-  ].filter((x) => x.n);
+    { n: soon, label: t("checks due in the next 30 days"), to: "/verification/due?f=soon", action: t("Show due checks") },
+  ].filter((x) => x.n) as { n: number; label: string; to: string; action: string; tone?: "poor" | "fair" }[];
   return (
     <section className="card stack-sm attention" aria-labelledby="needh">
       <h2 id="needh">{t("Needs attention")}</h2>
@@ -141,8 +167,8 @@ function Attention({
       ) : (
         <ul className="plain-list attention-list">
           {items.map((x) => (
-            <li key={x.to}>
-              <strong className="attention-n">{x.n}</strong>
+            <li key={x.label}>
+              <strong className={"attention-n" + (x.tone ? ` tone-${x.tone}` : "")}>{x.n}</strong>
               <span className="attention-label">{x.label}</span>
               <Link to={x.to} className="btn btn-sm">
                 {x.action}
@@ -186,9 +212,6 @@ export default function Dashboard() {
           <a className="btn" href="/api/report.pdf" download>
             {t("Download PDF report")}
           </a>
-          <Link className="btn" to="/my-work">
-            {t("My work")}
-          </Link>
         </div>
       </header>
 
@@ -196,7 +219,10 @@ export default function Dashboard() {
 
       <Attention
         ready={ready}
-        overdue={due.data ? due.data.filter((d) => !d.due || d.overdue).length : null}
+        failed={due.data ? due.data.filter((d) => matchesDue(d, "failed")).length : null}
+        overdue={due.data ? due.data.filter((d) => matchesDue(d, "overdue")).length : null}
+        never={due.data ? due.data.filter((d) => matchesDue(d, "never")).length : null}
+        soon={due.data ? due.data.filter((d) => matchesDue(d, "soon")).length : null}
         requests={
           requests.data ? requests.data.requests.filter((r) => !r.archived && (r.status === "open" || r.status === "in_progress")).length : null
         }
@@ -323,7 +349,7 @@ export default function Dashboard() {
               {commits.data?.map((c) => (
                 <li key={c.sha}>
                   <Link to={c.level === "l3" ? `/usecases/l3/${c.code}` : `/usecases?l2=${c.code}`}>
-                    <span className="mono small accent" style={{ paddingTop: 1 }}>
+                    <span className="mono small ink-2" style={{ paddingTop: 1 }}>
                       {c.short}
                     </span>
                     <span className="stack grow">

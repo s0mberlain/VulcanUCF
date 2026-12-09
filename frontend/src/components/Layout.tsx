@@ -7,6 +7,7 @@ import { NAV_GROUPS, NAV_ITEMS, SETTINGS_ITEM, SETTINGS_SECTIONS, type NavItem }
 import LanguageSelect from "./LanguageSelect";
 import Logo from "./Logo";
 import NavIcon from "./NavIcon";
+import { JUMP_KEY, RuleJumpDialog, useRuleJump } from "./RuleJump";
 import { t } from "../i18n";
 
 function initials(name: string): string {
@@ -57,7 +58,15 @@ export default function Layout() {
   useEffect(() => {
     const hit = NAV_ITEMS.filter((n) => belongs(n, path)).sort((x, y) => y.path.length - x.path.length)[0];
     const section = SETTINGS_SECTIONS.find((x) => path === `/settings/${x.key}` || path.startsWith(`/settings/${x.key}/`));
-    const label = section ? section.label : hit ? hit.label : path.startsWith("/account") ? t("Account") : path.startsWith("/settings") ? t("Settings") : "";
+    const label = section
+      ? `${section.label} · ${t("Settings")}`
+      : hit
+        ? hit.label
+        : path.startsWith("/account")
+          ? t("Account")
+          : path.startsWith("/settings")
+            ? t("Settings")
+            : "";
     document.title = label ? `${label} · ${t("Vulcan UCF")}` : t("Vulcan UCF");
   }, [path]);
   // red team accounts see only the entries that name their role; everyone else the rest
@@ -66,6 +75,7 @@ export default function Layout() {
   const visible = NAV_ITEMS.filter(allowed);
   // open work shown next to the entries that lead to it; reloaded after a change was saved
   const counts = workCounts(useWork(user, path));
+  const jump = useRuleJump();
   const countOf = (item: NavItem): { n: number; text: string } | null => {
     const n =
       item.path === "/requests"
@@ -78,7 +88,7 @@ export default function Layout() {
     if (!n) return null;
     const text =
       item.path === "/verification/due"
-        ? t("{n} overdue", { n })
+        ? t("{n} overdue or never verified", { n })
         : item.path === "/my-work"
           ? t("{n} for you", { n })
           : t("{n} open", { n });
@@ -175,6 +185,20 @@ export default function Layout() {
             {NAV_GROUPS.map(group)}
           </div>
           <div className="nav-foot">
+            <div className="nav-group">
+              <button
+                type="button"
+                className="nav-link nav-jump"
+                title={`${t("Go to rule")} (${JUMP_KEY})`}
+                onClick={() => jump.setOpen(true)}
+              >
+                <NavIcon name="search" />
+                <span className="nav-label">{t("Go to rule")}</span>
+                <kbd className="nav-kbd" aria-hidden="true">
+                  {JUMP_KEY}
+                </kbd>
+              </button>
+            </div>
             {allowed(SETTINGS_ITEM) && <div className="nav-group">{link(SETTINGS_ITEM, SETTINGS_ITEM === current)}</div>}
             {user && (
               <div className="user-box">
@@ -208,6 +232,7 @@ export default function Layout() {
           </div>
         </div>
       </nav>
+      {jump.open && <RuleJumpDialog onClose={() => jump.setOpen(false)} />}
       <main id="main" tabIndex={-1} className="content">
         <Suspense fallback={<p className="muted">{t("Loading…")}</p>}>
           <Outlet />
