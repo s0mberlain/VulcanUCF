@@ -6,7 +6,8 @@ import { fmtDate, fmtSize } from "../lib/format";
 import { renderRuleName, RULE_NAME_BUILTINS, ruleNameValues, unknownNames, type RuleNameVariable } from "../lib/ruleName";
 import { t } from "../i18n";
 
-const EXAMPLE = { code: "IA-CMT-LOG-02", name: "Failed Login Monitoring", l2_code: "IA-CMT", l1_code: "IA" };
+// a rule from the default MaGMa catalogue, so the example looks like the IDs the team works with
+const EXAMPLE = { code: "AO-ACC-01", name: "Detect Unauthorized Usage of Valid Accounts", l2_code: "AO-ACC", l1_code: "AO" };
 
 const BUILTIN_HINT: Record<(typeof RULE_NAME_BUILTINS)[number], string> = {
   ucID: t("Rule ID"),
@@ -41,7 +42,7 @@ export function SettingsVerification() {
   const days = scores.data?.kpis.default_verification_days;
   return (
     <>
-      <SectionHeader title={t("Verification intervals")} />
+      <SectionHeader title={t("Verification intervals")} subtitle={t("Applies to every rule and every user. Settings are saved with their Save button, not as you type.")} />
       <section className="card stack-sm" aria-labelledby="rv-h">
         <h2 id="rv-h">{t("Rule verification")}</h2>
         <p style={{ margin: 0 }}>
@@ -118,11 +119,10 @@ export default function Settings() {
 
   return (
     <>
-      <SectionHeader title={t("SIEM name of rules")} subtitle={t("Settings that apply to everyone using this app.")} />
+      <SectionHeader title={t("SIEM name of rules")} subtitle={t("Applies to every rule and every user. Settings are saved with their Save button, not as you type.")} />
 
-      <form className="card stack" aria-labelledby="rn-h" onSubmit={save}>
+      <form className="card stack" aria-label={t("SIEM name of rules")} onSubmit={save}>
         <div className="stack-xs">
-          <h2 id="rn-h">{t("SIEM name of rules")}</h2>
           <span className="muted small">
             {t(
               "Each rule shows its name in this format, ready to copy into the SIEM. Use $ and a variable name; the variables below and the ones from the rule are replaced.",
@@ -162,7 +162,7 @@ export default function Settings() {
         </div>
 
         <div className="stack-sm">
-          <h3>{t("Variables from the rule")}</h3>
+          <h2 className="h-sm">{t("Variables from the rule")}</h2>
           <ul className="plain-list small">
             {RULE_NAME_BUILTINS.map((b) => (
               <li key={b}>
@@ -173,7 +173,7 @@ export default function Settings() {
         </div>
 
         <div className="stack-sm">
-          <h3>{t("Your variables")}</h3>
+          <h2 className="h-sm">{t("Your variables")}</h2>
           {vars.length === 0 && <p className="muted small">{t("No variables yet.")}</p>}
           {vars.map((v, i) => (
             <div key={i} className="var-row">

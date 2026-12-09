@@ -45,7 +45,7 @@ export default function TestLibrary() {
       </header>
       <TestTabs />
       <ErrorNote error={error ?? list.error} />
-      <section className="card uc-filters" aria-label={t("Filter templates")}>
+      <section className="toolbar uc-filters" aria-label={t("Filter templates")}>
         <label className="sr-only" htmlFor="lib-q">{t("Search")}</label>
         <input id="lib-q" className="input input-sm" placeholder={t("Search title and procedure")} value={q} onChange={(e) => setQ(e.target.value)} />
         <label className="sr-only" htmlFor="lib-t">{t("ATT&CK technique")}</label>

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, type CampaignAccount, type CampaignRow } from "../api";
 import { useAuth } from "../auth";
-import { ErrorNote, Modal, useLoad } from "../components/ui";
+import { ErrorNote, Modal, useLoad, DateInput } from "../components/ui";
 import { fmtDate } from "../lib/format";
 import { CAMPAIGN_LABEL, CAMPAIGN_PILL, OUTCOMES, OUTCOME_LABEL, OUTCOME_PILL } from "../lib/tests";
 import TestTabs from "../components/TestTabs";
@@ -160,11 +160,22 @@ export function CampaignDialog({
         <div className="form-grid">
           <label className="field">
             {t("Planned start")} *
-            <input className="input" type="date" required value={form.planned_start} onChange={(e) => setForm({ ...form, planned_start: e.target.value })} />
+            <DateInput
+              className="input"
+              required
+              value={form.planned_start}
+              onChange={(e) => setForm({ ...form, planned_start: e.target.value })}
+            />
           </label>
           <label className="field">
             {t("Planned end")} *
-            <input className="input" type="date" required min={form.planned_start} value={form.planned_end} onChange={(e) => setForm({ ...form, planned_end: e.target.value })} />
+            <DateInput
+              className="input"
+              required
+              min={form.planned_start}
+              value={form.planned_end}
+              onChange={(e) => setForm({ ...form, planned_end: e.target.value })}
+            />
           </label>
         </div>
         <label className="field">

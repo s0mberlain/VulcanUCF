@@ -20,12 +20,12 @@ import {
   useDraftBackup,
   useLoad,
   useUnsavedGuard,
+  DateInput,
 } from "../components/ui";
 import { fmtDate, num, pct, refHref } from "../lib/format";
 import { renderRuleName, ruleNameValues } from "../lib/ruleName";
 import { VerifiedCell, VerifyDialog } from "./UseCases";
 import { RuleTestsSection } from "../components/RuleTests";
-import VerifyMenu from "../components/VerifyMenu";
 import { MoreMenu } from "../components/MoreMenu";
 import { t } from "../i18n";
 
@@ -91,6 +91,43 @@ function toForm(r: L3): Form {
 }
 
 /** Grows a one-line textarea to fit its text (browsers without CSS field-sizing). */
+/**
+ * Under a field whose value can come from elsewhere (settings, the L2 use case, the risk level):
+ * says what applies, as real text rather than a grey placeholder, and offers to go back to it.
+ */
+function InheritNote({
+  id,
+  own,
+  value,
+  source,
+  onReset,
+  editor,
+}: {
+  id: string;
+  own: boolean;
+  value: string | null;
+  source: string;
+  onReset: () => void;
+  editor: boolean;
+}) {
+  if (!own)
+    return (
+      <span id={id} className="small muted inherit-note">
+        {value === null ? t("Inherited from {source}", { source }) : t("Inherited: {value} from {source}", { value, source })}
+      </span>
+    );
+  return (
+    <span id={id} className="small muted inherit-note">
+      {t("Set on this rule; replaces the value from {source}.", { source })}{" "}
+      {editor && (
+        <button type="button" className="link-btn" onClick={onReset}>
+          {t("Use inherited")}
+        </button>
+      )}
+    </span>
+  );
+}
+
 function fitHeight(el: HTMLTextAreaElement | null) {
   if (!el) return;
   el.style.height = "auto";
@@ -99,8 +136,6 @@ function fitHeight(el: HTMLTextAreaElement | null) {
 
 export default function RuleDetail() {
   const { code = "" } = useParams();
-  // bumped after a quick test from the header, so the Tests section reloads
-  const [testsKey, setTestsKey] = useState(0);
   const { can } = useAuth();
   const editor = can("admin", "analyst");
   const navigate = useNavigate();
@@ -116,15 +151,20 @@ export default function RuleDetail() {
     return { log, tech, scope };
   });
   const nameFormat = useLoad(() => api.ruleNameSettings());
+  // the interval every rule uses unless it sets its own (shown under "Verify every")
+  const defaultDays = useLoad(() => api.scores().then((s) => s.kpis.default_verification_days));
   // status of the rule's log sources (issue #75): overdue or failed checks are flagged
   const lsStatus = useLoad(loadLogSourceMap);
   const [copied, setCopied] = useState(false);
 
   const [form, setForm] = useState<Form | null>(null);
-  const [saved, setSaved] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [verifying, setVerifying] = useState(false);
+  // what the rule looked like before the last autosave, for "Undo"; kept until the next edit or another page
+  const [undoTo, setUndoTo] = useState<Form | null>(null);
+  const [restored, setRestored] = useState(false);
+  const undoing = useRef(false); // the next save is the undo itself: it offers no undo of its own
 
   // The form follows the server data, except while it has unsaved edits: changing the status,
   // ticking the checklist or verifying reloads the rule and must not throw those edits away.
@@ -141,9 +181,22 @@ export default function RuleDetail() {
   }, [rule.data]);
   useEffect(() => {
     base.current = null; // another rule: start from its data
+    setUndoTo(null);
+    setRestored(false);
   }, [code]);
 
   const isDirty = !!form && !!rule.data && JSON.stringify(form) !== JSON.stringify(toForm(rule.data));
+  // Every field saves by itself: shortly after the last change, or at once when focus leaves a field.
+  // A form that cannot be saved (empty name, bad ATT&CK ID) waits until it is fixed.
+  const canSave = !!form && form.name.trim() !== "" && parseAttackIds(form.attack).invalid.length === 0;
+  const saveRef = useRef<() => void>(() => {});
+  const busyRef = useRef(false);
+  const failedFor = useRef<string | null>(null); // the form that last failed: no retry until it changes
+  useEffect(() => {
+    if (!editor || !isDirty || !canSave || busy || JSON.stringify(form) === failedFor.current) return;
+    const id = window.setTimeout(() => saveRef.current(), 800);
+    return () => window.clearTimeout(id);
+  }, [form, isDirty, canSave, busy, editor]);
   // the configuration editor has its own unsaved text; one guard covers both (one router blocker)
   const [configDirty, setConfigDirty] = useState(false);
   useUnsavedGuard(isDirty || configDirty);
@@ -153,7 +206,9 @@ export default function RuleDetail() {
   if (!rule.data || !form) return <p className="muted">{t("Loading…")}</p>;
   const r = rule.data;
   const set = (patch: Partial<Form>) => {
-    setSaved(null);
+    setUndoTo(null);
+    setRestored(false);
+    setError(null);
     setForm((f) => (f ? { ...f, ...patch } : f));
   };
 
@@ -168,21 +223,17 @@ export default function RuleDetail() {
   const discard = () => {
     setForm(toForm(r));
     setError(null);
+    failedFor.current = null;
+    undoing.current = false;
     backup.clear();
   };
 
-  async function save(ev: FormEvent) {
-    ev.preventDefault();
-    if (!form) return;
+  async function save() {
+    if (!form || busyRef.current || !isDirty || !canSave) return;
     const attack = parseAttackIds(form.attack);
-    if (attack.invalid.length) {
-      setError(
-        t("Not an ATT&CK technique ID: {ids}. Use IDs like T1059 or T1059.001, separated by , or ;", {
-          ids: attack.invalid.join(", "),
-        }),
-      );
-      return;
-    }
+    const sent = form;
+    const before = toForm(r);
+    busyRef.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -207,16 +258,76 @@ export default function RuleDetail() {
         comments: form.comments,
         expected_updated_at: r.updated_at,
       });
-      base.current = null; // saved: take over what the server stored
+      // take over what the server stored, unless the form changed while saving: then keep those edits
+      base.current = JSON.stringify(sent);
+      failedFor.current = null;
       backup.clear();
       rule.setData(updated);
-      setSaved(t("Saved."));
+      if (undoing.current) {
+        undoing.current = false;
+        setUndoTo(null);
+        setRestored(true);
+      } else {
+        setUndoTo(before);
+        setRestored(false);
+      }
     } catch (err) {
+      failedFor.current = JSON.stringify(sent);
+      setUndoTo(null);
       setError((err as Error).message);
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }
+  saveRef.current = () => void save();
+  const flush = () => {
+    if (dirty && canSave) saveRef.current();
+  };
+  const undo = () => {
+    if (!undoTo) return;
+    undoing.current = true;
+    setForm(undoTo);
+    setUndoTo(null);
+  };
+  // one line in the header says where the edits stand
+  const saveStatus = error ? (
+    <span className="save-status is-error" role="status">
+      {t("Not saved")}
+      {" · "}
+      <button type="button" className="link-btn" onClick={discard}>
+        {t("Discard changes")}
+      </button>
+    </span>
+  ) : dirty && !canSave ? (
+    <span className="save-status is-error" role="status">
+      {t("Not saved: fix the marked field")}
+      {" · "}
+      <button type="button" className="link-btn" onClick={discard}>
+        {t("Discard changes")}
+      </button>
+    </span>
+  ) : dirty || busy ? (
+    <span className="save-status" role="status">
+      {t("Saving…")}
+    </span>
+  ) : undoTo ? (
+    <span className="save-status is-saved" role="status">
+      {t("Saved")}
+      {" · "}
+      <button type="button" className="link-btn" onClick={undo}>
+        {t("Undo")}
+      </button>
+    </span>
+  ) : restored ? (
+    <span className="save-status is-saved" role="status">
+      {t("Restored the previous values")}
+    </span>
+  ) : (
+    <span className="save-status is-saved" role="status">
+      {t("All changes saved")}
+    </span>
+  );
 
   async function remove() {
     const ok = await confirmDialog(
@@ -274,7 +385,14 @@ export default function RuleDetail() {
 
   return (
     <>
-      <form onSubmit={save} className="stack-lg">
+      <form
+        className="stack-lg"
+        onSubmit={(ev: FormEvent) => {
+          ev.preventDefault();
+          flush();
+        }}
+        onBlur={flush}
+      >
         <nav aria-label={t("Breadcrumb")} className="crumbs">
           <Link to="/usecases">{t("Use cases")}</Link>
           <span aria-hidden="true">/</span>
@@ -297,15 +415,15 @@ export default function RuleDetail() {
 
         <header className="page-header">
           <div className="stack-sm">
-            <div className="chips">
-              <span className="code-tag">{r.code}</span>
-              <StatusPill status={r.lifecycle_status} />
-              {r.attack_techniques.map((tt) => (
-                <span key={tt} className="chip chip-neutral">
-                  {t("ATT&CK")} {tt}
-                </span>
-              ))}
-            </div>
+            {r.attack_techniques.length > 0 && (
+              <div className="chips">
+                {r.attack_techniques.map((tt) => (
+                  <span key={tt} className="chip chip-neutral">
+                    {t("ATT&CK")} {tt}
+                  </span>
+                ))}
+              </div>
+            )}
             {editor ? (
               <>
                 <label className="sr-only" htmlFor="rule-name">
@@ -319,6 +437,7 @@ export default function RuleDetail() {
                   ref={fitHeight}
                   value={form.name}
                   required
+                  aria-invalid={form.name.trim() === ""}
                   onChange={(ev) => {
                     set({ name: ev.target.value.replace(/\s*\n\s*/g, " ") });
                     fitHeight(ev.currentTarget);
@@ -349,18 +468,29 @@ export default function RuleDetail() {
               </div>
             )}
           </div>
+        </header>
+        {/* the facts that answer "is this rule healthy, what's next" stay in view while the page scrolls */}
+        <div className="rule-summary" role="region" aria-label={t("Rule summary")}>
+          <StatusPill status={r.lifecycle_status} />
+          <span className="rule-fact">
+            <span className="muted">{t("Weight")}</span> <strong className="tabular">{num(weight)}</strong>
+          </span>
+          <span className="rule-fact">
+            <span className="muted">{t("Next check")}</span> <strong className="tabular">{fmtDate(r.verification_due)}</strong>
+            {r.issues_at ? (
+              <span className="badge-gap">{t("Last check found issues")}</span>
+            ) : !r.last_verified_at ? (
+              <span className="pill pill-warn pill-mark">{t("Never verified")}</span>
+            ) : r.verification_overdue ? (
+              <span className="pill pill-warn pill-mark">{t("Overdue")}</span>
+            ) : null}
+          </span>
           {editor && (
-            <div className="row-actions">
-              {dirty ? (
-                <button type="submit" className="btn btn-primary" disabled={busy}>
-                  {t("Save changes")}
-                </button>
-              ) : (
-                <span className="saved-tick" role="status">
-                  {t("All changes saved")}
-                </span>
-              )}
-              <VerifyMenu code={code} btnClass={dirty ? "btn" : "btn btn-primary"} onRecord={() => setVerifying(true)} onTested={() => setTestsKey((n) => n + 1)} />
+            <span className="rule-summary-actions">
+              {saveStatus}
+              <button type="button" className="btn btn-primary" onClick={() => setVerifying(true)}>
+                {t("Record check")}
+              </button>
               <MoreMenu
                 items={[
                   siemName !== null && {
@@ -374,16 +504,11 @@ export default function RuleDetail() {
                   can("admin") && { label: t("Delete rule"), onClick: () => void remove(), danger: true },
                 ]}
               />
-            </div>
+            </span>
           )}
-        </header>
+        </div>
         {!editor && <p className="form-notice">{t("Read-only: your role cannot change rules.")}</p>}
         <ErrorNote error={error} />
-        {saved && !dirty && (
-          <p className="form-notice" role="status">
-            {saved}
-          </p>
-        )}
 
         {editor &&
           (() => {
@@ -408,7 +533,8 @@ export default function RuleDetail() {
             );
           })()}
 
-        <div className="split">
+        {/* one sheet divided by seams, not a stack of separate boxes */}
+        <div className="split sheet">
           <div className="split-side stack-lg">
             <section className="card stack" aria-labelledby="mh">
               <h2 id="mh">{t("Metrics")}</h2>
@@ -428,7 +554,7 @@ export default function RuleDetail() {
                       step={5}
                       disabled={!editor}
                       value={v === null ? 0 : Math.round(v * 100)}
-                      className={v === null ? "unset" : ""}
+                      className={`m-${m.key}${v === null ? " unset" : ""}`}
                       onChange={(ev) => set({ [m.key]: Number(ev.target.value) / 100 } as Partial<Form>)}
                     />
                     <span className="small muted">
@@ -452,11 +578,11 @@ export default function RuleDetail() {
               <div className="metric-results">
                 <div>
                   <span className="small muted">{t("Weight (eff × impl × cov)")}</span>
-                  <span className="big accent">{num(weight)}</span>
+                  <span className="big">{num(weight)}</span>
                 </div>
                 <div>
                   <span className="small muted">{t("Potential (eff − weight)")}</span>
-                  <span className="big data1">{num(potential)}</span>
+                  <span className="big">{num(potential)}</span>
                 </div>
               </div>
               {r.effective_target !== null && (
@@ -539,26 +665,20 @@ export default function RuleDetail() {
 
             <LifecyclePanel level="l3" code={code} onChanged={() => void rule.reload()} />
             <TasksPanel level="l3" code={code} />
-            {editor && (
-              <p className="instant-note">
-                {t(
-                  "Checklist, status, verification, output metrics and configuration are saved as soon as you change them. Everything else on this page is saved with “Save changes”.",
-                )}
-              </p>
-            )}
           </div>
 
           <div className="split-wide stack-lg">
-            <RuleTestsSection key={testsKey} code={code} onChanged={() => void history.reload()} />
+            <RuleTestsSection code={code} onChanged={() => void history.reload()} />
 
             <section className="card stack" aria-labelledby="dh">
               <h2 id="dh">{t("Details")}</h2>
+              <h3 className="h-sm form-sub">{t("Dates, risk and identifiers")}</h3>
               <div className="form-grid">
                 <label className="field">
                   {t("Onboarded on")}
-                  <input
+                  <DateInput
                     className="input"
-                    type="date"
+
                     disabled={!editor}
                     value={form.onboarded_at}
                     onChange={(ev) => set({ onboarded_at: ev.target.value })}
@@ -571,10 +691,18 @@ export default function RuleDetail() {
                     type="number"
                     min={1}
                     max={3650}
-                    placeholder={t("Default")}
                     disabled={!editor}
                     value={form.interval}
+                    aria-describedby="inh-interval"
                     onChange={(ev) => set({ interval: ev.target.value })}
+                  />
+                  <InheritNote
+                    id="inh-interval"
+                    own={form.interval !== ""}
+                    value={defaultDays.data == null ? null : t("{n} days", { n: defaultDays.data })}
+                    source={t("the settings")}
+                    editor={editor}
+                    onReset={() => set({ interval: "" })}
                   />
                 </label>
                 <label className="field">
@@ -583,23 +711,35 @@ export default function RuleDetail() {
                     className="input"
                     disabled={!editor}
                     value={form.risk}
+                    aria-describedby="inh-risk"
                     onChange={(ev) => set({ risk: ev.target.value })}
                   >
-                    <option value="">
-                      {r.risk_source === "l2"
-                        ? t("Same as L2 ({risk})", { risk: r.effective_risk })
-                        : t("Same as L2 (not set)")}
-                    </option>
+                    <option value="">{t("Inherited")}</option>
                     {[1, 2, 3, 4, 5].map((n) => (
                       <option key={n} value={n}>
                         {n}
                       </option>
                     ))}
                   </select>
-                  {r.risk_source === "system" && (
-                    <span className="small muted">
+                  {r.risk_source === "system" ? (
+                    <span id="inh-risk" className="small muted inherit-note">
                       {t("Used: {risk}, raised by system {name}", { risk: r.effective_risk, name: r.risk_system ?? "" })}
                     </span>
+                  ) : (
+                    <InheritNote
+                      id="inh-risk"
+                      own={form.risk !== ""}
+                      value={
+                        form.risk === "" && r.effective_risk != null
+                          ? String(r.effective_risk)
+                          : form.risk === ""
+                            ? t("not set")
+                            : null
+                      }
+                      source={t("the L2 use case")}
+                      editor={editor}
+                      onReset={() => set({ risk: "" })}
+                    />
                   )}
                 </label>
                 <label className="field">
@@ -610,13 +750,23 @@ export default function RuleDetail() {
                     min={0}
                     max={100}
                     disabled={!editor}
-                    placeholder={
-                      r.target_source && r.target_source !== "rule"
-                        ? `${Math.round((r.effective_target ?? 0) * 100)} (${r.target_source === "l2" ? t("from L2") : t("from risk")})`
-                        : t("From L2 or risk level")
-                    }
                     value={form.target}
+                    aria-describedby="inh-target"
                     onChange={(ev) => set({ target: ev.target.value })}
+                  />
+                  <InheritNote
+                    id="inh-target"
+                    own={form.target !== ""}
+                    value={
+                      form.target === "" && r.target_source && r.target_source !== "rule"
+                        ? `${Math.round((r.effective_target ?? 0) * 100)} %`
+                        : form.target === ""
+                          ? t("not set")
+                          : null
+                    }
+                    source={r.target_source === "risk" ? t("the risk level") : t("the L2 use case")}
+                    editor={editor}
+                    onReset={() => set({ target: "" })}
                   />
                 </label>
                 <label className="field">
@@ -642,7 +792,7 @@ export default function RuleDetail() {
                   {t("SIEM rule IDs")}
                   <input
                     className="input mono"
-                    placeholder={t("Saved search or rule id; separate with ;")}
+                    placeholder={t("IDs, separated by ;")}
                     title={t("Links this rule to the SIEM rule inventory and alert counts (Integrations page)")}
                     disabled={!editor}
                     value={form.siem}
@@ -650,6 +800,7 @@ export default function RuleDetail() {
                   />
                 </label>
               </div>
+              <h3 className="h-sm form-sub">{t("What the rule reads and covers")}</h3>
               <div className="form-grid">
                 <MultiSelect
                   label={t("Log sources")}
@@ -696,34 +847,40 @@ export default function RuleDetail() {
                   )
                 );
               })()}
-              <div className="form-grid ref-links" aria-label={t("Rules that share an entry")}>
-                {(
-                  [
-                    ["log_source", r.log_sources, lists.data?.log],
-                    ["detection_technology", r.detection_technologies, lists.data?.tech],
-                    ["scope", r.scopes, lists.data?.scope],
-                  ] as const
-                ).map(([kind, names, items]) => (
-                  <div key={kind} className="small">
-                    {names.length > 0 && (
-                      <>
-                        <span className="muted">{t("Show rules with:")} </span>
-                        <Chips
-                          items={[...names]}
-                          href={(n) => refHref(kind, n)}
-                          warn={kind === "log_source" ? (n) => logSourceWarning(lsStatus.data?.get(n)) : undefined}
-                          title={(n) => {
-                            const used = items?.find((i) => i.name === n)?.used_by?.length;
-                            return used === undefined
-                              ? t("Show all rules that use {name}", { name: n })
-                              : t("{n} L3 rules use {name}", { n: used, name: n });
-                          }}
-                        />
-                      </>
-                    )}
+              {(r.log_sources.length > 0 || r.detection_technologies.length > 0 || r.scopes.length > 0) && (
+                <details className="kpi-more ref-links">
+                  <summary>{t("Rules that share an entry")}</summary>
+                  <div className="form-grid">
+                    {(
+                      [
+                        ["log_source", r.log_sources, lists.data?.log],
+                        ["detection_technology", r.detection_technologies, lists.data?.tech],
+                        ["scope", r.scopes, lists.data?.scope],
+                      ] as const
+                    ).map(([kind, names, items]) => (
+                      <div key={kind} className="small">
+                        {names.length > 0 && (
+                          <>
+                            <span className="muted">{t("Show rules with:")} </span>
+                            <Chips
+                              items={[...names]}
+                              href={(n) => refHref(kind, n)}
+                              warn={kind === "log_source" ? (n) => logSourceWarning(lsStatus.data?.get(n)) : undefined}
+                              title={(n) => {
+                                const used = items?.find((i) => i.name === n)?.used_by?.length;
+                                return used === undefined
+                                  ? t("Show all rules that use {name}", { name: n })
+                                  : t("{n} L3 rules use {name}", { n: used, name: n });
+                              }}
+                            />
+                          </>
+                        )}
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
+                </details>
+              )}
+              <h3 className="h-sm form-sub">{t("Notes")}</h3>
               <MarkdownField
                 label={t("Description")}
                 readOnly={!editor}
@@ -746,19 +903,6 @@ export default function RuleDetail() {
             <ConfigPanel level="l3" code={code} editor={editor} onDirtyChange={setConfigDirty} />
           </div>
         </div>
-        {editor && dirty && (
-          <div className="unsaved-bar" role="status">
-            <span>{t("Unsaved changes to the rule details and metrics.")}</span>
-            <span className="row-actions">
-              <button type="button" className="btn btn-ghost" onClick={discard} disabled={busy}>
-                {t("Discard")}
-              </button>
-              <button type="submit" className="btn btn-primary" disabled={busy}>
-                {busy ? t("Saving…") : t("Save changes")}
-              </button>
-            </span>
-          </div>
-        )}
       </form>
 
       {verifying && (

@@ -189,7 +189,7 @@ export function CoverageCell({ d }: { d: Pick<DriverCoverage, "coverage" | "gap"
   return (
     <span className="cov-cell">
       <span className="bar" aria-hidden="true">
-        <div className={d.low ? "bar-accent" : "d1"} style={{ width: `${Math.round((d.coverage ?? 0) * 100)}%` }} />
+        <div className={d.low ? "bar-gap" : "d1"} style={{ width: `${Math.round((d.coverage ?? 0) * 100)}%` }} />
       </span>
       <span className="small strong">{pct(d.coverage)}</span>
       {d.low && <span className="badge-low">{t("low")}</span>}

@@ -11,7 +11,7 @@ import {
 } from "../api";
 import { useAuth } from "../auth";
 import { LEVEL_LABEL } from "./DataComponents";
-import { ErrorNote, Modal, ShowMore, useLoad, useShowMore } from "./ui";
+import { ErrorNote, Modal, ShowMore, useLoad, useShowMore, DateInput } from "./ui";
 import { fmtDate } from "../lib/format";
 import { attackUrl } from "../lib/attack";
 import type { L3Prefill } from "./NewRuleDialog";
@@ -689,9 +689,9 @@ function SnoozeDialog({ s, onClose, onSaved }: { s: Suggestion; onClose: () => v
         {choice === "date" && (
           <label className="field">
             {t("Until")}
-            <input
+            <DateInput
               className="input"
-              type="date"
+
               required
               min={inDays(1)}
               value={date}

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { api } from "../api";
-import { ErrorNote, Modal, useLoad } from "./ui";
+import { ErrorNote, Modal, useLoad, DateInput } from "./ui";
 import { today } from "../lib/format";
 import { t } from "../i18n";
 
@@ -113,13 +113,7 @@ export function NewL3Dialog({
         </label>
         <label className="field">
           {t("Onboarded on")}
-          <input
-            type="date"
-            className="input"
-            value={onboarded}
-            max={today()}
-            onChange={(e) => setOnboarded(e.target.value)}
-          />
+          <DateInput className="input" value={onboarded} max={today()} onChange={(e) => setOnboarded(e.target.value)} />
         </label>
         {prefill?.technique && (
           <p className="small" style={{ margin: 0 }}>

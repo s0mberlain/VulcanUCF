@@ -166,7 +166,7 @@ export default function DetectionRequests() {
         </EmptyState>
       ) : (
         <>
-          <section className="card uc-filters" aria-label={t("Filter detection requests")}>
+          <section className="toolbar uc-filters" aria-label={t("Filter detection requests")}>
             <label className="sr-only" htmlFor="req-q">
               {t("Search by title")}
             </label>

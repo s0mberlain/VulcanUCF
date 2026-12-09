@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, type AttackCoverage, type AttackTech, type RemapResult } from "../api";
 import { useAuth } from "../auth";
@@ -36,6 +36,12 @@ const TABS: [Tab, string][] = [
 ];
 
 /** Plan › ATT&CK coverage: the matrix, the use case suggestions and the coverage gaps (?tab=). */
+/** Marks a sideways-scrolling box with the sides that hide more content, for a fade at that edge. */
+function markEdges(el: HTMLElement) {
+  el.classList.toggle("more-left", el.scrollLeft > 2);
+  el.classList.toggle("more-right", el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+}
+
 export default function AttackPage() {
   const [params, setParams] = useSearchParams();
   const asked = params.get("tab");
@@ -118,6 +124,12 @@ function SuggestionsTab({ mode, onMode }: { mode: "suggestions" | "gaps"; onMode
 }
 
 function AttackMatrix() {
+  // the matrix shows a fade on the side where more tactics are hidden
+  const edges = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    markEdges(el);
+    new ResizeObserver(() => markEdges(el)).observe(el);
+  }, []);
   const { can } = useAuth();
   const cov = useLoad<AttackCoverage>(() => api.attackCoverage());
   const [sel, setSel] = useState<AttackTech | null>(null);
@@ -171,7 +183,9 @@ function AttackMatrix() {
         <div className="notice-bar" role="status">
           <div>
             <strong>
-              {c.outdated.length} {t("technique IDs in")} {outdatedRules} {t("rules are outdated.")}
+              {c.outdated.length === outdatedRules
+                ? t("{n} rules use an outdated technique ID.", { n: outdatedRules })
+                : t("{rules} rules use {ids} outdated technique IDs.", { rules: outdatedRules, ids: c.outdated.length })}
             </strong>{" "}
             {replaceable > 0
               ? t(
@@ -238,6 +252,7 @@ function AttackMatrix() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
+            {!sel && <span className="small muted">{t("Pick a technique to see its rules.")}</span>}
             <label className="check small">
               <input type="checkbox" checked={onlyCovered} onChange={(e) => setOnlyCovered(e.target.checked)} />
               {t("Only techniques with rules")}
@@ -253,7 +268,7 @@ function AttackMatrix() {
                 {t("Rule, not scored")}
               </span>
               <span>
-                <span className="tech-count">n</span>
+                <span className="tech-count">2</span>
                 {t("Number of rules")}
               </span>
               <span className="ramp">
@@ -265,7 +280,7 @@ function AttackMatrix() {
               </span>
             </div>
           </div>
-          <div className="attack-matrix">
+          <div className="attack-matrix" ref={edges} onScroll={(e) => markEdges(e.currentTarget)}>
             {c?.tactics.map((tt) => {
               const techs = tt.techniques.filter((x) => match(x) || x.subs.some(match));
               return (
@@ -299,13 +314,15 @@ function AttackMatrix() {
           </div>
         </section>
 
-        <aside className="card split-side stack attack-detail" aria-live="polite">
-          {sel ? (
+        {/* the detail panel takes room only once a technique is picked, so the matrix gets the full width */}
+        {sel && (
+          <aside className="card split-side stack attack-detail" aria-live="polite">
+            <button type="button" className="icon-btn attack-detail-close" aria-label={t("Close")} onClick={() => setSel(null)}>
+              ×
+            </button>
             <TechDetail tt={sel} onPick={setSel} />
-          ) : (
-            <p className="muted">{t("Pick a technique to see its rules.")}</p>
-          )}
-        </aside>
+          </aside>
+        )}
       </div>
 
       {remapOpen && (

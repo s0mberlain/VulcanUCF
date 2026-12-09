@@ -12,7 +12,7 @@ import {
 import { STATUS_LABEL } from "../lib/format";
 import { businessOptions, complianceOptions } from "./Drivers";
 import { DRIVER_TYPE_LABEL, loadMeta } from "./LifecyclePanel";
-import { ErrorNote, Modal, MultiSelect, useLoad } from "./ui";
+import { ErrorNote, Modal, MultiSelect, useLoad, DateInput } from "./ui";
 import { t } from "../i18n";
 import { translateServer } from "../serverTexts";
 
@@ -49,12 +49,12 @@ export function BulkBar({
 }
 
 /** Result list after a bulk change: what was changed and what was skipped, with the reason. */
-function Results({ result, onClose }: { result: BulkResult; onClose: () => void }) {
+function Results({ result, onClose, rules }: { result: BulkResult; onClose: () => void; rules?: boolean }) {
   const failed = result.results.filter((r) => !r.ok);
   return (
     <div className="stack">
       <p className="form-notice" role="status">
-        {t("{n} use cases changed.", { n: result.changed })}
+        {rules ? t("{n} checks recorded.", { n: result.changed }) : t("{n} use cases changed.", { n: result.changed })}
         {failed.length > 0 && " " + t("{n} skipped:", { n: failed.length })}
       </p>
       {failed.length > 0 && (
@@ -342,6 +342,68 @@ function LifecycleForm({
   );
 }
 
+/**
+ * Record one check for several rules at once (Due checks). There is no bulk endpoint for rules:
+ * the existing per-rule call runs for each one in turn, with progress, and a rule that fails is
+ * listed with the reason while the others are still recorded.
+ */
+export function BulkVerifyRules({
+  codes: selected,
+  failed = 0,
+  onClose,
+  onSaved,
+}: {
+  codes: string[];
+  /** how many of the selected rules failed their last check */
+  failed?: number;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  // the list is fixed when the dialog opens: the page clears its selection once the checks are saved
+  const [codes] = useState(selected);
+  const [done, setDone] = useState<number | null>(null);
+  const [result, setResult] = useState<BulkResult | null>(null);
+  async function run(b: { result: "ok" | "issues"; note: string; verified_at?: string }) {
+    const results: BulkResult["results"] = [];
+    setDone(0);
+    for (const code of codes) {
+      try {
+        await api.verify("l3", code, b);
+        results.push({ code, ok: true, error: null });
+      } catch (err) {
+        results.push({ code, ok: false, error: (err as Error).message });
+      }
+      setDone(results.length);
+    }
+    setResult({ changed: results.filter((r) => r.ok).length, results });
+    onSaved();
+  }
+  return (
+    <Modal title={t("Record check for {n} rules", { n: codes.length })} open onClose={onClose}>
+      {result ? (
+        <Results result={result} onClose={onClose} rules />
+      ) : (
+        <>
+          <p className="muted small bulk-codes">{codes.join(", ")}</p>
+          {failed > 0 && (
+            <p className="form-notice">
+              {failed === codes.length
+                ? t("All {n} selected rules found issues at their last check.", { n: failed })
+                : t("{a} of the {b} selected rules found issues at their last check.", { a: failed, b: codes.length })}
+            </p>
+          )}
+          {done !== null && (
+            <p className="form-notice" role="status" aria-live="polite">
+              {t("Recording {a} of {b}…", { a: Math.min(done + 1, codes.length), b: codes.length })}
+            </p>
+          )}
+          <VerifyForm busy={done !== null} onCancel={onClose} onSubmit={(b) => void run(b)} />
+        </>
+      )}
+    </Modal>
+  );
+}
+
 function VerifyForm({
   busy,
   onCancel,
@@ -351,7 +413,8 @@ function VerifyForm({
   onCancel: () => void;
   onSubmit: (b: { result: "ok" | "issues"; note: string; verified_at?: string }) => void;
 }) {
-  const [result, setResult] = useState<"ok" | "issues">("ok");
+  // no result is preselected: one click on Save must never record many checks as passed unseen
+  const [result, setResult] = useState<"ok" | "issues" | null>(null);
   const [note, setNote] = useState("");
   const [when, setWhen] = useState("");
   return (
@@ -359,11 +422,13 @@ function VerifyForm({
       className="stack"
       onSubmit={(e: FormEvent) => {
         e.preventDefault();
-        onSubmit({ result, note, ...(when ? { verified_at: when } : {}) });
+        if (result) onSubmit({ result, note, ...(when ? { verified_at: when } : {}) });
       }}
     >
       <fieldset className="radio-row">
-        <legend>{t("Result")}</legend>
+        <legend>
+          {t("Result")} <span className="muted small">{t("(choose one)")}</span>
+        </legend>
         <label>
           <input type="radio" checked={result === "ok"} onChange={() => setResult("ok")} /> {t("Works as expected")}
         </label>
@@ -377,9 +442,9 @@ function VerifyForm({
       </label>
       <label className="field">
         {t("Date (leave empty for today)")}
-        <input className="input" type="date" value={when} onChange={(e) => setWhen(e.target.value)} />
+        <DateInput className="input" value={when} onChange={(e) => setWhen(e.target.value)} />
       </label>
-      <Actions busy={busy} label={t("Save verification")} onCancel={onCancel} />
+      <Actions busy={busy} disabled={!result} label={t("Save verification")} onCancel={onCancel} />
     </form>
   );
 }

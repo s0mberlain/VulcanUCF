@@ -31,6 +31,7 @@ import {
   useDraftBackup,
   useLoad,
   useUnsavedGuard,
+  DateInput,
 } from "../components/ui";
 import { Markdown, MarkdownField } from "../components/Markdown";
 import { RiskCoverage, useCaseHref, type RiskUseCase } from "../components/RiskCoverage";
@@ -817,9 +818,9 @@ function StepContext({
         <div className="form-grid">
           <label className="field">
             {t("Interview date")} *
-            <input
+            <DateInput
               className={"input" + (dateError ? " is-invalid" : "")}
-              type="date"
+
               max={today()}
               min={iv.min_date ?? undefined}
               value={form.interview_date}
@@ -3035,9 +3036,9 @@ function ConfirmDialog({
         </label>
         <label className="field">
           {t("Confirmation date")}
-          <input
+          <DateInput
             className={"input" + (bad ? " is-invalid" : "")}
-            type="date"
+
             min={iv.interview_date}
             max={today()}
             value={on}

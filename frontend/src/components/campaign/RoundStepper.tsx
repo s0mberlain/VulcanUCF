@@ -1,10 +1,10 @@
 import type { TestRound } from "../../api";
-import { locale, t } from "../../i18n";
-import { asUtc } from "../../lib/format";
+import { t } from "../../i18n";
+import { fmtClock } from "../../lib/format";
 
 type StepState = "done" | "current" | "todo";
 
-const clock = (iso: string) => new Date(asUtc(iso)).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
+const clock = (iso: string) => fmtClock(iso);
 
 /** "J. Roth · 10:20 – 10:21": who executed and when. */
 function redSub(round: TestRound): string {

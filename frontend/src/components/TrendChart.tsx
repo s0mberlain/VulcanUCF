@@ -1,6 +1,6 @@
 import { t } from "../i18n";
-import { asUtc } from "../lib/format";
-import { useId, useState } from "react";
+import { asUtc, fmtMonth } from "../lib/format";
+import { useEffect, useId, useRef, useState } from "react";
 
 export interface TrendDatum {
   label: string;
@@ -9,11 +9,9 @@ export interface TrendDatum {
   live?: boolean;
 }
 
-const W = 320;
-const H = 120;
-const PAD = { l: 34, r: 10, t: 10, b: 20 };
+const W0 = 320;
 
-const SHORT = new Intl.DateTimeFormat(undefined, { month: "short", year: "2-digit" });
+const SHORT = fmtMonth({ month: "short", year: "2-digit" });
 function shortDate(iso: string) {
   // a plain date is a local calendar day; a time without zone comes from the API in UTC
   const d = new Date(iso.length === 10 ? iso + "T00:00:00" : asUtc(iso));
@@ -25,15 +23,35 @@ export default function TrendChart({
   data,
   unit,
   title,
+  compact = false,
 }: {
   data: TrendDatum[];
   unit: "pct" | "count";
   title: string;
+  /** a low line for a table row: two axis labels instead of three */
+  compact?: boolean;
 }) {
+  const H = compact ? 64 : 120;
+  const PAD = compact ? { l: 34, r: 10, t: 6, b: 17 } : { l: 34, r: 10, t: 10, b: 20 };
   const id = useId();
   const [hover, setHover] = useState<number | null>(null);
+  // the drawing is as wide as its box, so axis labels keep their real 11px instead of scaling down
+  const box = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(W0);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setW(Math.max(160, Math.round(e.contentRect.width))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [data.length]);
   const vals = data.map((d) => d.value).filter((v): v is number => v !== null);
-  if (vals.length === 0) return <p className="muted small chart-empty">{t("No data yet")}</p>;
+  if (vals.length === 0)
+    return (
+      <p ref={box as never} className="muted small chart-empty">
+        {t("No data yet")}
+      </p>
+    );
 
   let lo = unit === "pct" ? 0 : Math.min(...vals);
   let hi = unit === "pct" ? Math.max(0.25, Math.min(1, Math.ceil(Math.max(...vals) * 4) / 4)) : Math.max(...vals);
@@ -53,11 +71,11 @@ export default function TrendChart({
     if (!p) return;
     path += `${path && pts[i - 1] ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`;
   });
-  const ticks = [lo, (lo + hi) / 2, hi];
+  const ticks = compact ? [lo, hi] : [lo, (lo + hi) / 2, hi];
   const h = hover !== null ? data[hover] : null;
 
   return (
-    <div className="trend-chart">
+    <div className="trend-chart" ref={box}>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         role="img"

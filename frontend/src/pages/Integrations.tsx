@@ -43,12 +43,12 @@ function SourceCard({ s, editor, onDelete }: { s: SiemSourceInfo; editor: boolea
         </div>
         <div className="kpi-mini">
           <span className="kpi-label">{t("Without use case")}</span>
-          <span className={`kpi-value-sm ${s.unlinked.length ? "accent" : ""}`}>{s.unlinked.length}</span>
+          <span className={`kpi-value-sm ${s.unlinked.length ? "warn-ink" : ""}`}>{s.unlinked.length}</span>
           <span className="kpi-sub">{t("Detections the framework does not know")}</span>
         </div>
         <div className="kpi-mini">
           <span className="kpi-label">{t("Disabled in the SIEM")}</span>
-          <span className={`kpi-value-sm ${s.disabled_but_operational.length ? "accent" : ""}`}>
+          <span className={`kpi-value-sm ${s.disabled_but_operational.length ? "warn-ink" : ""}`}>
             {s.disabled_but_operational.length}
           </span>
           <span className="kpi-sub">{t("but operational in the app")}</span>

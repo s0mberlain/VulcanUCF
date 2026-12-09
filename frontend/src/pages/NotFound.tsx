@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { t } from "../i18n";
 
 export default function NotFound() {
@@ -8,6 +9,9 @@ export default function NotFound() {
       </header>
       <div className="empty">
         <p>{t("This page does not exist.")}</p>
+        <Link to="/" className="btn btn-primary">
+          {t("Go to Home")}
+        </Link>
       </div>
     </>
   );

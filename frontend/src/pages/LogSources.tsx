@@ -13,7 +13,7 @@ import { Markdown, MarkdownField } from "../components/Markdown";
 import { DataComponentsEditor, DcBar } from "../components/DataComponents";
 import { DettectImportDialog } from "../components/DettectImport";
 import { deleteRefConfirmed, RefFormDialog } from "../components/RefEditor";
-import { ErrorNote, Modal, ShowMore, useLoad, useShowMore } from "../components/ui";
+import { ErrorNote, Modal, ShowMore, useLoad, useShowMore, DateInput } from "../components/ui";
 import { fmtDate } from "../lib/format";
 import { CHECK_HINT, CHECK_LABEL, STATE_CLASS, STATE_LABEL } from "../lib/logSources";
 import { t } from "../i18n";
@@ -389,7 +389,7 @@ export function VerifyLogSourceDialog({
         <MarkdownField label={t("Overall note")} value={note} onChange={setNote} rows={3} />
         <label className="field">
           {t("Date (leave empty for today)")}
-          <input className="input" type="date" value={when} onChange={(e) => setWhen(e.target.value)} />
+          <DateInput className="input" value={when} onChange={(e) => setWhen(e.target.value)} />
         </label>
         {issues && (
           <p className="form-notice">{t("A check with issues is recorded, but the log source does not count as verified until a check is OK.")}</p>

@@ -1478,7 +1478,14 @@ export const api = {
     }>,
   ) => request<User>("PATCH", `/api/users/${id}`, u),
   deleteUser: (id: number) => request<void>("DELETE", `/api/users/${id}`),
-  audit: (limit = 100) => request<AuditEntry[]>("GET", `/api/audit?limit=${limit}`),
+  audit: (limit = 100, filter: { username?: string; action?: string; hide_logins?: boolean } = {}) => {
+    const q = new URLSearchParams({ limit: String(limit) });
+    if (filter.username) q.set("username", filter.username);
+    if (filter.action) q.set("action", filter.action);
+    if (filter.hide_logins) q.set("hide_logins", "true");
+    return request<AuditEntry[]>("GET", `/api/audit?${q}`);
+  },
+  auditUsers: () => request<string[]>("GET", "/api/audit/users"),
 
   scores: () => request<Scores>("GET", "/api/scores"),
   due: (withinDays = 30) => request<DueRule[]>("GET", `/api/verification/due?within_days=${withinDays}`),

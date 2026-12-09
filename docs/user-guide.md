@@ -121,7 +121,8 @@ work is done. The number next to *My work* in the menu counts the items under *F
 | interview a business owner about a system | Plan → Threat modelling ([how](#threat-modelling-with-business-owners)) |
 | see which ATT&CK techniques we cover | Plan → ATT&CK coverage ([how](#attck-coverage)) |
 | plan a purple team exercise | Verify → Campaigns → **New campaign** ([how](#plan-a-campaign)) |
-| test one rule quickly | Rule page → arrow next to *Record check* → **Run quick test** ([how](#quick-tests)) |
+| test one rule quickly | Rule page → *Tests* → **Quick test** ([how](#quick-tests)) |
+| open a rule by its ID | **Go to rule** in the menu, or Ctrl K (⌘K on a Mac) on any page |
 | see which attacks were missed | Verify → Findings ([how](#findings)) |
 | import alert and incident numbers | Measure → Output metrics → **Import incidents or figures** ([how](#fill-the-output-metrics)) |
 | download a report or export | Measure → Reports & exports ([how](#reports--exports)) |
@@ -582,9 +583,20 @@ details:
 | **Verify every (days)** | Overrides the default check interval for this rule |
 | **Onboarded on** | When the rule went live |
 
-Metrics and details are saved with **Save changes**. When nothing is left to save, the header says
-*All changes saved*. The definition of done, status, checks, output metrics and configuration are
-saved as soon as you change them.
+Everything on the rule page saves by itself: a field is saved when you leave it, or shortly after
+you stop typing or dragging a slider. The bar under the rule name says *Saving…*, then *Saved · Undo*.
+Undo puts the previous values back and stays offered until you edit again or leave the page; after
+it the bar says *Restored the previous values*. A field the page cannot
+save, such as an unknown ATT&CK ID or an empty name, is marked and the bar says *Not saved*
+until you fix it or choose **Discard changes**.
+
+That bar stays at the top of the window while you scroll. It shows the rule's status, its weight and
+the date of the next check (marked when the last check found issues, the check is overdue or the rule
+was never verified), next to **Record check** and **More**.
+
+Fields that can come from elsewhere (*Verify every (days)*, *Risk level*, *Target implementation*)
+say under them what applies when they are empty, for example *Inherited: 180 days from the
+settings*. A value you enter replaces it; **Use inherited** clears it again.
 
 Further down the page shows the rule's **tests** (which scopes are covered, open findings),
 **output metrics** per month, **tasks** and the **configuration**.
@@ -757,8 +769,12 @@ Data quality 3 or more counts as *Full*, 1 to 2.9 as *Partial*. The same import 
 ### Due checks
 
 **Verify → Due checks** lists what has to be checked again. It has two tabs, **Rules** and **Log
-sources**. The figures at the top show the health, what is overdue, what failed its last check and
-what is due in the window (*Next 30 days* or *Next 90 days*). Click a figure to filter the table.
+sources**. The line at the top shows the verification health. The filter chips sort every rule into
+exactly one state, with its count: *Failed last check*, *Overdue* (past the due date), *Never
+verified* and *Due in 30 days* (or 90, with the window chips). A rule whose last check failed counts
+only as failed, also when it is past its date, so the figures add up across Home and this page.
+The chip *Late* shows *Overdue* and *Never verified* together: that is the number on the *Due checks*
+entry of the menu.
 
 ![Due checks](screenshots/due-checks.png)
 
@@ -768,10 +784,17 @@ To record that a rule still works, for example after replaying logs:
 
 1. Click **Record check** on the rule page, on the L2 detail in the tree or in the *Due checks*
    table.
-2. Choose the **result**: *Works as expected* or *Issues found*.
+2. Choose the **result**: *Works as expected* or *Issues found*. When you check several rules at
+   once, no result is preselected and the dialog says how many of them failed their last check.
 3. Add a note and, if the check was not today, the date. Click **Save verification**.
 
-The arrow next to *Record check* offers **Run quick test** instead (see [Quick tests](#quick-tests)).
+To record the same result for several rules, tick them in the *Due checks* table (the box in the
+header ticks the shown rules; when the filter matches more, **Select all … matching** adds the rest)
+and click **Record check for selected**. Each rule gets its own check; a rule that cannot be checked
+is listed with the reason, the others are still recorded. **Cancel** keeps your selection.
+
+To test a rule with an attack instead, use **Quick test** in the *Tests* section of the rule page
+(see [Quick tests](#quick-tests)).
 Only a check without issues moves the due date. The default interval of 180 days is shown under
 *Settings → General → Verification intervals*; a rule can set its own under **Verify every (days)**.
 
@@ -895,7 +918,7 @@ by the red team* until an analyst links the rules (filter **No rule**).
 #### Quick tests
 
 For a single test without planning, use **Verify → Campaigns → Quick tests → New quick test**, or
-the arrow next to **Record check** on a rule page → **Run quick test**. Execution and result are
+**Quick test** in the *Tests* section of a rule page. Execution and result are
 recorded at once. A failed quick test without a linked rule becomes a finding of the technique
 itself (*No rule covers technique …*). Quick tests can be closed like campaign tests.
 
@@ -1036,7 +1059,7 @@ audit log also for auditors. Auditors can read the other sections but not change
 | | **Integrations** | **API tokens** for the SIEM (*SIEM push only*, *Read only* or both), the SIEM rule inventory, SIEM rules without a use case (with suggestions by ATT&CK technique) and rules disabled in the SIEM but operational in the app |
 | **Access** | **Users** | **Add local user** with a role, change roles, disable or delete accounts, reset passwords and two-factor login. Red team accounts have an end date: fixed, or the end of their campaigns. Single sign-on accounts get their role from the identity provider |
 | | **Single sign-on** | See [Single sign-on](#single-sign-on) |
-| | **Audit log** | Every sign-in and change with old and new values, imports, settings changes and the client address |
+| | **Audit log** | Every change with old and new values, imports, settings changes and the client address; filter by user and action, sign-ins on request; the filters are kept in the address, so a filtered view can be shared, and rule IDs link to the rule |
 
 ### Import / Export
 

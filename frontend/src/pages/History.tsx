@@ -27,13 +27,26 @@ function fmtMetric(v: number | null | undefined, unit: string) {
   return unit === "pct" ? pct(v) : String(v);
 }
 
-function Delta({ a, b, unit }: { a: number | null | undefined; b: number | null | undefined; unit: string }) {
+// Figures where a fall is the good direction: the delta colour follows the meaning, not the sign
+const LOWER_IS_BETTER = new Set(["growth_potential"]);
+
+function Delta({
+  a,
+  b,
+  unit,
+  lower = false,
+}: {
+  a: number | null | undefined;
+  b: number | null | undefined;
+  unit: string;
+  lower?: boolean;
+}) {
   if (a === null || a === undefined || b === null || b === undefined) return <span className="muted">–</span>;
   const d = b - a;
   if (Math.abs(d) < 1e-9) return <span className="muted">±0</span>;
   const txt =
     unit === "pct" ? `${d > 0 ? "+" : "−"}${Math.abs(d * 100).toFixed(1)} pt` : `${d > 0 ? "+" : "−"}${Math.abs(d)}`;
-  return <span className={d > 0 ? "delta-up" : "delta-down"}>{txt}</span>;
+  return <span className={d > 0 !== lower ? "delta-up" : "delta-down"}>{txt}</span>;
 }
 
 export default function History() {
@@ -125,31 +138,39 @@ export default function History() {
           <p className="muted">{t("Only the current state exists. Take a snapshot to start the trend lines.")}</p>
         )}
         {tt && !showTable && (
-          <div className="trend-grid">
+          // one list divided by hairlines: a row per metric with its value, change and line
+          <div className="trend-rows" role="list">
             {tt.metrics.map((m) => (
-              <div className="card trend-card" key={m.key}>
-                <div className="trend-head">
-                  <span className="kpi-label">{t(m.label)}</span>
-                  <Delta a={first?.kpis[m.key]} b={last?.kpis[m.key]} unit={m.unit} />
-                </div>
+              <div className="trend-row" role="listitem" key={m.key}>
+                <span className="trend-name">{t(m.label)}</span>
                 <span className="trend-value">{fmtMetric(last?.kpis[m.key], m.unit)}</span>
-                <TrendChart
-                  title={t(m.label)}
-                  unit={m.unit}
-                  data={points.map((p) => ({
-                    label: p.label || fmtDate(p.taken_at),
-                    at: p.taken_at,
-                    value: p.kpis[m.key] ?? null,
-                    live: p.kind === "live",
-                  }))}
-                />
+                <span className="trend-delta">
+                  <Delta a={first?.kpis[m.key]} b={last?.kpis[m.key]} unit={m.unit} lower={LOWER_IS_BETTER.has(m.key)} />
+                </span>
+                <div className="trend-line">
+                  <TrendChart
+                    compact
+                    title={t(m.label)}
+                    unit={m.unit}
+                    data={points.map((p) => ({
+                      label: p.label || fmtDate(p.taken_at),
+                      at: p.taken_at,
+                      value: p.kpis[m.key] ?? null,
+                      live: p.kind === "live",
+                    }))}
+                  />
+                </div>
               </div>
             ))}
-            <div className="card trend-card">
-              <div className="trend-head">
-                <span className="kpi-label">{t("Framework changes per period")}</span>
-              </div>
-              <div className="legend">
+            <div className="trend-row" role="listitem">
+              <span className="trend-name">
+                {t("Framework changes per period")}
+                <span className="small muted trend-note">
+                  {t("First period left out: it holds everything before the first snapshot.")}
+                </span>
+              </span>
+              <span className="trend-value" />
+              <span className="trend-delta legend legend-stack">
                 <span>
                   <i className="d1" />
                   {t("Status changes")}
@@ -158,26 +179,25 @@ export default function History() {
                   <i className="d3" />
                   {t("Config commits")}
                 </span>
-              </div>
-              <div className="change-bars" role="img" aria-label={t("Status changes and config commits per period")}>
-                {points.slice(1).map((p) => (
-                  <div
-                    key={p.taken_at}
-                    className="change-bar"
-                    title={t("{label}: {a} status changes, {b} config commits", {
-                      label: p.label,
-                      a: p.lifecycle_changes,
-                      b: p.config_commits,
-                    })}
-                  >
-                    <div className="seg d3" style={{ height: `${(p.config_commits / changeMax) * 100}%` }} />
-                    <div className="seg d1" style={{ height: `${(p.lifecycle_changes / changeMax) * 100}%` }} />
-                  </div>
-                ))}
-              </div>
-              <span className="small muted">
-                {t("First period left out: it holds everything before the first snapshot.")}
               </span>
+              <div className="trend-line">
+                <div className="change-bars" role="img" aria-label={t("Status changes and config commits per period")}>
+                  {points.slice(1).map((p) => (
+                    <div
+                      key={p.taken_at}
+                      className="change-bar"
+                      title={t("{label}: {a} status changes, {b} config commits", {
+                        label: p.label,
+                        a: p.lifecycle_changes,
+                        b: p.config_commits,
+                      })}
+                    >
+                      <div className="seg d3" style={{ height: `${(p.config_commits / changeMax) * 100}%` }} />
+                      <div className="seg d1" style={{ height: `${(p.lifecycle_changes / changeMax) * 100}%` }} />
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
         )}
@@ -443,7 +463,7 @@ function CompareDialog({
                 <td className="num">{fmtMetric(cmp.kpis[m.key]?.a, m.unit)}</td>
                 <td className="num">{fmtMetric(cmp.kpis[m.key]?.b, m.unit)}</td>
                 <td className="num">
-                  <Delta a={cmp.kpis[m.key]?.a} b={cmp.kpis[m.key]?.b} unit={m.unit} />
+                  <Delta a={cmp.kpis[m.key]?.a} b={cmp.kpis[m.key]?.b} unit={m.unit} lower={LOWER_IS_BETTER.has(m.key)} />
                 </td>
               </tr>
             ))}

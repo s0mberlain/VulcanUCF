@@ -2,9 +2,9 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type OutputSummary } from "../api";
 import { useAuth } from "../auth";
-import OutputChart, { OutputLegend, fmtCount } from "../components/OutputChart";
+import OutputChart, { OutputLegend } from "../components/OutputChart";
 import { ErrorNote, useLoad } from "../components/ui";
-import { pct } from "../lib/format";
+import { fmtNum, pct } from "../lib/format";
 import { t } from "../i18n";
 
 export default function OutputPage() {
@@ -51,12 +51,12 @@ export default function OutputPage() {
       <section className="kpi-grid" aria-label={t("Totals")}>
         <div className="card kpi">
           <span className="kpi-label">{t("Alerts")}</span>
-          <span className="kpi-value">{tt ? fmtCount(tt.alerts) : "–"}</span>
+          <span className="kpi-value">{tt ? fmtNum(tt.alerts) : "–"}</span>
           <span className="kpi-sub">{s ? t("{n} rules reporting", { n: s.rules_reporting }) : "…"}</span>
         </div>
         <div className="card kpi">
           <span className="kpi-label">{t("Incidents")}</span>
-          <span className="kpi-value">{tt ? fmtCount(tt.incidents) : "–"}</span>
+          <span className="kpi-value">{tt ? fmtNum(tt.incidents) : "–"}</span>
           <span className="kpi-sub">
             {tt && tt.alerts ? t("{p} of alerts", { p: pct(tt.incidents / tt.alerts, 1) }) : "…"}
           </span>
@@ -114,9 +114,9 @@ export default function OutputPage() {
                       </Link>
                     </td>
                     <td className="num">{r.months}</td>
-                    <td className="num">{r.alerts.toLocaleString()}</td>
-                    <td className="num">{r.incidents.toLocaleString()}</td>
-                    <td className="num strong">{r.false_positives.toLocaleString()}</td>
+                    <td className="num">{fmtNum(r.alerts)}</td>
+                    <td className="num">{fmtNum(r.incidents)}</td>
+                    <td className="num strong">{fmtNum(r.false_positives)}</td>
                     <td>
                       <div className="fp-cell">
                         <div className="bar">
