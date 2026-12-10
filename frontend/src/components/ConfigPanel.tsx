@@ -144,7 +144,7 @@ export default function ConfigPanel({
   const initial = state.data ? state.data.content || (editor ? TEMPLATE : "") : text;
   const unsaved = editor && text !== initial;
   const navigate = useNavigate();
-  // what "Check in rule checker" hands over: the text in the editor, or the stored version for readers
+  // what "Check in SDC" hands over: the text in the editor, or the stored version for readers
   const checkText = editor ? text : original;
   useEffect(() => {
     onDirtyChange?.(unsaved);
@@ -258,12 +258,12 @@ export default function ConfigPanel({
             <button
               type="button"
               className="btn btn-sm"
-              title={t("Check the query for Defender XDR custom detections in the SOC wiki")}
+              title={t("See what this query needs to become a Defender XDR custom detection")}
               onClick={() => {
                 if (handOff(checkText, code)) navigate(WIKI_PATH);
               }}
             >
-              {t("Check in rule checker")}
+              {t("Check in SDC")}
             </button>
           )}
           {head && (

@@ -4,7 +4,7 @@ import type { Engine } from "../../lib/socWiki/core";
 import { WIKI } from "../../lib/socWiki/data";
 import { anchorId, resolveLink, wikiHref, type WikiTarget } from "../../lib/socWiki/links";
 
-// The wiki content is English, like the Microsoft documentation it is built from; only the
+// SDC content is English, like the Microsoft documentation it is built from; only the
 // page frame (menu, title, tabs) is translated.
 
 export function Eng({ e }: { e: Engine | string }) {
@@ -55,7 +55,7 @@ export function Rich({ text }: { text: string }) {
   );
 }
 
-/** A link to a section of the wiki ("#cv-3", "#r4" …) or to a source document. */
+/** A link to a section of SDC ("#cv-ws", "#native" …) or to a source document. */
 export function WikiLink({ to, children }: { to: string | WikiTarget; children: ReactNode }) {
   const target = typeof to === "string" ? resolveLink(to) : to;
   const href = wikiHref(target);
@@ -195,8 +195,8 @@ export function Kql({ id }: { id: string }) {
 export function StatusLine() {
   return (
     <p className="sw-status">
-      Status as of {WIKI.asOfLabel}. Preview features change every few weeks: check the sources before you change production
-      rules. Built from Microsoft Learn and Microsoft Tech Community pages; not an official Microsoft publication.
+      Status as of {WIKI.asOfLabel}. Preview features change often: check the sources before you change production rules. Built from
+      Microsoft Learn and Tech Community pages; not an official Microsoft publication.
     </p>
   );
 }

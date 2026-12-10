@@ -45,7 +45,7 @@ screenshots use generated demo data with made-up names.
    - [History & trends](#history--trends)
    - [Reports & exports](#reports--exports)
 7. [Knowledge](#7-knowledge)
-   - [SOC wiki & rule checker](#soc-wiki--rule-checker)
+   - [SDC](#sdc)
 8. [Settings](#8-settings)
    - [What is where](#what-is-where)
    - [Import / Export](#import--export)
@@ -68,7 +68,7 @@ works and **measure** the result.
 | **Build** | **Use cases**, **Detection requests**, **Log sources** | Maintain the catalogue, rules and log sources |
 | **Verify** | **Due checks**, **Campaigns**, **Findings** | Prove that rules and log sources still work |
 | **Measure** | **Output metrics**, **History & trends**, **Reports & exports** | Report on the SOC and download data |
-| **Knowledge** | **SOC wiki & checker** | Check KQL and analytics rules for Defender XDR custom detections; look up engines, scheduling, automation and KQL tips |
+| **Knowledge** | **SDC** | SOC knowledge base: what an analytics rule needs to become a Defender XDR custom detection; migration, automation and KQL notes |
 | *(bottom)* | **Settings** | Set up the app; each role sees only the sections it may open |
 
 A number next to an entry counts what needs work there, for example overdue checks or open
@@ -131,8 +131,8 @@ work is done. The number next to *My work* in the menu counts the items under *F
 | download a report or export | Measure → Reports & exports ([how](#reports--exports)) |
 | import the classic MaGMa Excel workbook | Settings → Import / Export ([how](#excel-workbook)) |
 | change several use cases at once | Build → Use cases → **Select** ([how](#edit-several-use-cases-at-once)) |
-| check whether a rule should be a custom detection or an analytics rule | Knowledge → SOC wiki & checker ([how](#soc-wiki--rule-checker)) |
-| decide which automation a detection needs | Knowledge → SOC wiki & checker → *When to automate* |
+| convert an analytics rule to a custom detection | Knowledge → SDC ([how](#sdc)) |
+| set up automation for a custom detection | Knowledge → SDC → *Automation* |
 | turn on two-factor login | Your name at the bottom of the menu ([how](#your-account-and-language)) |
 
 ### Your account and language
@@ -1043,40 +1043,32 @@ and *All compliance drivers*.
 
 ## 7. Knowledge
 
-### SOC wiki & rule checker
+### SDC
 
-*Knowledge → SOC wiki & checker* (page title *SOC wiki & rule checker*) is for detection engineers in the Microsoft Defender portal with a
-Sentinel workspace onboarded: should a rule be a Sentinel **analytics rule** or a Defender XDR
-**custom detection**, what does it still need, and which automation goes with it.
+*Knowledge → SDC*, the SOC knowledge base, helps detection engineers move Sentinel analytics rules
+to Defender XDR **custom detections** and run them in the Microsoft Defender portal.
 
 | Tab | What you get |
 |---|---|
-| **KQL rule checker** | Paste a KQL query, an exported analytics rule (JSON) or an ARM template with many rules. For each rule: the engine and run mode, what a custom detection still needs (columns, functions, time filters), the response actions its columns allow, an automation plan and the steps before go-live. **Copy report** gives Markdown for a ticket or the rule's notes |
-| **Custom vs analytics** | The four-question decision tree, a cheat sheet, a scenario guide, paths for new and existing SOCs, the ten changes when converting a rule, and the capability matrix |
-| **When to automate** | Which automation fits (routes R1–R6), native response actions and the columns they need, automation-rule triggers in the Defender portal, recipes step by step, leftover classic automation and permissions |
-| **Scheduling & NRT** | Frequencies and lookbacks per engine, a calculator for the window a run sees, the four effects of custom detection schedules, NRT analytics rules versus continuous custom detections |
-| **KQL tips** | Tips for custom detection queries, and the queries to keep at hand: which engine raised an alert, rule health, who changed a rule, rewrite snippets and worked examples |
+| **Rule checker** | Paste a KQL query, an exported analytics rule (JSON) or an ARM template. Per rule: a status (*Ready to convert*, *Needs changes*, *Blocked*), how it will run, what to change, the response actions its columns allow, the automation to rebuild and the steps before go-live. **Copy report** gives Markdown for a ticket |
+| **Migration** | Migration steps, what to change in each rule, schedules and lookbacks, and what behaves differently afterwards |
+| **Automation** | Native response actions and the columns they need, recipes (native actions, Logic App per rule, email, playbook per alert), things to know, leftover classic automation |
+| **KQL** | Query rules, rewrite snippets, monitoring queries and worked examples |
 
 #### Check a rule
 
-1. Open *Knowledge → SOC wiki & checker*. Or, on a rule page, click **Check in rule checker**
-   next to *Configuration (JSON)*: the button appears when the configuration holds a `query`, and
-   hands over the text in the editor.
-2. Paste the query or rule. Optionally tick what the rule needs: your setup, what the detection must
-   do and what should happen when it fires. A pasted rule adds what it shows on its own, such as
-   suppression or several tactics.
-3. Click **Check** (or Ctrl+Enter). Each **Explain** link opens the part of the wiki behind the
-   finding; source numbers such as *S2* open the Microsoft page.
+1. Open *Knowledge → SDC*. Or, on a rule page, click **Check in SDC** next to
+   *Configuration (JSON)*: it appears when the configuration holds a `query`.
+2. Paste the query or rule. Optionally tick what should happen when it fires (contain, email,
+   Logic App …) to get the automation to build.
+3. Click **Check** (or Ctrl+Enter). **Explain** opens the section behind a finding; *S2* and
+   similar open the Microsoft page.
 
 Good to know:
 
-- The check runs in your browser. Nothing is sent to the server or saved, apart from the ticked
-  options, which your browser remembers.
-- It reads the query; it doesn't run it. Test every rule in Advanced Hunting before you deploy it.
-- The wiki and the checker are in English, like the Microsoft documentation and KQL they are built
-  from; the menu, title and tabs follow your language.
-- The content is *status as of 3 Dec 2026*. Preview features change every few weeks: check the
-  linked sources before you change production rules.
+- It runs in your browser and reads the query without running it. Nothing is sent to the server;
+  only the ticked options are remembered. Test every rule in Advanced Hunting.
+- The content is in English and *status as of 3 Dec 2026*; menu, title and tabs follow your language.
 - Every role sees the page, except red team accounts.
 
 ---

@@ -1,4 +1,4 @@
-// Kept free of imports, so a rule page can hand text to the checker without loading the wiki.
+// Kept free of imports, so a rule page can hand text to the SDC checker without loading the rest.
 
 export const WIKI_PATH = "/soc-wiki";
 /** Text handed from a rule's configuration to the checker (sessionStorage, never the address). */

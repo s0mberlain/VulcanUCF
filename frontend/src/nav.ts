@@ -46,7 +46,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: t("Output metrics"), path: "/output", icon: "output", group: "measure" },
   { label: t("History & trends"), path: "/history", icon: "history", group: "measure" },
   { label: t("Reports & exports"), path: "/reports", icon: "reports", group: "measure" },
-  { label: t("SOC wiki & checker"), path: "/soc-wiki", icon: "wiki", group: "knowledge" },
+  { label: t("SDC"), path: "/soc-wiki", icon: "wiki", group: "knowledge" },
 ];
 
 /** The single entry at the foot of the menu; its sections are listed in SETTINGS_SECTIONS. */

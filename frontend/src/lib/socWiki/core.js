@@ -557,7 +557,7 @@ const Core = {
     r.ar.forEach(c => L.push(MK[c.s] + ' ' + t(c.text)));
     L.push('', '### Before you switch it on');
     r.live.forEach((x, i) => L.push((i + 1) + '. ' + t(x[0])));
-    L.push('', '_Checked by the Vulcan UCF SOC wiki rule checker. Heuristic: test every rule in Advanced Hunting._');
+    L.push('', '_Checked by the Vulcan UCF SDC rule checker. Heuristic: test every rule in Advanced Hunting._');
     return L.join('\n');
   },
   sample() {

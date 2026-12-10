@@ -1,41 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Core, type Assessment, type CheckItem, type ColState, type NeedKey, type Needs, type OutColumns, type Rule, type Verdict } from "../../lib/socWiki/core";
+import { Core, type CheckItem, type ColState, type OutColumns, type Rule } from "../../lib/socWiki/core";
+import { convert, report, STATUS_LABEL, type Conversion, type FireKey, type Fires, type Status } from "../../lib/socWiki/convert";
 import { WIKI } from "../../lib/socWiki/data";
 import { HANDOFF_KEY } from "../../lib/socWiki/handoff";
-import { Eng, Rich, WikiLink, useCopy } from "./parts";
+import { Rich, WikiLink, useCopy } from "./parts";
 
-const NEEDS_KEY = "magma.socwiki.needs";
+const FIRES_KEY = "magma.sdc.fires";
 
-const GROUPS: { label: string; items: [NeedKey, string][] }[] = [
-  {
-    label: "Your setup",
-    items: [
-      ["existing", "It's an existing analytics rule"],
-      ["autoDepends", "Automation rules name this rule"],
-      ["isoc", "Stopping Defender table ingestion (ISOC)"],
-      ["noWs", "No Sentinel workspace"],
-    ],
-  },
-  {
-    label: "The detection must",
-    items: [
-      ["nrt", "Alert within minutes"],
-      ["otherWs", "Use another workspace, or MSSP isolation"],
-      ["alertOnly", "Raise alerts without incidents"],
-      ["suppress", "Pause after firing"],
-      ["tactics", "Map several MITRE tactics"],
-    ],
-  },
-  {
-    label: "When it fires",
-    items: [
-      ["contain", "Contain: isolate, disable user, quarantine"],
-      ["emailRule", "Email for this rule"],
-      ["logicRule", "Run a Logic App for this rule"],
-      ["perAlert", "A playbook run per alert"],
-      ["emailAll", "Email for every incident"],
-    ],
-  },
+const FIRES: [FireKey, string][] = [
+  ["contain", "Contain: isolate, disable user, quarantine"],
+  ["emailRule", "Email for this rule"],
+  ["logicRule", "Logic App for this rule"],
+  ["perAlert", "Playbook per alert"],
+  ["emailAll", "Email for every incident"],
 ];
 
 const SAMPLES: [string, string][] = [
@@ -46,13 +23,14 @@ const SAMPLES: [string, string][] = [
   ["r_threshold", "KQL: a threshold written in KQL (Defender)"],
 ];
 
-const VERDICT: Record<Verdict, string> = { keep: "Keep as analytics rule (blocker)", rewrite: "Needs rewrite", ok: "Convertible" };
-const STATE: Record<CheckItem["s"], string> = { ok: "OK", fix: "Fix", block: "Blocker", tip: "Tip", check: "Check" };
+/** Status colours reuse the verdict pills: ok, rewrite, keep. */
+const PILL: Record<Status, string> = { ready: "m-ok", changes: "m-rewrite", blocked: "m-keep" };
+const STATE: Record<CheckItem["s"], string> = { ok: "OK", fix: "Fix", block: "Blocked", tip: "Tip", check: "Check" };
 const ACTION: Record<ColState, string> = { yes: "Ready", pass: "Check", no: "Missing" };
 
-function loadNeeds(): Needs {
+function loadFires(): Fires {
   try {
-    return JSON.parse(localStorage.getItem(NEEDS_KEY) || "{}") as Needs;
+    return JSON.parse(localStorage.getItem(FIRES_KEY) || "{}") as Fires;
   } catch {
     return {};
   }
@@ -126,54 +104,29 @@ function Columns({ out }: { out: OutColumns }) {
   );
 }
 
-function RuleResult({ rule, x, report, open }: { rule: Rule; x: Assessment; report: string; open: boolean }) {
+function RuleResult({ rule, x, md: text, open }: { rule: Rule; x: Conversion; md: string; open: boolean }) {
   const md = useRef<HTMLTextAreaElement>(null);
   const [showMd, setShowMd] = useState(false);
   const { copy, label } = useCopy();
-  const e = x.rec.engine;
-  const found = Object.values(x.det).filter(Boolean) as string[];
   return (
     <details className="sw-rule" open={open}>
       <summary>
         <span className="sw-rule-name">{rule.name}</span>
         {rule.kind && <span className="muted small">{rule.kind}</span>}
-        {x.conv && <span className={"sw-v m-" + x.conv.verdict}>{VERDICT[x.conv.verdict]}</span>}
-        <span className="sw-v m-rec">
-          <Eng e={e} /> {x.rec.title}
-        </span>
+        <span className={"sw-v " + PILL[x.status]}>{STATUS_LABEL[x.status]}</span>
       </summary>
       <div className="sw-rule-body">
         {!x.a.tables.some((s) => s.known) && (
-          <p className="form-notice">
-            No known Defender XDR or Sentinel table was recognised. If this isn't KQL (for example Splunk SPL or an Elastic query), the
-            result below doesn't apply.
-          </p>
+          <p className="form-notice">No known Defender XDR or Sentinel table found. If this isn't KQL, the result doesn't apply.</p>
         )}
-        <section className={"sw-rec m-" + e}>
-          <p className="sw-k">Recommended</p>
-          <p className="sw-rec-t">
-            <Eng e={e} /> {x.rec.title}
-          </p>
-          <p className="sw-mode">
-            <Rich text={x.rec.mode} />
-          </p>
-          <ul>
-            {x.rec.why.concat(x.rec.notes).map((w, i) => (
-              <li key={i}>
-                <Rich text={w.text} />
-                <Explain link={w.link} />
-              </li>
-            ))}
-          </ul>
-          {x.rec.alt && (
-            <p className="sw-alt">
-              <Eng e={x.rec.alt.engine} /> <b>{x.rec.alt.title}.</b> <Rich text={x.rec.alt.text} />
-              <Explain link={x.rec.alt.link} />
-            </p>
-          )}
-        </section>
 
         <dl className="sw-facts">
+          <div>
+            <dt>Runs</dt>
+            <dd>
+              <b>{x.mode}</b>
+            </dd>
+          </div>
           <div>
             <dt>Data</dt>
             <dd>
@@ -192,81 +145,57 @@ function RuleResult({ rule, x, report, open }: { rule: Rule; x: Assessment; repo
               <Columns out={x.a.out} />
             </dd>
           </div>
-          <div>
-            <dt>Continuous</dt>
-            <dd>{x.cont.ok ? "Possible: one table, simple filters" : <>Not possible: it <Rich text={x.cont.no.join(", ")} /></>}</dd>
-          </div>
-          {found.length > 0 && (
-            <div>
-              <dt>Found in the rule</dt>
-              <dd>
-                <Rich text={found.join("; ")} />
-              </dd>
-            </div>
-          )}
         </dl>
+        {x.modeNotes.length > 0 && <Items list={x.modeNotes} />}
 
-        <h4>What a custom detection needs</h4>
-        <Items list={x.cd} />
+        <h4>Changes for the custom detection</h4>
+        <Items list={x.changes} />
 
         <h4>Response actions these columns allow</h4>
         {x.actions ? (
-          <>
-            {x.actions.some((a) => a.state === "pass") && (
-              <p className="muted small">
-                No <code>project</code> in the query, so a column marked Check is returned only if the table has it.
-              </p>
-            )}
-            <div className="sw-table-wrap">
-              <table className="table sw-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Entity</th>
-                    <th scope="col">Actions</th>
-                    <th scope="col">The query must return</th>
-                    <th scope="col">Status</th>
+          <div className="sw-table-wrap">
+            <table className="table sw-table">
+              <thead>
+                <tr>
+                  <th scope="col">Entity</th>
+                  <th scope="col">Actions</th>
+                  <th scope="col">Needs</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {x.actions.map((a, i) => (
+                  <tr key={i}>
+                    <td>{a.entity}</td>
+                    <td>
+                      {a.acts}
+                      {a.note && <div className="muted small">{a.note}</div>}
+                    </td>
+                    <td>
+                      <Rich text={a.needs} />
+                    </td>
+                    <td>
+                      <span className={"sw-a m-" + a.state}>{ACTION[a.state]}</span>
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {x.actions.map((a, i) => (
-                    <tr key={i}>
-                      <td>{a.entity}</td>
-                      <td>
-                        {a.acts}
-                        {a.note && <div className="muted small">{a.note}</div>}
-                      </td>
-                      <td>
-                        <Rich text={a.needs} />
-                      </td>
-                      <td>
-                        <span className={"sw-a m-" + a.state}>{ACTION[a.state]}</span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : (
           <p>
-            Sentinel-only data: Microsoft documents response actions for rules that use Defender data, so treat this rule as having
-            none. Response runs through a playbook instead.
-            <Explain link="#response-actions" />
+            None: response actions are documented for Defender data only. Use a playbook.
+            <Explain link="#actions" />
           </p>
         )}
 
-        <h4>Automation plan</h4>
+        <h4>Automation</h4>
         <div className="sw-auto">
           {x.auto.map((r, i) => (
             <article key={i} className="sw-route">
               <h5>
                 {r.need}
-                {r.recipe && (
-                  <>
-                    {" "}
-                    <WikiLink to={"#" + r.recipe.toLowerCase()}>{r.recipe}</WikiLink>
-                  </>
-                )}
+                <Explain link={r.recipe ? "#" + r.recipe : undefined} />
               </h5>
               <p>
                 <Rich text={r.route} />
@@ -293,14 +222,11 @@ function RuleResult({ rule, x, report, open }: { rule: Rule; x: Assessment; repo
           ))}
         </div>
 
-        <h4>If it runs as an analytics rule</h4>
-        <Items list={x.ar} />
-
-        <h4>Before you switch it on</h4>
+        <h4>Before go-live</h4>
         <ol className="sw-live">
-          {x.live.map(([text, link], i) => (
+          {x.live.map(([s, link], i) => (
             <li key={i}>
-              <Rich text={text} />
+              <Rich text={s} />
               <Explain link={link} />
             </li>
           ))}
@@ -312,29 +238,31 @@ function RuleResult({ rule, x, report, open }: { rule: Rule; x: Assessment; repo
             className="btn btn-sm"
             onClick={() => {
               setShowMd(true);
-              void copy(report, md.current);
+              void copy(text, md.current);
             }}
           >
             {label("Copy report (Markdown)")}
           </button>
-          {showMd && <textarea ref={md} className="input sw-md" readOnly rows={8} value={report} aria-label="Report as Markdown" />}
+          {showMd && <textarea ref={md} className="input sw-md" readOnly rows={8} value={text} aria-label="Report as Markdown" />}
         </div>
       </div>
     </details>
   );
 }
 
+const NOTHING = "Nothing to convert: Defender’s own incident creation and correlation replace Microsoft security rules and Fusion.";
+
 export default function Checker() {
   const [text, setText] = useState("");
   const [checked, setChecked] = useState<string | null>(null);
   const [from, setFrom] = useState<string | null>(null);
   const [sample, setSample] = useState("arm");
-  const [needs, setNeeds] = useState<Needs>(loadNeeds);
+  const [fires, setFires] = useState<Fires>(loadFires);
   const input = useRef<HTMLTextAreaElement>(null);
   const { copy, label } = useCopy();
   const allRef = useRef<HTMLTextAreaElement>(null);
 
-  // A rule page handed over its configuration ("Check in rule checker").
+  // A rule page handed over its configuration ("Check in SDC").
   useEffect(() => {
     try {
       const raw = sessionStorage.getItem(HANDOFF_KEY);
@@ -352,11 +280,11 @@ export default function Checker() {
     }
   }, []);
 
-  const toggle = (k: NeedKey) =>
-    setNeeds((n) => {
-      const next = { ...n, [k]: !n[k] };
+  const toggle = (k: FireKey) =>
+    setFires((f) => {
+      const next = { ...f, [k]: !f[k] };
       try {
-        localStorage.setItem(NEEDS_KEY, JSON.stringify(next));
+        localStorage.setItem(FIRES_KEY, JSON.stringify(next));
       } catch {
         /* storage blocked: keep for this visit */
       }
@@ -367,24 +295,15 @@ export default function Checker() {
     if (checked === null) return null;
     const p = Core.parseRules(checked);
     if (!p.rules) return { error: p.error };
-    const parsed = p.rules;
-    const rules = parsed.map((rule) => {
-      if (rule.replaced)
-        return {
-          rule,
-          x: null,
-          report:
-            "## " + rule.name + "\n\nNothing to convert: after onboarding, Defender’s own incident creation and correlation replace Microsoft security rules and Fusion.",
-        };
-      const x = Core.assess(rule, needs);
-      return { rule, x, report: Core.report(rule, x) };
+    const rules = p.rules.map((rule) => {
+      if (rule.replaced) return { rule, x: null, md: "## " + rule.name + "\n\n" + NOTHING };
+      const x = convert(rule, fires);
+      return { rule, x, md: report(rule, x) };
     });
-    const v: Record<Verdict, number> = { keep: 0, rewrite: 0, ok: 0 };
-    parsed.forEach((r) => {
-      if (!r.replaced && !r.queryOnly) v[Core.checkRule(r).verdict]++;
-    });
-    return { rules, verdicts: v };
-  }, [checked, needs]);
+    const count: Record<Status, number> = { ready: 0, changes: 0, blocked: 0 };
+    rules.forEach((r) => r.x && count[r.x.status]++);
+    return { rules, count };
+  }, [checked, fires]);
 
   const run = () => {
     setFrom(null);
@@ -396,17 +315,15 @@ export default function Checker() {
     setFrom(null);
     setChecked(t);
   };
+  const all = result && "rules" in result && result.rules ? result.rules.map((r) => r.md).join("\n\n---\n\n") : "";
 
   return (
     <div className="stack-lg">
       <p className="sw-lead">
-        Paste a KQL query, one exported analytics rule (JSON) or an ARM template with many rules. You get the engine to use and how it
-        runs, what a custom detection still needs, the response actions the columns allow, an automation plan and the steps before go-live.
+        Paste a KQL query, an exported analytics rule (JSON) or an ARM template. For each rule you get what to change to make it a Defender
+        XDR custom detection, how it will run, its response actions and the automation to rebuild.
       </p>
-      <p className="sw-note">
-        It reads the query; it doesn't run it. The checks are heuristics: everything runs in your browser and nothing is uploaded.
-        Always test the rule in Advanced Hunting.
-      </p>
+      <p className="sw-note">Heuristic: it reads the query, it doesn't run it. Nothing leaves your browser. Test every rule in Advanced Hunting.</p>
 
       <div className="card stack">
         <label className="field" htmlFor="sw-in">
@@ -428,26 +345,15 @@ export default function Checker() {
 
         <fieldset className="sw-needs">
           <legend>
-            What does the rule need? <span className="muted">Optional. Anything a pasted rule already shows is added for you.</span>
+            When it fires <span className="muted">Optional: adds the automation to build.</span>
           </legend>
-          {GROUPS.map((g) => (
-            <div key={g.label} className="sw-grp">
-              <p className="sw-gl">{g.label}</p>
-              <div className="sw-chips">
-                {g.items.map(([k, lbl]) => (
-                  <button
-                    key={k}
-                    type="button"
-                    className={"filter-chip" + (needs[k] ? " active" : "")}
-                    aria-pressed={!!needs[k]}
-                    onClick={() => toggle(k)}
-                  >
-                    {lbl}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
+          <div className="sw-chips">
+            {FIRES.map(([k, lbl]) => (
+              <button key={k} type="button" className={"filter-chip" + (fires[k] ? " active" : "")} aria-pressed={!!fires[k]} onClick={() => toggle(k)}>
+                {lbl}
+              </button>
+            ))}
+          </div>
         </fieldset>
 
         <div className="sw-actions">
@@ -492,29 +398,22 @@ export default function Checker() {
       )}
       {result && "rules" in result && result.rules && (
         <div className="stack" aria-live="polite">
-          <p className="muted small">
-            {from ? `Loaded from the configuration of ${from}. ` : ""}
-            {result.rules.length} rule{result.rules.length > 1 ? "s" : ""} checked in your browser. Nothing was uploaded.
-          </p>
+          {from && <p className="muted small">Loaded from the configuration of {from}.</p>}
           {result.rules.length > 1 && (
             <div className="sw-sum">
               <span>{result.rules.length} rules:</span>
-              <span className="sw-v m-ok">{result.verdicts.ok} convertible</span>
-              <span className="sw-v m-rewrite">{result.verdicts.rewrite} need a rewrite</span>
-              <span className="sw-v m-keep">{result.verdicts.keep} keep as analytics rule</span>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => void copy(result.rules.map((r) => r.report).join("\n\n---\n\n"), allRef.current)}
-              >
+              <span className="sw-v m-ok">{result.count.ready} ready</span>
+              <span className="sw-v m-rewrite">{result.count.changes} need changes</span>
+              <span className="sw-v m-keep">{result.count.blocked} blocked</span>
+              <button type="button" className="btn btn-sm" onClick={() => void copy(all, allRef.current)}>
                 {label("Copy all reports")}
               </button>
-              <textarea ref={allRef} className="sr-only" readOnly tabIndex={-1} aria-hidden="true" value={result.rules.map((r) => r.report).join("\n\n---\n\n")} />
+              <textarea ref={allRef} className="sr-only" readOnly tabIndex={-1} aria-hidden="true" value={all} />
             </div>
           )}
-          {result.rules.map(({ rule, x, report }, i) =>
+          {result.rules.map(({ rule, x, md }, i) =>
             x ? (
-              <RuleResult key={i + rule.name} rule={rule} x={x} report={report} open={i === 0} />
+              <RuleResult key={i + rule.name} rule={rule} x={x} md={md} open={i === 0} />
             ) : (
               <details key={i + rule.name} className="sw-rule" open={i === 0}>
                 <summary>
@@ -523,10 +422,7 @@ export default function Checker() {
                   <span className="sw-v m-ok">Nothing to convert</span>
                 </summary>
                 <div className="sw-rule-body">
-                  <p>
-                    After onboarding, Defender’s own incident creation and correlation replace Microsoft security rules (incident
-                    creation rules) and Fusion.
-                  </p>
+                  <p>{NOTHING}</p>
                 </div>
               </details>
             ),

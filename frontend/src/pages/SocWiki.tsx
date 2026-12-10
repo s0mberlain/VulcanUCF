@@ -2,27 +2,25 @@ import { useEffect } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import AutomationTab from "../components/socwiki/AutomationTab";
 import Checker from "../components/socwiki/Checker";
-import EnginesTab from "../components/socwiki/EnginesTab";
 import KqlTab from "../components/socwiki/KqlTab";
+import MigrateTab from "../components/socwiki/MigrateTab";
 import { StatusLine } from "../components/socwiki/parts";
-import SchedulingTab from "../components/socwiki/SchedulingTab";
 import type { WikiTab } from "../lib/socWiki/data";
 import { getLang, t } from "../i18n";
 
 const TABS: [WikiTab, string][] = [
-  ["checker", t("KQL rule checker")],
-  ["engines", t("Custom vs analytics")],
-  ["automation", t("When to automate")],
-  ["scheduling", t("Scheduling & NRT")],
-  ["kql", t("KQL tips")],
+  ["checker", t("Rule checker")],
+  ["migrate", t("Migration")],
+  ["automation", t("Automation")],
+  ["kql", t("KQL")],
 ];
 
 const isTab = (v: string | null): v is WikiTab => TABS.some(([k]) => k === v);
 
 /**
- * Knowledge › SOC wiki & rule checker (?tab=): checks KQL and exported analytics rules for Defender XDR
- * custom detections, and explains which engine, run mode and automation to use. Runs in the browser:
- * nothing is sent to the server.
+ * Knowledge › SDC (?tab=), the SOC knowledge base: shows what a KQL query or exported analytics rule
+ * needs to become a Defender XDR custom detection, plus migration, automation and KQL notes.
+ * Runs in the browser: nothing is sent to the server.
  */
 export default function SocWiki() {
   const [params, setParams] = useSearchParams();
@@ -50,10 +48,8 @@ export default function SocWiki() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("SOC wiki & rule checker")}</h1>
-          <div className="subtitle">
-            {t("Check KQL and analytics rules before they become Defender XDR custom detections, and look up which engine, schedule and automation to use.")}
-          </div>
+          <h1>{t("SDC")}</h1>
+          <div className="subtitle">{t("SOC knowledge base: convert analytics rules to Defender XDR custom detections, and run them.")}</div>
         </div>
       </header>
       <div role="tablist" aria-label={t("Sections")} className="tabs">
@@ -71,15 +67,14 @@ export default function SocWiki() {
         ))}
       </div>
       {getLang() !== "en" && (
-        <p className="sw-lang muted small">{t("The wiki and the checker are in English, like the Microsoft documentation and KQL they are based on.")}</p>
+        <p className="sw-lang muted small">{t("SDC content is in English, like the Microsoft documentation and KQL it is based on.")}</p>
       )}
       {/* The checker stays mounted, so a pasted query and its result survive a look at another tab. */}
       <div hidden={tab !== "checker"}>
         <Checker />
       </div>
-      {tab === "engines" && <EnginesTab />}
+      {tab === "migrate" && <MigrateTab />}
       {tab === "automation" && <AutomationTab />}
-      {tab === "scheduling" && <SchedulingTab />}
       {tab === "kql" && <KqlTab />}
       <StatusLine />
     </>

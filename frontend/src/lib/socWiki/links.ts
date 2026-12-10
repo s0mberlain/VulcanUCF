@@ -2,7 +2,7 @@ import type { WikiTab } from "./data";
 import { WIKI } from "./data";
 import { WIKI_PATH } from "./handoff";
 
-/** Element id of a wiki anchor; prefixed so it can't clash with ids elsewhere in the app. */
+/** Element id of an SDC anchor; prefixed so it can't clash with ids elsewhere in the app. */
 export const anchorId = (anchor: string) => "sw-" + anchor;
 
 export interface WikiTarget {
@@ -12,24 +12,18 @@ export interface WikiTarget {
   url?: string;
 }
 
-/** Where a link of the checker core ("#cv-3", "#r4", "#scheduling" …) points to in this app. */
+const MIGRATE = new Set(["steps", "changes", "schedule", "effects", "nothing"]);
+const AUTOMATION = new Set(["actions", "native", "logicapp", "email", "per-alert", "behaviour", "classic"]);
+
+/** Where a checker link ("#cv-ws", "#native", "#q-ex2", "#s4" …) points to in this app. */
 export function resolveLink(link: string): WikiTarget {
   const id = link.replace(/^#/, "");
-  let m: RegExpExecArray | null;
-  if ((m = /^s(\d+)$/.exec(id))) return { url: WIKI.sources[m[1]!]?.url };
-  if (/^(cv-\d+|cap-[\w-]+)$/.test(id)) return { tab: "engines", anchor: id };
-  if (/^r[1-7]$/.test(id) || id === "recipes" || id === "classic" || id === "response-actions") return { tab: "automation", anchor: id };
-  if (id === "automation") return { tab: "automation" };
-  if (id === "scheduling") return { tab: "scheduling" };
-  if (id === "sch-effects") return { tab: "scheduling", anchor: id };
-  if (id.startsWith("q-")) return { tab: "kql", anchor: id };
-  if (id.startsWith("examples-")) return { tab: "kql", anchor: "q-" + id.slice("examples-".length) };
+  const m = /^s(\d+)$/.exec(id);
+  if (m) return { url: WIKI.sources[m[1]!]?.url };
+  if (id.startsWith("cv-") || MIGRATE.has(id)) return { tab: "migrate", anchor: id };
+  if (AUTOMATION.has(id)) return { tab: "automation", anchor: id };
   if (id === "kql") return { tab: "kql" };
-  if (id === "compare") return { tab: "engines", anchor: "matrix" };
-  if (id === "migrate") return { tab: "engines", anchor: "paths" };
-  if (id === "create-analytics-rule") return { tab: "engines", anchor: "ar-portal" };
-  if (id === "engines" || id === "g-advanced-hunting") return { tab: "engines", anchor: "adds" };
-  return { tab: "engines" };
+  return { tab: "kql", anchor: id };
 }
 
 export function wikiHref(t: WikiTarget): string {

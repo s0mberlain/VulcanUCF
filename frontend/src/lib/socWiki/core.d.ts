@@ -1,4 +1,5 @@
 // Types for core.js, the SOC wiki's rule checker (generated; see the header of core.js).
+// SDC uses its parser and KQL analysis; the conversion advice is in convert.ts.
 
 export type Engine = "ar" | "cd";
 /** yes: returned; pass: no project, so it passes through if the table has it; no: not returned */
@@ -132,6 +133,16 @@ export interface Assessment {
 export declare const Core: {
   parseRules(text: string): ParseResult;
   analyze(query: string): Analysis;
+  /** Can it run as a continuous (NRT) custom detection? `no` lists the reasons it can't. */
+  continuous(a: Analysis): { ok: boolean; no: string[]; summarize: boolean };
+  colState(out: OutColumns, names: string[]): ColState;
+  colMatch(out: OutColumns, re: RegExp): ColState;
+  entities(out: OutColumns): { type: string; cols: string[] }[];
+  /** ISO 8601 duration ("PT1H") in minutes; null when it doesn't parse. */
+  minutes(iso: unknown): number | null;
+  human(minutes: number): string;
+  /** Custom detection schedules on Defender data: [frequency, lookback] in minutes, lookback label. */
+  CD_SCHED: [number, number, string][];
   checkRule(rule: Rule): { verdict: Verdict; findings: Finding[] };
   assess(rule: Rule, needs?: Needs): Assessment;
   report(rule: Rule, assessment: Assessment): string;
