@@ -2346,5 +2346,18 @@
   "Select all {n} matching": "Alle {n} treffers selecteren",
   "Rule summary": "Regeloverzicht",
   "Next check": "Volgende controle",
-  "Effectiveness × implementation × coverage; the bars show the three values": "Effectiviteit × implementatie × dekking; de balken tonen de drie waarden"
+  "Effectiveness × implementation × coverage; the bars show the three values": "Effectiviteit × implementatie × dekking; de balken tonen de drie waarden",
+  "Knowledge": "Kennis",
+  "SOC wiki & rule checker": "SOC-wiki & regelcontrole",
+  "KQL rule checker": "KQL-regelcontrole",
+  "Custom vs analytics": "Custom vs. analytics",
+  "When to automate": "Wanneer automatiseren",
+  "Scheduling & NRT": "Planning & NRT",
+  "KQL tips": "KQL-tips",
+  "Check KQL and analytics rules before they become Defender XDR custom detections, and look up which engine, schedule and automation to use.": "Controleer KQL en analyticsregels voordat ze custom detections in Defender XDR worden, en zoek op welke engine, planning en automatisering u gebruikt.",
+  "Sections": "Onderdelen",
+  "The wiki and the checker are in English, like the Microsoft documentation and KQL they are based on.": "De wiki en de regelcontrole zijn in het Engels, net als de Microsoft-documentatie en KQL waarop ze gebaseerd zijn.",
+  "Check the query for Defender XDR custom detections in the SOC wiki": "De query in de SOC-wiki controleren op custom detections in Defender XDR",
+  "Check in rule checker": "Controleren in regelcontrole",
+  "SOC wiki & checker": "SOC-wiki & controle"
 }

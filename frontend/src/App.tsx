@@ -43,6 +43,7 @@ const TestLibrary = lazyPage(() => import("./pages/TestLibrary"));
 const UseCases = lazyPage(() => import("./pages/UseCases"));
 const Users = lazyPage(() => import("./pages/Users"));
 const DueChecks = lazyPage(() => import("./pages/DueChecks"));
+const SocWiki = lazyPage(() => import("./pages/SocWiki"));
 
 /** Old address -> new address (query string and #anchor are kept). */
 const LEGACY: [string, string][] = [
@@ -111,6 +112,7 @@ export default function App() {
           <Route path="priorities" element={<Priorities />} />
           <Route path="attack" element={<AttackPage />} />
           <Route path="output" element={<OutputPage />} />
+          <Route path="soc-wiki" element={<SocWiki />} />
           <Route path="account" element={<Account />} />
           <Route path="settings" element={<SettingsLayout />}>
             <Route index element={<SettingsIndex />} />

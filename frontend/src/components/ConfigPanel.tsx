@@ -8,7 +8,9 @@ import {
   type Level,
   type ConfigCheck,
 } from "../api";
+import { useNavigate } from "react-router-dom";
 import { fmtTime } from "../lib/format";
+import { handOff, hasQuery, WIKI_PATH } from "../lib/socWiki/handoff";
 import { confirmDialog, ErrorNote, useLoad } from "./ui";
 import { t } from "../i18n";
 
@@ -141,6 +143,9 @@ export default function ConfigPanel({
   // what the editor starts with: the stored content, or the template for a new configuration
   const initial = state.data ? state.data.content || (editor ? TEMPLATE : "") : text;
   const unsaved = editor && text !== initial;
+  const navigate = useNavigate();
+  // what "Check in rule checker" hands over: the text in the editor, or the stored version for readers
+  const checkText = editor ? text : original;
   useEffect(() => {
     onDirtyChange?.(unsaved);
   }, [unsaved, onDirtyChange]);
@@ -249,6 +254,18 @@ export default function ConfigPanel({
           </span>
         </div>
         <div className="row-actions">
+          {hasQuery(checkText) && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              title={t("Check the query for Defender XDR custom detections in the SOC wiki")}
+              onClick={() => {
+                if (handOff(checkText, code)) navigate(WIKI_PATH);
+              }}
+            >
+              {t("Check in rule checker")}
+            </button>
+          )}
           {head && (
             <a className="btn btn-sm" href={api.configDownloadUrl(level, code)} download>
               {t("Download .json")}

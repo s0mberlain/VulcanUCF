@@ -1,0 +1,1330 @@
+{
+ "asOf": "2026-12-03",
+ "asOfLabel": "3 Dec 2026",
+ "tree": {
+  "start": "q1",
+  "questions": {
+   "q1": {
+    "text": "Does it need another workspace?",
+    "help": "A workspace() query, a rule on a secondary workspace, or MSSP query isolation.",
+    "onYes": "r_ar_workspace",
+    "onNo": "q2"
+   },
+   "q2": {
+    "text": "Does it need a feature custom detections lack?",
+    "help": "Alerts without incidents, suppression after firing, or several MITRE tactics on one rule.",
+    "onYes": "r_ar_for_now",
+    "onNo": "q3"
+   },
+   "q3": {
+    "text": "Does an automation rule depend on this rule?",
+    "help": "Sentinel automation rules can’t name a custom detection as a condition yet.",
+    "onYes": "r_keep_ar",
+    "onNo": "q4"
+   },
+   "q4": {
+    "text": "Does it read Defender XDR tables, or must it act?",
+    "help": "Endpoint, identity, email or cloud-app events, or a response action such as isolating a device.",
+    "onYes": "r_cd_defender",
+    "onNo": "r_cd_sentinel"
+   }
+  },
+  "results": {
+   "r_ar_workspace": {
+    "engine": "ar",
+    "title": "Analytics rule",
+    "body": "Custom detections can’t do this yet.",
+    "links": [
+     {
+      "tab": "engines",
+      "anchor": "matrix",
+      "label": "Capability matrix"
+     },
+     {
+      "tab": "engines",
+      "anchor": "convert",
+      "label": "Converting a rule"
+     }
+    ]
+   },
+   "r_ar_for_now": {
+    "engine": "ar",
+    "title": "Analytics rule, for now",
+    "body": "Review it again as these features reach custom detections.",
+    "links": [
+     {
+      "tab": "engines",
+      "anchor": "matrix",
+      "label": "Capability matrix"
+     }
+    ]
+   },
+   "r_keep_ar": {
+    "engine": "ar",
+    "title": "Keep the analytics rule",
+    "body": "Keep it until you have rebuilt the automation it drives.",
+    "links": [
+     {
+      "tab": "automation",
+      "anchor": "recipes",
+      "label": "Automation recipes"
+     },
+     {
+      "tab": "engines",
+      "anchor": "paths",
+      "label": "New or existing SOC"
+     }
+    ]
+   },
+   "r_cd_defender": {
+    "engine": "cd",
+    "title": "Custom detection",
+    "body": "Continuous if it reads one supported table with simple filters. Otherwise every 1, 3, 12 or 24 hours, with a fixed lookback.",
+    "links": [
+     {
+      "tab": "scheduling",
+      "anchor": "",
+      "label": "Scheduling & NRT"
+     },
+     {
+      "tab": "automation",
+      "anchor": "response-actions",
+      "label": "Native response actions"
+     },
+     {
+      "tab": "kql",
+      "anchor": "examples",
+      "label": "Worked examples"
+     }
+    ]
+   },
+   "r_cd_sentinel": {
+    "engine": "cd",
+    "title": "Custom detection on Sentinel data",
+    "body": "Custom frequency from 5 minutes to 14 days, or continuous if the table and query qualify.",
+    "links": [
+     {
+      "tab": "scheduling",
+      "anchor": "",
+      "label": "Scheduling & NRT"
+     },
+     {
+      "tab": "kql",
+      "anchor": "examples",
+      "label": "Worked examples"
+     }
+    ]
+   }
+  },
+  "sources": [
+   1,
+   2,
+   4
+  ]
+ },
+ "routes": [
+  {
+   "id": "ar-one-rule",
+   "need": "Email or a Logic App for one analytics rule",
+   "route": "Incident automation rule scoped by Analytic rule name → Run playbook",
+   "recipe": "R1",
+   "caveats": [
+    "Add an ‘incident updated / Alerts added’ twin rule for merged incidents",
+    "Sentinel needs Automation Contributor on the playbook’s resource group"
+   ],
+   "sources": [
+    27,
+    28
+   ]
+  },
+  {
+   "id": "ar-per-alert",
+   "need": "One playbook run per alert, or automation on alert-only rules",
+   "route": "Alert automation rule (When alert is created) → Run playbook",
+   "recipe": "R2",
+   "caveats": [
+    "Scheduled and NRT analytics rules only",
+    "The only condition is which analytics rule raised the alert"
+   ],
+   "sources": [
+    27,
+    47
+   ]
+  },
+  {
+   "id": "cd-contain",
+   "need": "Automatic containment when a rule fires (isolate, disable user, quarantine)",
+   "route": "Custom detection response actions; no automation rule, no playbook",
+   "recipe": "R3",
+   "caveats": [
+    "The rule must use Defender data",
+    "The query must return each action’s required columns",
+    "Pilot as alert-only first"
+   ],
+   "sources": [
+    2
+   ]
+  },
+  {
+   "id": "cd-logic-app",
+   "need": "Email or a Logic App for one custom detection",
+   "route": "Broad incident automation rules (created + updated) → Logic App filters on the alert title",
+   "recipe": "R4",
+   "caveats": [
+    "Use a fixed alert-title prefix such as [CD-Phish-01]",
+    "Tag the incident to avoid duplicate mails",
+    "Up to about 10 minutes delay"
+   ],
+   "sources": [
+    28,
+    48
+   ]
+  },
+  {
+   "id": "cd-email-nocode",
+   "need": "Email for custom detection incidents, no code",
+   "route": "Defender incident email notifications filtered by detection source",
+   "recipe": "R5",
+   "caveats": [
+    "Applies to all custom detections, not one rule"
+   ],
+   "flags": [
+    "community"
+   ],
+   "sources": [
+    30,
+    32
+   ]
+  },
+  {
+   "id": "xdr-alert-automation",
+   "need": "Alert-level automation on Defender or XDR alerts",
+   "route": "Enhanced alert trigger → generated (Python) playbook, or update the alert",
+   "recipe": "R6",
+   "caveats": [
+    "Preview",
+    "No Logic Apps; one action per rule",
+    "Needs a Graph integration profile"
+   ],
+   "flags": [
+    "preview"
+   ],
+   "sources": [
+    24,
+    25,
+    26
+   ]
+  },
+  {
+   "id": "classic-leftover",
+   "need": "A rule still lists playbooks under ‘Alert automation (classic)’",
+   "route": "Re-add the playbook as an automation rule (When alert is created); classic stopped on 15 March 2026",
+   "recipe": "R2",
+   "caveats": [
+    "The playbook itself doesn’t change"
+   ],
+   "sources": [
+    46,
+    47
+   ]
+  },
+  {
+   "id": "every-incident",
+   "need": "An email for every incident, whatever the rule",
+   "route": "Defender incident email notifications; no playbook",
+   "recipe": "R5",
+   "caveats": [
+    "Filter by service source, detection source, severity or device group"
+   ],
+   "sources": [
+    30
+   ]
+  },
+  {
+   "id": "playbook-missing",
+   "need": "My playbook is greyed out or never runs",
+   "route": "Give Sentinel the Automation Contributor role on the playbook’s resource group (Settings › Playbook permissions)",
+   "recipe": "R1",
+   "caveats": [
+    "Attaching a playbook needs Microsoft Sentinel Contributor"
+   ],
+   "sources": [
+    27,
+    47
+   ]
+  }
+ ],
+ "capabilities": {
+  "groups": [
+   {
+    "id": "data",
+    "label": "Data and query"
+   },
+   {
+    "id": "scheduling",
+    "label": "Scheduling"
+   },
+   {
+    "id": "alerts",
+    "label": "Alerts and incidents"
+   },
+   {
+    "id": "response",
+    "label": "Response"
+   },
+   {
+    "id": "automation",
+    "label": "Automation and notification"
+   },
+   {
+    "id": "operations",
+    "label": "Operations"
+   }
+  ],
+  "rows": [
+   {
+    "id": "sentinel-tables",
+    "group": "data",
+    "capability": "Sentinel tables (analytics tier)",
+    "ar": {
+     "status": "yes"
+    },
+    "cd": {
+     "status": "yes"
+    },
+    "sources": [
+     1
+    ]
+   },
+   {
+    "id": "defender-tables",
+    "group": "data",
+    "capability": "Defender XDR tables",
+    "ar": {
+     "status": "no",
+     "note": "Only after you stream them into the workspace, which adds ingestion cost"
+    },
+    "cd": {
+     "status": "yes",
+     "note": "Native. Join them with Sentinel tables without ingesting anything"
+    },
+    "sources": [
+     1,
+     6
+    ]
+   },
+   {
+    "id": "cross-workspace",
+    "group": "data",
+    "capability": "Cross-workspace queries with workspace()",
+    "ar": {
+     "status": "yes"
+    },
+    "cd": {
+     "status": "planned",
+     "note": "Not available yet; workspace() and adx() aren’t supported"
+    },
+    "sources": [
+     1,
+     13
+    ]
+   },
+   {
+    "id": "secondary-workspaces",
+    "group": "data",
+    "capability": "Rules on secondary workspaces",
+    "ar": {
+     "status": "yes"
+    },
+    "cd": {
+     "status": "planned",
+     "note": "Primary workspace only for now"
+    },
+    "sources": [
+     1,
+     4
+    ]
+   },
+   {
+    "id": "required-columns",
+    "group": "data",
+    "capability": "Columns the query must return",
+    "ar": {
+     "status": "info",
+     "note": "Only the columns you map to entities"
+    },
+    "cd": {
+     "status": "info",
+     "note": "Timestamp or TimeGenerated. On Defender tables also ReportId, plus DeviceId for endpoint tables"
+    },
+    "sources": [
+     2
+    ]
+   },
+   {
+    "id": "functions",
+    "group": "data",
+    "capability": "Functions",
+    "ar": {
+     "status": "info",
+     "note": "Workspace functions, nesting allowed"
+    },
+    "cd": {
+     "status": "info",
+     "note": "Advanced Hunting functions only. No nested functions. Built-in ASIM parsers work"
+    },
+    "sources": [
+     4
+    ]
+   },
+   {
+    "id": "frequency",
+    "group": "scheduling",
+    "capability": "How often it runs",
+    "ar": {
+     "status": "info",
+     "note": "Every 5 minutes to 14 days"
+    },
+    "cd": {
+     "status": "info",
+     "note": "Defender data: every 1, 3, 12 or 24 hours. Sentinel-only data: custom, 5 minutes to 14 days"
+    },
+    "sources": [
+     2
+    ]
+   },
+   {
+    "id": "lookback",
+    "group": "scheduling",
+    "capability": "How far back it looks",
+    "ar": {
+     "status": "info",
+     "note": "You choose, up to 14 days"
+    },
+    "cd": {
+     "status": "preview",
+     "note": "Defender data: fixed by frequency, 4 hours to 30 days. Sentinel-only data: you choose"
+    },
+    "sources": [
+     1,
+     2
+    ]
+   },
+   {
+    "id": "first-run",
+    "group": "scheduling",
+    "capability": "First run",
+    "ar": {
+     "status": "yes",
+     "note": "You can set when it starts"
+    },
+    "cd": {
+     "status": "no",
+     "note": "Runs as soon as you save it, over the last 30 days"
+    },
+    "sources": [
+     2
+    ]
+   },
+   {
+    "id": "near-real-time",
+    "group": "scheduling",
+    "capability": "Near-real-time",
+    "ar": {
+     "status": "yes",
+     "note": "NRT rule: every minute, on events ingested in the previous minute. At most 50 per customer"
+    },
+    "cd": {
+     "status": "yes",
+     "note": "Continuous: checks events as they stream in. No limit on how many. One table and a reduced KQL set"
+    },
+    "sources": [
+     1,
+     2,
+     11
+    ]
+   },
+   {
+    "id": "rerun",
+    "group": "scheduling",
+    "capability": "Rerun a past time window",
+    "ar": {
+     "status": "yes"
+    },
+    "cd": {
+     "status": "planned",
+     "note": "Run now exists; reruns of a past window are planned"
+    },
+    "sources": [
+     1
+    ]
+   },
+   {
+    "id": "late-events",
+    "group": "scheduling",
+    "capability": "Late-arriving events",
+    "ar": {
+     "status": "info",
+     "note": "Scheduled rules run with a built-in 5-minute delay; NRT rules query ingestion time"
+    },
+    "cd": {
+     "status": "info",
+     "note": "Evaluates ingestion_time(), so late events still match"
+    },
+    "sources": [
+     2,
+     11
+    ]
+   },
+   {
+    "id": "threshold",
+    "group": "alerts",
+    "capability": "Alert threshold",
+    "ar": {
+     "status": "yes",
+     "note": "A rule setting: number of results"
+    },
+    "cd": {
+     "status": "no",
+     "note": "Write the condition in KQL"
+    },
+    "sources": [
+     4
+    ]
+   },
+   {
+    "id": "events-per-alert",
+    "group": "alerts",
+    "capability": "Events per alert",
+    "ar": {
+     "status": "yes",
+     "note": "One alert for all results, or one per result"
+    },
+    "cd": {
+     "status": "info",
+     "note": "Automatic. Results with identical entities and details merge into one alert"
+    },
+    "sources": [
+     2
+    ]
+   },
+   {
+    "id": "incident-grouping",
+    "group": "alerts",
+    "capability": "Grouping alerts into incidents",
+    "ar": {
+     "status": "yes",
+     "note": "By all entities, all alerts, or selected entities"
+    },
+    "cd": {
+     "status": "preview",
+     "note": "The same three options. The comparison table (May 2026) still says not supported"
+    },
+    "sources": [
+     1,
+     2
+    ],
+    "flags": [
+     "docs-disagree"
+    ]
+   },
+   {
+    "id": "alerts-without-incidents",
+    "group": "alerts",
+    "capability": "Alerts without incidents",
+    "ar": {
+     "status": "yes"
+    },
+    "cd": {
+     "status": "no"
+    },
+    "sources": [
+     1
+    ]
+   },
+   {
+    "id": "suppression",
+    "group": "alerts",
+    "capability": "Suppression after an alert",
+    "ar": {
+     "status": "yes",
+     "note": "Pause the rule for a set time"
+    },
+    "cd": {
+     "status": "no",
+     "note": "Tune the query, or resolve known-benign alerts with automation"
+    },
+    "sources": [
+     4
+    ]
+   },
+   {
+    "id": "exclude-correlation",
+    "group": "alerts",
+    "capability": "Exclude from correlation",
+    "ar": {
+     "status": "yes",
+     "note": "Generally available since February 2026"
+    },
+    "cd": {
+     "status": "preview",
+     "note": "Per-rule setting in public preview; included in correlation by default. The conversion guide still lists it as a blocker"
+    },
+    "sources": [
+     16,
+     3,
+     4
+    ],
+    "flags": [
+     "docs-disagree"
+    ]
+   },
+   {
+    "id": "mitre",
+    "group": "alerts",
+    "capability": "MITRE ATT&CK mapping",
+    "ar": {
+     "status": "yes",
+     "note": "Several tactics and the full technique list"
+    },
+    "cd": {
+     "status": "planned",
+     "note": "One tactic per rule for now"
+    },
+    "sources": [
+     1,
+     4
+    ]
+   },
+   {
+    "id": "dynamic-content",
+    "group": "alerts",
+    "capability": "Dynamic alert content",
+    "ar": {
+     "status": "yes",
+     "note": "Any alert property from query results"
+    },
+    "cd": {
+     "status": "partial",
+     "note": "Title and description, up to 3 columns each, plus up to 20 custom details (4 KB per alert). Other properties planned"
+    },
+    "sources": [
+     1,
+     2,
+     4
+    ]
+   },
+   {
+    "id": "entity-mapping",
+    "group": "alerts",
+    "capability": "Entity mapping",
+    "ar": {
+     "status": "info",
+     "note": "You map every entity"
+    },
+    "cd": {
+     "status": "info",
+     "note": "Automatic on Defender data, manual on Sentinel data (up to four identifier/column pairs per entity, preview). Split into impacted assets and related evidence"
+    },
+    "sources": [
+     2
+    ]
+   },
+   {
+    "id": "native-actions",
+    "group": "response",
+    "capability": "Native response actions",
+    "ar": {
+     "status": "no",
+     "note": "Use playbooks through automation rules"
+    },
+    "cd": {
+     "status": "yes",
+     "note": "Device, file, user and email actions, for rules that use Defender data"
+    },
+    "sources": [
+     1,
+     2
+    ]
+   },
+   {
+    "id": "auto-incident-trigger",
+    "group": "automation",
+    "capability": "Automation rule, incident trigger",
+    "ar": {
+     "status": "yes",
+     "note": "Scope it with the Analytic rule name condition"
+    },
+    "cd": {
+     "status": "partial",
+     "note": "Fires on custom-detection incidents (it fires on every incident), but no condition can target one custom detection; filter inside the Logic App. The comparison table says Planned"
+    },
+    "sources": [
+     1,
+     28,
+     48
+    ],
+    "flags": [
+     "docs-disagree"
+    ]
+   },
+   {
+    "id": "auto-alert-trigger",
+    "group": "automation",
+    "capability": "Automation rule, alert trigger",
+    "ar": {
+     "status": "yes",
+     "note": "Scheduled and NRT rules; the only condition is which analytics rule raised the alert"
+    },
+    "cd": {
+     "status": "no",
+     "note": "In the Defender portal the alert trigger acts only on Sentinel alerts. The comparison table says Planned"
+    },
+    "sources": [
+     1,
+     27,
+     48
+    ]
+   },
+   {
+    "id": "auto-enhanced",
+    "group": "automation",
+    "capability": "Enhanced alert trigger (preview)",
+    "ar": {
+     "status": "preview",
+     "note": "Covers Sentinel alerts"
+    },
+    "cd": {
+     "status": "preview",
+     "note": "Covers Defender and XDR alerts. Runs generated Python playbooks or updates the alert; no Logic Apps; one action per rule"
+    },
+    "sources": [
+     24,
+     25,
+     26
+    ]
+   },
+   {
+    "id": "auto-classic",
+    "group": "automation",
+    "capability": "Playbook attached inside the rule (classic)",
+    "ar": {
+     "status": "no",
+     "note": "Removed on 15 March 2026"
+    },
+    "cd": {
+     "status": "no",
+     "note": "Not available; the wizard only offers native actions"
+    },
+    "sources": [
+     46,
+     17
+    ]
+   },
+   {
+    "id": "auto-email",
+    "group": "automation",
+    "capability": "Email per rule",
+    "ar": {
+     "status": "yes",
+     "note": "Automation rule plus an email playbook, for example Send-basic-email"
+    },
+    "cd": {
+     "status": "partial",
+     "note": "Not per rule. Incident email notifications filter by detection source, so all custom detections at once; or a broad rule with a Logic App filter"
+    },
+    "sources": [
+     27,
+     30,
+     32
+    ]
+   },
+   {
+    "id": "health",
+    "group": "operations",
+    "capability": "Health monitoring",
+    "ar": {
+     "status": "yes",
+     "note": "SentinelHealth table and workbooks"
+    },
+    "cd": {
+     "status": "planned",
+     "note": "Last run status only for now"
+    },
+    "sources": [
+     1,
+     4
+    ]
+   },
+   {
+    "id": "audit",
+    "group": "operations",
+    "capability": "Audit of rule changes",
+    "ar": {
+     "status": "yes",
+     "note": "SentinelAudit table"
+    },
+    "cd": {
+     "status": "partial",
+     "note": "CloudAppEvents, for Defender for Cloud Apps customers"
+    },
+    "sources": [
+     1
+    ]
+   },
+   {
+    "id": "as-code",
+    "group": "operations",
+    "capability": "Detection as code",
+    "ar": {
+     "status": "yes",
+     "note": "ARM, Bicep, API and Sentinel Repositories"
+    },
+    "cd": {
+     "status": "preview",
+     "note": "API, Bicep and Sentinel Repositories (preview since July 2026). Analytics-rule ARM templates don’t import"
+    },
+    "sources": [
+     1,
+     4,
+     18
+    ]
+   },
+   {
+    "id": "content-hub",
+    "group": "operations",
+    "capability": "Content hub templates",
+    "ar": {
+     "status": "yes"
+    },
+    "cd": {
+     "status": "partial",
+     "note": "Arriving: newer solutions include custom detection versions. The comparison table says Planned"
+    },
+    "sources": [
+     1,
+     4
+    ],
+    "flags": [
+     "docs-disagree"
+    ]
+   },
+   {
+    "id": "simulation",
+    "group": "operations",
+    "capability": "Test before you enable",
+    "ar": {
+     "status": "yes",
+     "note": "Simulation in the rule wizard"
+    },
+    "cd": {
+     "status": "planned",
+     "note": "Test the query in Advanced Hunting for now"
+    },
+    "sources": [
+     1
+    ]
+   },
+   {
+    "id": "permissions",
+    "group": "operations",
+    "capability": "Permissions",
+    "ar": {
+     "status": "info",
+     "note": "Azure RBAC, such as Microsoft Sentinel Contributor"
+    },
+    "cd": {
+     "status": "info",
+     "note": "Defender roles for Defender data, Sentinel Contributor for Sentinel data, both for mixed rules, plus rights on every in-scope device. Workload-limited: with manage rights only for Defender for Office 365 you can use Email* tables but not Identity* tables"
+    },
+    "sources": [
+     2
+    ]
+   }
+  ]
+ },
+ "kql": {
+  "ex1": {
+   "title": "Brute force, then a successful sign-in",
+   "engines": [
+    "AR",
+    "CD"
+   ],
+   "data": "Sentinel",
+   "query": "SigninLogs\n| summarize Failures    = countif(ResultType == \"50126\"),\n            LastFailure = maxif(TimeGenerated, ResultType == \"50126\"),\n            LastSuccess = maxif(TimeGenerated, ResultType == \"0\")\n    by UserPrincipalName, IPAddress\n| where Failures >= 10 and LastSuccess > LastFailure\n| extend TimeGenerated = LastSuccess"
+  },
+  "ex2": {
+   "title": "LSASS memory dump through comsvcs.dll (continuous)",
+   "engines": [
+    "CD"
+   ],
+   "data": "Defender",
+   "query": "DeviceProcessEvents\n| where FileName =~ \"rundll32.exe\"\n| where ProcessCommandLine has \"comsvcs\"\n    and (ProcessCommandLine has \"minidump\" or ProcessCommandLine contains \"#24\")\n| project Timestamp, DeviceId, DeviceName, ReportId,\n          AccountSid, AccountUpn, AccountObjectId,\n          ProcessCommandLine, InitiatingProcessFileName"
+  },
+  "ex2_triage": {
+   "title": "Hunt for the dump file",
+   "engines": [
+    "CD"
+   ],
+   "data": "Defender",
+   "query": "DeviceFileEvents\n| where DeviceId == \"<DeviceId from the alert>\"\n| where FileName endswith \".dmp\"\n| project Timestamp, ActionType, FolderPath,\n          FileName, InitiatingProcessCommandLine"
+  },
+  "ex3": {
+   "title": "Phishing click, then a risky sign-in",
+   "engines": [
+    "CD"
+   ],
+   "data": "Both",
+   "query": "let Clicks = UrlClickEvents\n    | where ThreatTypes has \"Phish\"\n    | where ActionType == \"ClickAllowed\" or IsClickedThrough\n    | project ClickTime = Timestamp, ReportId, Url,\n              AccountUpn = tolower(AccountUpn);\nSigninLogs\n| where RiskLevelDuringSignIn in (\"medium\", \"high\")\n| project SigninTime = TimeGenerated, IPAddress,\n          AccountObjectId = UserId, AccountUpn = tolower(UserPrincipalName)\n| join kind=inner Clicks on AccountUpn\n| where SigninTime between (ClickTime .. ClickTime + 2h)\n| project Timestamp = SigninTime, ReportId, AccountUpn, AccountObjectId,\n          Url, IPAddress"
+  },
+  "ex3_triage": {
+   "title": "The user's recent sign-ins",
+   "engines": [
+    "AR",
+    "CD"
+   ],
+   "data": "Sentinel",
+   "query": "SigninLogs\n| where TimeGenerated > ago(1d)\n| where UserPrincipalName =~ \"<user from the alert>\"\n| project TimeGenerated, IPAddress, Location,\n          AppDisplayName, RiskLevelDuringSignIn,\n          ConditionalAccessStatus"
+  },
+  "r_threshold": {
+   "title": "Threshold rewritten in KQL",
+   "engines": [
+    "CD"
+   ],
+   "data": "Defender",
+   "query": "DeviceEvents\n| where ActionType == \"AntivirusDetection\"\n| where ingestion_time() > ago(1h)\n| summarize (Timestamp, ReportId) =\n              arg_max(Timestamp, ReportId),\n            count() by DeviceId\n| where count_ > 5"
+  },
+  "r_time_before": {
+   "title": "Analytics-rule style time filter",
+   "engines": [
+    "AR"
+   ],
+   "data": "—",
+   "query": "| where TimeGenerated > ago(1h)"
+  },
+  "r_time_after": {
+   "title": "Custom-detection style time filter",
+   "engines": [
+    "CD"
+   ],
+   "data": "—",
+   "query": "| where ingestion_time() > ago(1h)"
+  },
+  "r_ws": {
+   "title": "Cross-workspace union (not supported in CDs)",
+   "engines": [
+    "AR"
+   ],
+   "data": "Sentinel",
+   "query": "union workspace(\"emea-soc\").SigninLogs, SigninLogs"
+  },
+  "r_cf": {
+   "title": "Calculate a former `_CF` value in the query",
+   "engines": [
+    "CD"
+   ],
+   "data": "Defender",
+   "query": "| extend Region = tostring(split(DeviceName, \"-\")[0])"
+  },
+  "t_cd": {
+   "title": "Alerts from custom detections",
+   "engines": [
+    "CD"
+   ],
+   "data": "Defender",
+   "query": "AlertInfo\n| where Timestamp > ago(7d)\n| where DetectionSource == \"Custom detection\"\n| summarize Alerts = count() by Title, Severity\n| order by Alerts desc"
+  },
+  "t_ar": {
+   "title": "Alerts from analytics rules",
+   "engines": [
+    "AR"
+   ],
+   "data": "Sentinel",
+   "query": "SecurityAlert\n| where TimeGenerated > ago(7d)\n| summarize Alerts = count()\n    by AlertName, AlertType, ProductComponentName"
+  },
+  "t_mig": {
+   "title": "Alerts from migrated rules",
+   "engines": [
+    "CD"
+   ],
+   "data": "Sentinel",
+   "query": "SecurityAlert\n| where TimeGenerated > ago(7d)\n| extend Props = parse_json(ExtendedProperties)\n| where tostring(Props.MigratedAnalyticRule) == \"true\"\n| project TimeGenerated, AlertName, ProviderName,\n          ProductComponentName, AlertType"
+  },
+  "t_health": {
+   "title": "Analytics rules that failed to run",
+   "engines": [
+    "AR"
+   ],
+   "data": "Sentinel",
+   "query": "_SentinelHealth()\n| where SentinelResourceType == \"Analytics Rule\"\n| where Status != \"Success\"\n| project TimeGenerated, SentinelResourceName,\n          Status, Description"
+  },
+  "t_audit": {
+   "title": "Who changed a custom detection",
+   "engines": [
+    "CD"
+   ],
+   "data": "Defender",
+   "query": "CloudAppEvents\n| where Timestamp > ago(7d)\n| where ActionType has \"detection\"\n    or ActionType has \"rule\"\n| project Timestamp, AccountDisplayName,\n          ActionType, RawEventData"
+  }
+ },
+ "sources": {
+  "1": {
+   "id": 1,
+   "title": "Feature comparison: Microsoft Sentinel analytics rules and Microsoft Defender custom detections",
+   "publisher": "Microsoft Learn",
+   "updated": "2026-05-19",
+   "url": "https://learn.microsoft.com/en-us/azure/sentinel/compare-analytics-rules-custom-detections"
+  },
+  "2": {
+   "id": 2,
+   "title": "Create custom detection rules",
+   "publisher": "Microsoft Learn",
+   "updated": "2026-11-22",
+   "url": "https://learn.microsoft.com/en-us/defender-xdr/custom-detection-rules"
+  },
+  "3": {
+   "id": 3,
+   "title": "Manage existing custom detection rules",
+   "publisher": "Microsoft Learn",
+   "updated": "2026-10-13",
+   "url": "https://learn.microsoft.com/en-us/defender-xdr/custom-detection-manage"
+  },
+  "4": {
+   "id": 4,
+   "title": "Convert analytics rules to custom detections (manual conversion guidance)",
+   "publisher": "Microsoft Learn",
+   "updated": "2026-11-17",
+   "url": "https://learn.microsoft.com/en-us/azure/sentinel/transition-custom-detections"
+  },
+  "5": {
+   "id": 5,
+   "title": "Review Microsoft Sentinel recommendations for ISOC (preview): migration tool and ingestion changes",
+   "publisher": "Microsoft Learn",
+   "updated": "2026-11-17",
+   "url": "https://learn.microsoft.com/en-us/azure/sentinel/transition-soc-optimization-recommendations"
+  },
+  "6": {
+   "id": 6,
+   "title": "Custom detections are now the unified experience for creating detections in Microsoft Defender",
+   "publisher": "Microsoft Defender XDR Blog (Tech Community)",
+   "updated": "2025-10-28",
+   "url": "https://techcommunity.microsoft.com/blog/microsoftthreatprotectionblog/custom-detections-are-now-the-unified-experience-for-creating-detections-in-micr/4463875"
+  },
+  "7": {
+   "id": 7,
+   "title": "Custom detection rules get a boost: explore what's new in Microsoft Defender",
+   "publisher": "Microsoft Defender XDR Blog (Tech Community)",
+   "updated": "2025-09-03",
+   "url": "https://techcommunity.microsoft.com/blog/microsoftthreatprotectionblog/-/4443602"
+  },
+  "8": {
+   "id": 8,
+   "title": "Monitor the health and audit the integrity of your analytics rules",
+   "publisher": "Microsoft Learn",
+   "url": "https://learn.microsoft.com/en-us/azure/sentinel/monitor-analytics-rule-integrity"
+  },
+  "9": {
+   "id": 9,
+   "title": "Advanced hunting schema: naming changes (DetectionSource 'Custom detection')",
+   "publisher": "Microsoft Learn",
+   "url": "https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-schema-changes"
+  },
+  "10": {
+   "id": 10,
+   "title": "Microsoft Sentinel security alert schema reference",
+   "publisher": "Microsoft Learn",
+   "url": "https://learn.microsoft.com/en-us/azure/sentinel/security-alert-schema"
+  },
+  "11": {
+   "id": 11,
+   "title": "Detect threats quickly with near-real-time (NRT) analytics rules",
+   "publisher": "Microsoft Learn",
+   "updated": "2026-05-14",
+   "url": "https://learn.microsoft.com/en-us/azure/sentinel/near-real-time-rules"
+  },
+  "12": {
+   "id": 12,
+   "title": "Supported KQL features in Azure Monitor transformations (the KQL subset for continuous custom detections)",
+   "publisher": "Microsoft Learn",
+   "updated": "2026-11-17",
+   "url": "https://learn.microsoft.com/en-us/azure/azure-monitor/data-collection/data-collection-transformations-kql"
+  },
+  "13": {
+   "id": 13,
+   "title": "Advanced hunting with Microsoft Sentinel data in the Defender portal (workspace(), adx(), arg() limits)",
+   "publisher": "Microsoft Learn",
+   "url": "https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-defender-use-custom-rules"
+  },
+  "14": {
+   "id": 14,
+   "title": "Ignite 2026: What's new in Microsoft Sentinel (ISOC opt-in from 17 Nov 2026)",
+   "publisher": "Microsoft Sentinel Blog (Tech Community)",
+   "updated": "2026-11",
+   "url": "https://techcommunity.microsoft.com/blog/microsoftsentinelblog/ignite-2026-whats-new-in-microsoft-sentinel/4571174"
+  },
+  "15": {
+   "id": 15,
+   "title": "Microsoft Sentinel in the Azure portal: retirement timeline extended to 31 March 2027",
+   "publisher": "Microsoft Q&A",
+   "url": "https://learn.microsoft.com/en-us/answers/questions/5824732"
+  },
+  "16": {
+   "id": 16,
+   "title": "Microsoft Defender monthly news, February 2026 (correlation opt-out for analytics rules GA)",
+   "publisher": "Microsoft Defender XDR Blog (Tech Community)",
+   "updated": "2026-02",
+   "url": "https://techcommunity.microsoft.com/blog/microsoftthreatprotectionblog/-/4491826",
+   "resolve": true
+  },
+  "17": {
+   "id": 17,
+   "title": "Call to Action: Migrate your classic alert-trigger automations to automation rules before March 2026",
+   "publisher": "Microsoft Sentinel Blog (Tech Community)",
+   "updated": "2025-12-19",
+   "url": "https://techcommunity.microsoft.com/blog/microsoftsentinelblog/-/4479137"
+  },
+  "18": {
+   "id": 18,
+   "title": "What's new in Microsoft Sentinel (July 2026: custom detection rules in Sentinel Repositories, preview)",
+   "publisher": "Microsoft Learn",
+   "url": "https://learn.microsoft.com/en-us/azure/sentinel/whats-new"
+  },
+  "19": {
+   "id": 19,
+   "title": "Threat detection in Microsoft Sentinel (rule types; Microsoft security rules after onboarding)",
+   "publisher": "Microsoft Learn",
+   "url": "https://learn.microsoft.com/en-us/azure/sentinel/threat-detection"
+  },
+  "20": {
+   "id": 20,
+   "title": "Detection and automation, reimagined (USX Transition Series, part 3)",
+   "publisher": "Microsoft Sentinel Blog (Tech Community)",
+   "updated": "2026-06-18",
+   "url": "https://techcommunity.microsoft.com/blog/microsoftsentinelblog/detection-and-automation-reimagined/4527933"
+  },
+  "21": {
+   "id": 21,
+   "title": "SentinelToXDR: assess, convert and deploy analytics rules as custom detections (test of 2,430 public rules)",
+   "publisher": "Pouyan Khabazi, GitHub",
+   "updated": "2026-11",
+   "url": "https://github.com/pkhabazi/SentinelToXDR",
+   "flags": [
+    "community"
+   ]
+  },
+  "22": {
+   "id": 22,
+   "title": "Microsoft Defender: from 30 to 90 days of included data retention with ISOC",
+   "publisher": "Jeffrey Appel (blog)",
+   "updated": "2026-12",
+   "url": "https://jeffreyappel.nl",
+   "resolve": true,
+   "flags": [
+    "community"
+   ]
+  },
+  "23": {
+   "id": 23,
+   "title": "ISOC in Microsoft Defender: public preview announced 23 Sep 2026; core capabilities GA Nov 2026",
+   "publisher": "Microsoft Tech Community",
+   "url": "https://techcommunity.microsoft.com",
+   "resolve": true
+  },
+  "24": {
+   "id": 24,
+   "title": "Automation with ISOC in Microsoft Defender (overview; preview)",
+   "publisher": "Microsoft Learn",
+   "updated": "2026-09-23",
+   "url": "https://learn.microsoft.com/en-us/defender-xdr/siem-defender-automation"
+  },
+  "25": {
+   "id": 25,
+   "title": "Create automation rules with ISOC (standard and enhanced rules)",
+   "publisher": "Microsoft Learn",
+   "updated": "2026-09-23",
+   "url": "https://learn.microsoft.com/en-us/defender-xdr/siem-defender-create-automation-rules"
+  },
+  "26": {
+   "id": 26,
+   "title": "Generate playbooks using AI (SOAR playbook generator, Enhanced Alert Trigger)",
+   "publisher": "Microsoft Learn",
+   "updated": "2026-08-07",
+   "url": "https://learn.microsoft.com/en-us/azure/sentinel/automation/generate-playbook"
+  },
+  "27": {
+   "id": 27,
+   "title": "Create and use Microsoft Sentinel automation rules to manage response",
+   "publisher": "Microsoft Learn",
+   "url": "https://learn.microsoft.com/en-us/azure/sentinel/create-manage-use-automation-rules"
+  },
+  "28": {
+   "id": 28,
+   "title": "Automate threat response in Microsoft Sentinel with automation rules",
+   "publisher": "Microsoft Learn",
+   "url": "https://learn.microsoft.com/en-us/azure/sentinel/automate-incident-handling-with-automation-rules"
+  },
+  "29": {
+   "id": 29,
+   "title": "Create scheduled analytics rules",
+   "publisher": "Microsoft Learn",
+   "url": "https://learn.microsoft.com/en-us/azure/sentinel/create-analytics-rules"
+  },
+  "30": {
+   "id": 30,
+   "title": "Get incident notifications by email",
+   "publisher": "Microsoft Learn",
+   "url": "https://learn.microsoft.com/en-us/defender-xdr/m365d-notifications-incidents"
+  },
+  "31": {
+   "id": 31,
+   "title": "Get email notifications for response actions (custom detections with response actions not supported)",
+   "publisher": "Microsoft Learn",
+   "url": "https://learn.microsoft.com/en-us/defender-xdr/m365d-response-actions-notifications"
+  },
+  "32": {
+   "id": 32,
+   "title": "Advanced Hunting custom detection rule notification cannot be customized (answer: select 'Custom Detections' in incident email notifications)",
+   "publisher": "Microsoft Tech Community discussion",
+   "updated": "2025-08-13",
+   "url": "https://techcommunity.microsoft.com/discussions/microsoftthreatprotection/advanced-hunting-custom-detection-rule-notification-cannot-be-customized/4439856",
+   "flags": [
+    "community"
+   ]
+  },
+  "33": {
+   "id": 33,
+   "title": "A closer look at Sentinel automation in the Defender portal",
+   "publisher": "techchat.blog",
+   "updated": "2026-06-16",
+   "url": "https://www.techchat.blog/2026/06/16/closer-look-at-sentinel-automation-in-the-defender-portal/",
+   "flags": [
+    "community"
+   ]
+  },
+  "34": {
+   "id": 34,
+   "title": "Reimagining case management in Microsoft Defender",
+   "publisher": "Microsoft Defender XDR Blog (Tech Community)",
+   "url": "https://techcommunity.microsoft.com/blog/microsoftthreatprotectionblog/reimagining-case-management-in-microsoft-defender/4558044"
+  },
+  "35": {
+   "id": 35,
+   "title": "Case management overview (incident cases preview, generic cases, SecurityCaseEvent)",
+   "publisher": "Microsoft Learn",
+   "updated": "2026-09-23",
+   "url": "https://learn.microsoft.com/en-us/defender-xdr/cases-overview"
+  },
+  "36": {
+   "id": 36,
+   "title": "Message center MC1477993: incident cases in the Defender portal",
+   "publisher": "Microsoft 365 Message center (via mc.merill.net)",
+   "url": "https://mc.merill.net/message/MC1477993"
+  },
+  "37": {
+   "id": 37,
+   "title": "Alert correlation and incident merging in the Microsoft Defender portal",
+   "publisher": "Microsoft Learn",
+   "url": "https://learn.microsoft.com/en-us/defender-xdr/alerts-incidents-correlation"
+  },
+  "38": {
+   "id": 38,
+   "title": "Incidents and alerts in the Microsoft Defender portal",
+   "publisher": "Microsoft Learn",
+   "url": "https://learn.microsoft.com/en-us/defender-xdr/incidents-overview"
+  },
+  "39": {
+   "id": 39,
+   "title": "Manage incidents in Microsoft Defender",
+   "publisher": "Microsoft Learn",
+   "url": "https://learn.microsoft.com/en-us/defender-xdr/manage-incidents"
+  },
+  "40": {
+   "id": 40,
+   "title": "Manage incident cases in the Microsoft Defender portal (preview)",
+   "publisher": "Microsoft Learn",
+   "updated": "2026-09-23",
+   "url": "https://learn.microsoft.com/en-us/defender-xdr/manage-incident-cases"
+  },
+  "41": {
+   "id": 41,
+   "title": "Prioritize incident cases in the Microsoft Defender portal (preview)",
+   "publisher": "Microsoft Learn",
+   "updated": "2026-09-23",
+   "url": "https://learn.microsoft.com/en-us/defender-xdr/prioritize-incident-cases"
+  },
+  "42": {
+   "id": 42,
+   "title": "Incident case merging (preview)",
+   "publisher": "Microsoft Learn",
+   "url": "https://learn.microsoft.com/en-us/defender-xdr/manage-incident-case-merging"
+  },
+  "43": {
+   "id": 43,
+   "title": "Investigate incident cases (preview)",
+   "publisher": "Microsoft Learn",
+   "url": "https://learn.microsoft.com/en-us/defender-xdr/investigate-incident-cases"
+  },
+  "44": {
+   "id": 44,
+   "title": "Azure/Azure-Sentinel repository (MIT License): screenshots, playbook templates, sentinel-classic-automation-detection",
+   "publisher": "GitHub (Microsoft)",
+   "url": "https://github.com/Azure/Azure-Sentinel"
+  },
+  "45": {
+   "id": 45,
+   "title": "What's new in Microsoft Defender XDR",
+   "publisher": "Microsoft Learn",
+   "url": "https://learn.microsoft.com/en-us/defender-xdr/whats-new"
+  },
+  "46": {
+   "id": 46,
+   "title": "Retirement announcement: assigning alert trigger playbooks within Microsoft Sentinel analytics rules (removal 15 March 2026; replacement GA Dec 2022)",
+   "publisher": "Azure Updates (via mc.merill.net)",
+   "updated": "2023-03-17",
+   "url": "https://mc.merill.net/message/AZ-retirement-announcement-assigning-alert-trigger-playbooks-within-microsoft-sentinel-analytics-rules"
+  },
+  "47": {
+   "id": 47,
+   "title": "Migrate your Microsoft Sentinel alert-trigger playbooks to automation rules (also states the 31 March 2027 Azure portal date)",
+   "publisher": "Microsoft Learn",
+   "url": "https://learn.microsoft.com/en-us/azure/sentinel/migrate-playbooks-to-automation-rules"
+  },
+  "48": {
+   "id": 48,
+   "title": "Automation in Microsoft Sentinel (SOAR): differences after onboarding to the Defender portal",
+   "publisher": "Microsoft Learn",
+   "url": "https://learn.microsoft.com/en-us/azure/sentinel/automation"
+  },
+  "49": {
+   "id": 49,
+   "title": "Microsoft Defender for Endpoint data storage and privacy (180-day retention; 30 days in advanced hunting)",
+   "publisher": "Microsoft Learn",
+   "url": "https://learn.microsoft.com/en-us/defender-endpoint/data-storage-privacy"
+  },
+  "50": {
+   "id": 50,
+   "title": "Sentinel SOAR migration to unified portal: what broke? (account entity naming deadline 1 July 2026)",
+   "publisher": "Microsoft Tech Community discussion",
+   "url": "https://techcommunity.microsoft.com/discussions/microsoftsentinel/sentinel-soar-migration-to-unified-portal-what-broke-anyone-evaluated-the-ai-pla/4519890",
+   "flags": [
+    "community"
+   ]
+  },
+  "51": {
+   "id": 51,
+   "title": "Microsoft blog (2022): incident classification applied to all alerts in the incident",
+   "publisher": "Microsoft Tech Community",
+   "url": "",
+   "resolve": true,
+   "flags": [
+    "verify"
+   ]
+  },
+  "52": {
+   "id": 52,
+   "title": "Investigate alerts in Microsoft Defender XDR (supported third-party alert sources promoted to XDR alerts)",
+   "publisher": "Microsoft Learn",
+   "url": "https://learn.microsoft.com/en-us/defender-xdr/investigate-alerts"
+  }
+ }
+}

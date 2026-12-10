@@ -43,7 +43,8 @@ measure the result.
 | **Build** | **Use cases**: the L1 / L2 / L3 catalogue with effectiveness, implementation and coverage per rule, lifecycle with definition of done, JSON rule configuration with git-like history, bulk edit, tasks. **Detection requests** from interviews. **Log sources** with owners, ATT&CK data components and DeTT&CT import | [Build](docs/user-guide.md#4-build) |
 | **Verify** | **Due checks** for rules and log sources. **Campaigns**: purple team tests in rounds with red and blue team, quick tests, a test library and limited red team accounts. **Findings**: attacks that were only logged or missed | [Verify](docs/user-guide.md#5-verify) |
 | **Measure** | **Output metrics**: alerts, incidents and false positives per rule and month, from CSV, Microsoft Sentinel / Defender XDR incident exports or a SIEM push. **History & trends** from snapshots. **Reports & exports**: PDF management report, classic MaGMa Excel, JSON, Navigator layer | [Measure](docs/user-guide.md#6-measure) |
-| **Settings** | Business and compliance drivers, STRIDE mapping, reference lists, Excel and DeTT&CT import, SIEM API tokens and rule inventory, two-way git sync, users, single sign-on (OIDC, Entra ID), audit log | [Settings](docs/user-guide.md#7-settings) |
+| **Knowledge** | **SOC wiki & checker**: paste KQL, an exported Sentinel analytics rule or an ARM template and see whether it should become a Defender XDR custom detection or stay an analytics rule, what it still needs and which response actions and automation fit. Tabs on custom vs analytics rules, when to automate, scheduling and NRT, and KQL tips | [Knowledge](docs/user-guide.md#7-knowledge) |
+| **Settings** | Business and compliance drivers, STRIDE mapping, reference lists, Excel and DeTT&CT import, SIEM API tokens and rule inventory, two-way git sync, users, single sign-on (OIDC, Entra ID), audit log | [Settings](docs/user-guide.md#8-settings) |
 
 ## Screenshots
 
