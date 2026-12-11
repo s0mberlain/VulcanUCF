@@ -2222,3 +2222,25 @@ tr.sw-hit { outline-offset: -2px; }
   .sw-sample .input { flex: 1 1 0; }
   .sw-rule > summary .sw-v:first-of-type { margin-left: 0; }
 }
+
+/* Configuration files of log sources (issue #118) */
+.lscfg { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .lscfg { grid-template-columns: minmax(0, 1fr); } }
+.lscfg-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.lscfg-main { min-width: 0; }
+.lscfg-main .config { margin: 0; }
+.lscfg-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.lscfg-item { display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; padding: 10px 12px; border-radius: var(--radius); border: 1px solid var(--c-border); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.lscfg-item:hover { border-color: var(--c-muted); }
+.lscfg-item:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+.lscfg-item[aria-current="true"] { border-color: var(--c-accent); background: color-mix(in srgb, var(--c-accent) 9%, transparent); }
+.lscfg-item.archived { opacity: 0.65; }
+.lscfg-name { font-family: var(--font-mono); font-size: 13px; overflow-wrap: anywhere; }
+.lscfg-title { font-size: 16px; }
+.lscfg-meta { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.commits .commit-event { opacity: 0.8; font-style: italic; }
+.ls-file-check { margin-top: 8px; padding: 8px 10px; border-radius: var(--radius); background: var(--c-subtle); }
+.ls-file-check ul { margin: 4px 0; padding-left: 18px; }
+.ls-check .ls-file-check { grid-column: 1 / -1; margin-top: 0; }
+/* a hidden tab panel stays hidden even when a layout class sets display */
+[role="tabpanel"][hidden] { display: none !important; }

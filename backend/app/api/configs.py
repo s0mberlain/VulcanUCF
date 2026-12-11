@@ -5,7 +5,7 @@ configuration (issue #25). Configurations L2 use cases got before that stay in t
 and in the JSON backup, but are no longer shown or edited."""
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse, Response
@@ -72,6 +72,8 @@ class TagIn(BaseModel):
 
 class ValidateIn(BaseModel):
     content: str
+    # log source configuration files (issue #118) can also be YAML, XML or plain text
+    format: Literal["json", "yaml", "xml", "text"] = "json"
 
 
 class ValidateOut(BaseModel):
@@ -132,7 +134,7 @@ def _check(content: str) -> None:
 
 @router.post("/config/validate", response_model=ValidateOut)
 def validate(body: ValidateIn, _: Reader) -> ValidateOut:
-    r = configs.check_json(body.content)
+    r = configs.check_content(body.format, body.content)
     return ValidateOut(valid=r.valid, error=r.error, line=r.line, column=r.column)
 
 

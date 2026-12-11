@@ -18,8 +18,12 @@ from app.models import (
     L2UseCase,
     L3UseCase,
     LifecycleEvent,
+    LogSourceConfigEvent,
+    LogSourceConfigFile,
+    LogSourceProfile,
     OutputMetric,
     ReferenceItem,
+    RefKind,
     Role,
     StrideMapping,
     SuggestionSnooze,
@@ -64,9 +68,16 @@ def export_json(_: Reader, db: DB) -> dict:
     l3 = db.scalars(select(L3UseCase).options(selectinload(L3UseCase.references)))
     l2_code = dict(db.execute(select(L2UseCase.id, L2UseCase.code)).all())
     l3_code = dict(db.execute(select(L3UseCase.id, L3UseCase.code)).all())
+    ls_name = dict(
+        db.execute(
+            select(ReferenceItem.id, ReferenceItem.name).where(
+                ReferenceItem.kind == RefKind.log_source
+            )
+        ).all()
+    )
     return {
         "format": "vulcan-ucf-export",
-        "version": 3,
+        "version": 4,
         "exported_at": date.today().isoformat(),
         "references": rows(ReferenceItem, "kind", "name", "description"),
         "business_drivers": rows(BusinessDriver, "code", "name", "description"),
@@ -167,7 +178,56 @@ def export_json(_: Reader, db: DB) -> dict:
                 "tags": [t.name for t in c.tags],
                 "content": c.content,
             }
-            for c in db.scalars(select(ConfigCommit).order_by(ConfigCommit.id))
+            for c in db.scalars(
+                select(ConfigCommit)
+                .where(ConfigCommit.ls_file_id.is_(None))
+                .order_by(ConfigCommit.id)
+            )
+        ],
+        # configuration files of log sources with their full history (issue #118)
+        "log_source_details": {
+            ls_name[p.item_id]: p.details
+            for p in db.scalars(select(LogSourceProfile))
+            if p.details and p.item_id in ls_name
+        },
+        "log_source_config_files": [
+            {
+                "log_source": f.item.name,
+                "name": f.name,
+                "platform": f.platform,
+                "format": f.format,
+                "description": f.description,
+                "archived": f.archived,
+                "created_by": f.created_by,
+                "created_at": f.created_at,
+                "events": [
+                    {"kind": e.kind, "changes": e.changes, "username": e.username, "at": e.at}
+                    for e in db.scalars(
+                        select(LogSourceConfigEvent)
+                        .where(LogSourceConfigEvent.file_id == f.id)
+                        .order_by(LogSourceConfigEvent.id)
+                    )
+                ],
+                "commits": [
+                    {
+                        "rev": c.rev,
+                        "sha": c.sha,
+                        "parent_sha": c.parent_sha,
+                        "message": c.message,
+                        "author": c.author,
+                        "created_at": c.created_at,
+                        "restored_from": c.restored_from,
+                        "tags": [t.name for t in c.tags],
+                        "content": c.content,
+                    }
+                    for c in db.scalars(
+                        select(ConfigCommit)
+                        .where(ConfigCommit.ls_file_id == f.id)
+                        .order_by(ConfigCommit.rev)
+                    )
+                ],
+            }
+            for f in db.scalars(select(LogSourceConfigFile).order_by(LogSourceConfigFile.id))
         ],
         # business owner interviews (#17)
         "stride_mapping": [

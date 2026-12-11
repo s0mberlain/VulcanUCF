@@ -40,7 +40,7 @@ measure the result.
 |---|---|---|
 | **Home**, **My work** | Key figures and a *Needs attention* list; one list of everything open (checks, tasks, detection requests, findings) for you or the team | [Getting started](docs/user-guide.md#1-getting-started) |
 | **Plan** | **Threat modelling**: STRIDE interviews with business owners per system and component, risk grid, use case board, detection requests, PDF and owner sign-off. **Priorities**: rules sorted by gap to target × risk × driver boost. **ATT&CK coverage**: heatmap, use case suggestions from your log sources' data components, coverage gaps, Navigator layer | [Plan](docs/user-guide.md#3-plan) |
-| **Build** | **Use cases**: the L1 / L2 / L3 catalogue with an L1 detail page, effectiveness, implementation and coverage per rule, lifecycle with definition of done, JSON rule configuration with git-like history, bulk edit, tasks. **Detection requests** from interviews. **Log sources** with owners, ATT&CK data components and DeTT&CT import | [Build](docs/user-guide.md#4-build) |
+| **Build** | **Use cases**: the L1 / L2 / L3 catalogue with an L1 detail page, effectiveness, implementation and coverage per rule, lifecycle with definition of done, JSON rule configuration with git-like history, bulk edit, tasks. **Detection requests** from interviews. **Log sources** with owners, Markdown details, versioned configuration files (Cribl, Sentinel, agents …), ATT&CK data components and DeTT&CT import | [Build](docs/user-guide.md#4-build) |
 | **Verify** | **Due checks** for rules and log sources. **Campaigns**: purple team tests in rounds with red and blue team, editable and deletable while open, rounds handed back to red or blue, tags with filters, quick tests, a test library and limited red team accounts. **Findings**: attacks that were only logged or missed | [Verify](docs/user-guide.md#5-verify) |
 | **Measure** | **Output metrics**: alerts, incidents and false positives per rule and month, from CSV, Microsoft Sentinel / Defender XDR incident exports or a SIEM push. **History & trends** from snapshots. **Reports & exports**: PDF management report, classic MaGMa Excel, JSON, Navigator layer | [Measure](docs/user-guide.md#6-measure) |
 | **Knowledge** | **SDC**, the SOC knowledge base: paste KQL, an exported Sentinel analytics rule or an ARM template and see what it needs to become a Defender XDR custom detection, its response actions and the automation to rebuild. Tabs on migration, automation and KQL | [Knowledge](docs/user-guide.md#7-knowledge) |
@@ -254,7 +254,9 @@ Set `GIT_REMOTE_URL` plus `GIT_TOKEN` (HTTPS) or `GIT_SSH_KEY_FILE` (SSH) and th
 configuration commit to that repository as a real git commit with the same author, date and
 message, on `usecases/<L1>/<L2>/<L3>.json` (a `.yaml` file written by older versions is replaced
 by the `.json` file at the rule's next export). Tags become `<code>/<tag>`, e.g.
-`AO-CRE-01/verified-2026-11-13`. Sync runs in the background after each commit
+`AO-CRE-01/verified-2026-11-13`. Configuration files of log sources go to
+`logsources/<log source>/<file name>`; when a file is renamed, archived or restored in the app, a
+commit with the trailer `Vulcan-Layout: true` moves or removes it. Sync runs in the background after each commit
 (`GIT_AUTO_SYNC`) and at startup; admins see the state and can sync by hand under
 *Settings → Import / Export*. To try it locally: `docker compose --profile gitea up -d` starts Gitea on port
 3000 with user vulcan / vulcan-password and an empty repository `vulcan/usecases`; use the Gitea
@@ -269,10 +271,11 @@ signatures, GitLab token header, or `X-Vulcan-Token: <secret>`; the older `X-Mag
 works). Rules:
 
 - Only valid JSON in a `.json` file of an existing rule is taken over; deleting the file clears
-  the config.
+  the config. For a log source file the content must match its format (JSON, YAML, XML; plain
+  text is always taken over), and only files that exist in the app are read back.
 - If the same config was also changed in the app and that change is not in git yet, the app
   version wins and is pushed on top. The git change stays in the repository history.
-- What was not taken over (conflict, invalid JSON, unknown path) is listed under
+- What was not taken over (conflict, invalid content, unknown path) is listed under
   *Settings → Import / Export → Git repository* and in the audit log as `config_import`.
 - The local working copy is a cache: it is reset to the remote branch before every sync, so
   force-pushes or edits in the repository never block the sync.

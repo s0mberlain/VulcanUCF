@@ -29,6 +29,7 @@ from app.api import (
     gitsync_api,
     integrations,
     lifecycle,
+    log_source_configs,
     log_sources,
     oidc,
     output,
@@ -244,6 +245,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         tasks.router,
         datacomponents_api.router,
         log_sources.router,
+        log_source_configs.router,
         updates_api.router,
     ):
         api.include_router(r)
