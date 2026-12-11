@@ -287,7 +287,8 @@ export function TestDialog({
   test: TestCaseOut | null;
   campaignId: number;
   onClose: () => void;
-  onSaved: () => void;
+  /** gets the saved test, so a new one can be selected (issue #115) */
+  onSaved: (saved: TestCaseOut) => void;
 }) {
   const { user } = useAuth();
   const red = user?.role === "red_team";
@@ -312,9 +313,8 @@ export function TestDialog({
     setBusy(true);
     try {
       const body = { ...form, links: links.map((l) => ({ l3_code: l.l3_code, scopes: l.scopes })) };
-      if (test) await api.updateTest(test.id, { ...body, expected_version: test.version });
-      else await api.addTest(campaignId, body);
-      onSaved();
+      const saved = test ? await api.updateTest(test.id, { ...body, expected_version: test.version }) : await api.addTest(campaignId, body);
+      onSaved(saved);
       onClose();
     } catch (err) {
       setError((err as Error).message);

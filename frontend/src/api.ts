@@ -1844,6 +1844,8 @@ export const api = {
   openRound: (id: number) => request<TestDetail>("POST", `/api/tests/${id}/rounds`),
   closeTest: (id: number) => request<TestDetail>("POST", `/api/tests/${id}/close`),
   reopenTest: (id: number) => request<TestDetail>("POST", `/api/tests/${id}/reopen`),
+  /** issue #115: hand the latest round back to the red or the blue team */
+  roundBack: (id: number, n: number, side: "red" | "blue") => request<TestDetail>("POST", `/api/tests/${id}/rounds/${n}/back`, { side }),
   deleteRound: (id: number, n: number) => request<TestDetail>("DELETE", `/api/tests/${id}/rounds/${n}`),
   recordRoundRed: (id: number, n: number, b: RoundRedInput) =>
     request<TestDetail>("PUT", `/api/tests/${id}/rounds/${n}/red`, b),
@@ -2048,6 +2050,9 @@ export interface TestDetail extends TestCaseOut {
   /** PROJ-8: red and blue are done and this account may close / reopen the test */
   can_close: boolean;
   can_reopen: boolean;
+  /** issue #115: admins and analysts may hand the latest round back */
+  can_back_to_red: boolean;
+  can_back_to_blue: boolean;
 }
 
 export interface RoundRedInput {

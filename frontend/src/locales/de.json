@@ -2370,5 +2370,15 @@
   "The database is migrated on start. Read the release notes first.": "Die Datenbank wird beim Start migriert. Lesen Sie vorher die Release Notes.",
   "Release notes": "Release Notes",
   "How to update": "So aktualisieren",
-  "Dismiss": "Ausblenden"
+  "Dismiss": "Ausblenden",
+  "Go to the red team": "Zum Red Team springen",
+  "Go to the blue team": "Zum Blue Team springen",
+  "changed the test: {fields}": "hat den Test geändert: {fields}",
+  "handed the round back to the red team": "hat die Runde an das Red Team zurückgegeben",
+  "handed the round back to the blue team (was {old})": "hat die Runde an das Blue Team zurückgegeben (war {old})",
+  "Hand round {n} back to the red team? The outcome is cleared and the red team records the execution again. Notes and times stay as a draft.": "Runde {n} an das Red Team zurückgeben? Das Ergebnis wird gelöscht und das Red Team erfasst die Ausführung erneut. Notizen und Zeiten bleiben als Entwurf erhalten.",
+  "Hand round {n} back to the blue team? The outcome is cleared and the blue team records it again. Notes and rule hits stay as a draft.": "Runde {n} an das Blue Team zurückgeben? Das Ergebnis wird gelöscht und das Blue Team erfasst es erneut. Notizen und Regeltreffer bleiben als Entwurf erhalten.",
+  "Back to red": "Zurück an Red",
+  "Back to blue": "Zurück an Blue",
+  "Show the previous version": "Vorherige Fassung anzeigen"
 }

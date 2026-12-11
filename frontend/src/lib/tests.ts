@@ -108,6 +108,20 @@ export const ROUND_PILL: Record<RoundState, string> = {
   done: "pill-ok",
 };
 
+/** The name of a test definition field, as the test dialog shows it. */
+export function fieldLabel(f: string): string {
+  const labels: Record<string, string> = {
+    title: t("Title"),
+    technique: t("Technique"),
+    description: t("Description"),
+    procedure: t("Procedure"),
+    tools: t("Tools"),
+    prerequisites: t("Prerequisites and cleanup"),
+    expected_detection: t("Expected detection"),
+  };
+  return labels[f] ?? f;
+}
+
 /** One line for an automatic entry of a test's history. */
 export function eventText(e: TestEvent): string {
   const to = (e.data.new ?? e.data.to) as string | undefined;
@@ -139,6 +153,12 @@ export function eventText(e: TestEvent): string {
       return t("closed the test");
     case "test_reopened":
       return t("reopened the test");
+    case "definition_changed":
+      return t("changed the test: {fields}", { fields: ((e.data.fields as string[] | undefined) ?? []).map(fieldLabel).join(", ") });
+    case "back_to_red":
+      return t("handed the round back to the red team");
+    case "back_to_blue":
+      return t("handed the round back to the blue team (was {old})", { old: OUTCOME_LABEL[e.data.old as TestOutcome] ?? "" });
     default:
       return e.kind;
   }

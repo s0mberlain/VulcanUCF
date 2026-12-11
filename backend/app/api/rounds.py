@@ -139,6 +139,9 @@ class TestDetail(TestOut):
     # PROJ-8: red and blue are done and this account may close / reopen the test
     can_close: bool = False
     can_reopen: bool = False
+    # issue #115: move the latest round back so the red or the blue team records it again
+    can_back_to_red: bool = False
+    can_back_to_blue: bool = False
 
 
 class RoundRedIn(BaseModel):
@@ -168,6 +171,10 @@ class RoundBlueIn(BaseModel):
 class CommentIn(BaseModel):
     text: Comment
     round_number: int | None = None
+
+
+class BackIn(BaseModel):
+    side: Literal["red", "blue"]
 
 
 class CollabIn(BaseModel):
@@ -337,7 +344,19 @@ def out_detail(db, user: User, t: TestCase, gap_tests: set[int] | None = None) -
         and len(t.rounds) < MAX_ROUNDS,
         can_close=_editor(user) and _running(t) and purple.can_close_test(t),
         can_reopen=_editor(user) and _running(t) and t.closed_at is not None,
+        can_back_to_red=_may_go_back(user, t, latest, "red"),
+        can_back_to_blue=_may_go_back(user, t, latest, "blue"),
     )
+
+
+def _may_go_back(user: User, t: TestCase, r: TestRound | None, side: str) -> bool:
+    """Admins and analysts may move the latest round of an open test back to the red team (it
+    records the execution again) or to the blue team (it records the outcome again)."""
+    if r is None or not _editor(user) or not _running(t) or t.closed_at is not None:
+        return False
+    if side == "blue":
+        return r.outcome is not None
+    return r.exec_status != TestStatus.not_run
 
 
 # ------------------------------------------------------------------ rules for a round
@@ -367,7 +386,9 @@ def apply_red(
     if exec_status != TestStatus.executed:
         if r.outcome is not None:
             raise HTTPException(status.HTTP_409_CONFLICT, "A round with a result stays executed")
-        started_at = ended_at = None
+        if exec_status == TestStatus.not_executable:
+            started_at = ended_at = None
+        # not run yet: times sent back after "Back to red" stay as the red team's draft
     if started_at and ended_at and as_utc(ended_at) < as_utc(started_at):
         raise HTTPException(422, "The end cannot be before the start")
     earlier = [x.started_at for x in t.rounds if x.number < r.number and x.started_at]
@@ -585,6 +606,59 @@ def record_round_blue(
         "test",
         f"{t.id}: {t.title}",
         {"round": number, "outcome": body.outcome.value if body.outcome else None},
+    )
+    _after(db, settings, t, before)
+    db.commit()
+    return out_detail(db, user, t, _open_gap_tests(db, t.technique))
+
+
+@router.post("/tests/{tid}/rounds/{number}/back", response_model=TestDetail)
+def round_back(
+    tid: int, number: int, body: BackIn, user: Editor, db: DB, settings: SettingsDep
+) -> TestDetail:
+    """Issue #115: hand the latest round back. To the blue team: the outcome is cleared, notes,
+    detections and rule hits stay as a draft. To the red team: the execution is set back to "not
+    run" as well, its times and notes stay as a draft. Both are logged in the history."""
+    t = _test(db, user, tid)
+    lock_row(db, t)
+    _may_write(user, t, blue_only=True)
+    r = _round(t, number)
+    if r is not purple.latest_round(t):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Only the latest round can be moved back")
+    if not _may_go_back(user, t, r, body.side):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "The blue team has no outcome in this round yet"
+            if body.side == "blue"
+            else "The red team has not recorded this round yet",
+        )
+    before = _rule_ids(t)
+    old = r.outcome
+    r.outcome, r.detected_at = None, None
+    r.blue_version += 1
+    if body.side == "red":
+        r.exec_status = TestStatus.not_run
+        r.red_version += 1
+        # a system entry: the red team must see that it is its turn again; it names no outcome,
+        # so a blind campaign stays blind
+        purple.add_event(db, t, "back_to_red", "system", user.username, r.number)
+    else:
+        purple.add_event(
+            db,
+            t,
+            "back_to_blue",
+            "blue",
+            user.username,
+            r.number,
+            data={"old": old.value if old else None},
+        )
+    audit.record(
+        db,
+        user,
+        f"back_to_{body.side}",
+        "test",
+        f"{t.id}: {t.title}",
+        {"round": r.number, "outcome": old.value if old else None},
     )
     _after(db, settings, t, before)
     db.commit()

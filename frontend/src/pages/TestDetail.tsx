@@ -29,7 +29,7 @@ import {
   OUTCOME_LABEL,
   toInput,
 } from "../lib/tests";
-import { eventText } from "../lib/tests";
+import { eventText, fieldLabel } from "../lib/tests";
 import { locale, t } from "../i18n";
 
 /** The header's "Save outcome" button submits the blue form of the latest round. */
@@ -59,6 +59,8 @@ export default function TestDetail() {
   const [d, setD] = useState<Detail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editTest, setEditTest] = useState(false);
+  // issue #115: a click on a stepper step opens that side; the counter re-triggers on every click
+  const [redSignal, setRedSignal] = useState(0);
   useEffect(() => {
     if (load.data) setD(load.data);
   }, [load.data]);
@@ -93,6 +95,24 @@ export default function TestDetail() {
   async function reopenTest() {
     await run(() => api.reopenTest(tid));
   }
+  async function goBack(side: "red" | "blue") {
+    const msg =
+      side === "red"
+        ? t("Hand round {n} back to the red team? The outcome is cleared and the red team records the execution again. Notes and times stay as a draft.", { n: latest.number })
+        : t("Hand round {n} back to the blue team? The outcome is cleared and the blue team records it again. Notes and rule hits stay as a draft.", { n: latest.number });
+    if (!(await confirmDialog(msg, { confirmLabel: side === "red" ? t("Back to red") : t("Back to blue") }))) return;
+    if (await run(() => api.roundBack(tid, latest.number, side))) jumpTo(side);
+  }
+  function jumpTo(side: "red" | "blue") {
+    const el = document.getElementById(side === "red" ? "vc-red-card" : "vc-blue-card");
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+      el.classList.remove("vc-flash");
+      void el.offsetWidth; // restart the animation
+      el.classList.add("vc-flash");
+    }
+    if (side === "red") setRedSignal((n) => n + 1);
+  }
   async function dropRound(n: number) {
     if (!(await confirmDialog(t("Delete round {n}? It has no entries yet.", { n }), { danger: true, confirmLabel: t("Delete") }))) return;
     await run(() => api.deleteRound(tid, n));
@@ -125,6 +145,21 @@ export default function TestDetail() {
           {d.closed && <span className="chip vc-closed-chip">{t("Closed")}</span>}
         </div>
         <div className="row-actions">
+          {d.can_edit_definition && (
+            <button type="button" className="btn" onClick={() => setEditTest(true)}>
+              {t("Edit test")}
+            </button>
+          )}
+          {d.can_back_to_red && (
+            <button type="button" className="btn" onClick={() => void goBack("red")}>
+              {t("Back to red")}
+            </button>
+          )}
+          {d.can_back_to_blue && (
+            <button type="button" className="btn" onClick={() => void goBack("blue")}>
+              {t("Back to blue")}
+            </button>
+          )}
           {d.can_open_round && (
             <button type="button" className="btn" onClick={() => void newRound()}>
               {t("Start round {n}", { n: latest.number + 1 })}
@@ -149,7 +184,7 @@ export default function TestDetail() {
       </header>
       <ErrorNote error={error ?? load.error} />
 
-      <RoundStepper round={latest} closed={d.closed} closedBy={d.closed_by} />
+      <RoundStepper round={latest} closed={d.closed} closedBy={d.closed_by} onStep={jumpTo} />
       <StatusNote d={d} editor={editor} />
 
       <div className="vc-test-grid">
@@ -166,7 +201,7 @@ export default function TestDetail() {
           ))}
         </div>
         <div className="vc-test-col">
-          <RedCard d={d} r={latest} run={run} />
+          <RedCard d={d} r={latest} run={run} openSignal={redSignal} />
           <Evidence d={d} r={latest} side="red" onChanged={() => void load.reload()} />
         </div>
         <div className="vc-test-col">
@@ -244,7 +279,7 @@ function RunCard({ d, r, run, onDelete }: { d: Detail; r: TestRound; run: Run; o
     <section className="card vc-col-card" aria-labelledby="vc-run">
       <h3 id="vc-run" className="vc-eyebrow">{t("Run")}</h3>
       <ol className="vc-timeline plain-list">
-        {r.started_at ? (
+        {r.started_at && r.exec_status === "executed" ? (
           <li className="vc-tl-red">
             <strong>{t("Attack started")}</strong>
             <span className="small muted">{fmtTime(r.started_at)}</span>
@@ -254,7 +289,7 @@ function RunCard({ d, r, run, onDelete }: { d: Detail; r: TestRound; run: Run; o
             <strong>{r.exec_status === "not_executable" ? t("Not executable") : t("Not started yet")}</strong>
           </li>
         )}
-        {r.ended_at && (
+        {r.ended_at && r.exec_status === "executed" && (
           <li className="vc-tl-good">
             <strong>{t("Attack completed")}</strong>
             <span className="small muted">
@@ -291,8 +326,11 @@ function RunCard({ d, r, run, onDelete }: { d: Detail; r: TestRound; run: Run; o
 }
 
 /** Middle column: what the red team runs, and the execution it records. */
-function RedCard({ d, r, run }: { d: Detail; r: TestRound; run: Run }) {
+function RedCard({ d, r, run, openSignal }: { d: Detail; r: TestRound; run: Run; openSignal: number }) {
   const [edit, setEdit] = useState(false);
+  useEffect(() => {
+    if (openSignal && r.can_record_red) setEdit(true);
+  }, [openSignal]); // eslint-disable-line react-hooks/exhaustive-deps
   const [copied, setCopied] = useState(false);
   async function copy() {
     try {
@@ -304,7 +342,7 @@ function RedCard({ d, r, run }: { d: Detail; r: TestRound; run: Run }) {
     }
   }
   return (
-    <section className="card vc-col-card" aria-label={t("Red team")}>
+    <section id="vc-red-card" className="card vc-col-card" aria-label={t("Red team")}>
       <header className="side-head">
         <h2 className="vc-team vc-team-red"><span className="vc-dot" aria-hidden="true" />{t("Red team")}</h2>
         <span className={`pill ${r.exec_status === "executed" ? "pill-good" : "pill-none"}`}>{EXEC_LABEL[r.exec_status]}</span>
@@ -365,7 +403,7 @@ function RedCard({ d, r, run }: { d: Detail; r: TestRound; run: Run }) {
 /** Right column: the blue team sets the outcome and the hit per rule right here. */
 function BlueCard({ d, r, run, onLinkRule }: { d: Detail; r: TestRound; run: Run; onLinkRule?: () => void }) {
   return (
-    <section className="card vc-col-card" aria-label={t("Blue team")}>
+    <section id="vc-blue-card" className="card vc-col-card" aria-label={t("Blue team")}>
       <header className="side-head">
         <h2 className="vc-team vc-team-blue"><span className="vc-dot" aria-hidden="true" />{t("Blue team")}</h2>
         {r.state === "waiting" && <span className="pill pill-ok">{r.can_record_blue ? t("Your turn") : t("Blue's turn")}</span>}
@@ -855,7 +893,10 @@ function History({ d, run }: { d: Detail; run: Run }) {
                 <Markdown text={e.text} className="tl-text" />
               )
             ) : (
-              <p className="small tl-sys">{eventText(e)}</p>
+              <>
+                <p className="small tl-sys">{eventText(e)}</p>
+                {e.kind === "definition_changed" && <OldDefinition data={e.data} />}
+              </>
             )}
           </li>
         ))}
@@ -877,5 +918,23 @@ function History({ d, run }: { d: Detail; run: Run }) {
         </p>
       )}
     </section>
+  );
+}
+
+/** Issue #115: what a changed definition said before, folded under its history entry. */
+function OldDefinition({ data }: { data: Record<string, unknown> }) {
+  const old = (data.old ?? {}) as Record<string, string>;
+  const fields = ((data.fields as string[] | undefined) ?? []).filter((f) => f in old);
+  if (fields.length === 0) return null;
+  return (
+    <details className="vc-def-old small">
+      <summary>{t("Show the previous version")}</summary>
+      <dl className="facts">
+        {fields.flatMap((f) => [
+          <dt key={`${f}-k`}>{fieldLabel(f)}</dt>,
+          <dd key={`${f}-v`} className="pre-line">{old[f] || <span className="muted">{t("(empty)")}</span>}</dd>,
+        ])}
+      </dl>
+    </details>
   );
 }

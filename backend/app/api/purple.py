@@ -105,7 +105,25 @@ def _red_owns_open(user: User, t: TestCase) -> bool:
     return t.exec_status != TestStatus.executed and t.outcome is None
 
 
+def _red_created(user: User, t: TestCase) -> bool:
+    """A red team account may change the definition of a test it created while the test is open,
+    also after a result (issue #115): a reopened test is fully editable for the next round. It
+    does not tell the red team whether a result exists, so a blind campaign stays blind."""
+    return _red(user) and t.created_by == user.username and t.created_by_red_team
+
+
 CLOSED_TEST = "This test is closed. Reopen it to change it."
+
+# the fields of a test's definition, logged with their old values when they change (issue #115)
+DEFINITION_FIELDS = (
+    "title",
+    "technique",
+    "description",
+    "procedure",
+    "tools",
+    "prerequisites",
+    "expected_detection",
+)
 
 
 def _shown_status(user: User, t: TestCase) -> str:
@@ -470,7 +488,7 @@ def out_test(
         tactics=attack.tactics(t.technique),
         round_count=len(t.rounds),
         open_gaps=1 if gap_tests is not None and t.id in gap_tests and blue_ok else 0,
-        can_edit_definition=editable and (_editor(user) or own),
+        can_edit_definition=editable and (_editor(user) or _red_created(user, t)),
         can_record_red=running and (_editor(user) or red) and not user.role == Role.auditor,
         can_record_blue=running and _editor(user),
         can_delete=editable and t.outcome is None and (_editor(user) or own),
@@ -970,14 +988,16 @@ def add_test(cid: int, body: TestIn, user: Reader, db: DB, settings: SettingsDep
     return out_test(db, user, t)
 
 
-def _must_edit_definition(db, user: User, t: TestCase) -> None:
+def _must_edit_definition(db, user: User, t: TestCase, *, delete: bool = False) -> None:
     if user.role == Role.auditor:
         raise HTTPException(403, "Your role does not allow this action")
     if t.campaign is not None and t.campaign.status == CampaignStatus.closed:
         raise HTTPException(409, "A closed campaign cannot be changed; reopen it first")
     if t.closed_at is not None:
         raise HTTPException(409, CLOSED_TEST)
-    if _red(user) and not _red_owns_open(user, t):
+    if _red(user) and not delete and not _red_created(user, t):
+        raise HTTPException(403, "You can only change tests you created")
+    if _red(user) and delete and not _red_owns_open(user, t):
         if not _blue_visible(user, t):
             raise HTTPException(403, "You can only change tests you created, until they are run")
         raise HTTPException(
@@ -996,6 +1016,7 @@ def update_test(tid: int, body: TestIn, user: Reader, db: DB, settings: Settings
     if _red(user) and body.links:
         raise HTTPException(403, "Linking rules is done by the blue team")
     touched = set()
+    old = {f: getattr(t, f) or "" for f in DEFINITION_FIELDS}
     t.title, t.technique = body.title, body.technique
     t.description = body.description
     t.procedure, t.tools = body.procedure, body.tools
@@ -1003,6 +1024,19 @@ def update_test(tid: int, body: TestIn, user: Reader, db: DB, settings: Settings
     if not _red(user):
         touched = _set_links(db, t, _resolve_links(db, body.links))
     t.version += 1
+    changed = [f for f in DEFINITION_FIELDS if (getattr(t, f) or "") != old[f]]
+    if changed:
+        # a system entry: both sides see the definition, so both see what it was before
+        latest = purple.latest_round(t)
+        purple.add_event(
+            db,
+            t,
+            "definition_changed",
+            "system",
+            user.username,
+            latest.number if latest else None,
+            data={"fields": changed, "old": {f: old[f] for f in changed}},
+        )
     audit.record(db, user, "update", "test", f"{t.id}: {t.title}", {"technique": t.technique})
     _refresh(db, settings, touched | _rule_ids(t))
     db.commit()
@@ -1012,7 +1046,7 @@ def update_test(tid: int, body: TestIn, user: Reader, db: DB, settings: Settings
 @router.delete("/tests/{tid}", status_code=204)
 def delete_test(tid: int, user: Reader, db: DB, settings: SettingsDep) -> None:
     t = _test(db, user, tid)
-    _must_edit_definition(db, user, t)
+    _must_edit_definition(db, user, t, delete=True)
     if t.outcome is not None:  # a red team account was refused above already (no hint)
         raise HTTPException(409, "A test with a result cannot be deleted")
     rules = _rule_ids(t)
