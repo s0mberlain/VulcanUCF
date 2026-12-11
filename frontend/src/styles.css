@@ -1651,6 +1651,14 @@ input, select, textarea, progress { accent-color: var(--c-accent); }
 .vc-stepper { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; list-style: none; margin: 0; padding: 12px 16px; }
 .vc-step { display: flex; gap: 10px; align-items: center; }
 .vc-step-sub { display: block; }
+.vc-step-btn { display: flex; gap: 10px; align-items: center; text-align: left; background: none; border: 0; padding: 4px 6px; margin: -4px -6px; border-radius: 8px; font: inherit; color: inherit; cursor: pointer; }
+.vc-step-btn:hover { background: var(--c-subtle); }
+.vc-step-btn:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+.vc-flash { animation: vc-flash 1.2s ease-out; }
+@keyframes vc-flash { from { box-shadow: 0 0 0 3px var(--c-info-ink); } to { box-shadow: 0 0 0 3px transparent; } }
+@media (prefers-reduced-motion: reduce) { .vc-flash { animation: none; } }
+.vc-def-old { margin: 4px 0 0; }
+.vc-def-old summary { cursor: pointer; }
 .vc-step-no { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--c-border-strong); display: grid; place-items: center; font-size: 13px; font-weight: 600; color: var(--c-muted); }
 .vc-step-done .vc-step-no { border-color: var(--c-good); color: var(--c-good); }
 .vc-step-current .vc-step-no { border-color: var(--c-info-ink); color: var(--c-info-ink); }

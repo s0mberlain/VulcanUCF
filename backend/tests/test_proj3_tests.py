@@ -472,7 +472,7 @@ def test_ak26_29_red_team_creates_tests_but_cannot_link(admin, analyst, app, sco
         rt.put(f"/api/tests/{a['id']}/rounds/1/blue", json={"outcome": "alerted"}).status_code
         == 403
     )
-    # once the blue team has a result, the red team cannot change its own test
+    # issue #115: after a result the red team still changes its own open test, but cannot delete it
     analyst.put(
         f"/api/tests/{t['id']}/rounds/1/red",
         json={"exec_status": "executed", "started_at": iso(0, 8)},
@@ -480,8 +480,9 @@ def test_ak26_29_red_team_creates_tests_but_cannot_link(admin, analyst, app, sco
     analyst.put(f"/api/tests/{t['id']}/rounds/1/blue", json={"outcome": "not_detected"})
     assert (
         rt.put(f"/api/tests/{t['id']}", json={"title": "late", "technique": "T1003"}).status_code
-        == 403
+        == 200
     )
+    assert rt.delete(f"/api/tests/{t['id']}").status_code == 403
 
 
 def test_ak35_36_blue_result_hidden_until_closed(admin, analyst, app, scopes):  # AK-35, AK-36

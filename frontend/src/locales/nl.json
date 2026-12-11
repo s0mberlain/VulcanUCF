@@ -2406,5 +2406,15 @@
   "added tags: {tags}": "heeft tags toegevoegd: {tags}",
   "removed tags: {tags}": "heeft tags verwijderd: {tags}",
   "No campaign matches the filter.": "Geen campagne past bij het filter.",
-  "Optional. Labels to sort and filter campaigns.": "Optioneel. Labels om campagnes te sorteren en te filteren."
+  "Optional. Labels to sort and filter campaigns.": "Optioneel. Labels om campagnes te sorteren en te filteren.",
+  "Go to the red team": "Naar het red team",
+  "Go to the blue team": "Naar het blue team",
+  "changed the test: {fields}": "heeft de test gewijzigd: {fields}",
+  "handed the round back to the red team": "heeft de ronde teruggegeven aan het red team",
+  "handed the round back to the blue team (was {old})": "heeft de ronde teruggegeven aan het blue team (was {old})",
+  "Hand round {n} back to the red team? The outcome is cleared and the red team records the execution again. Notes and times stay as a draft.": "Ronde {n} teruggeven aan het red team? De uitkomst wordt gewist en het red team legt de uitvoering opnieuw vast. Notities en tijden blijven als concept bewaard.",
+  "Hand round {n} back to the blue team? The outcome is cleared and the blue team records it again. Notes and rule hits stay as a draft.": "Ronde {n} teruggeven aan het blue team? De uitkomst wordt gewist en het blue team legt die opnieuw vast. Notities en regelhits blijven als concept bewaard.",
+  "Back to red": "Terug naar red",
+  "Back to blue": "Terug naar blue",
+  "Show the previous version": "Vorige versie tonen"
 }

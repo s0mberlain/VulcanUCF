@@ -13,7 +13,18 @@ function redSub(round: TestRound): string {
 }
 
 /** Red executes, Blue checks the logs, the result closes the round. */
-export function RoundStepper({ round, closed = false, closedBy = null }: { round: TestRound; closed?: boolean; closedBy?: string | null }) {
+export function RoundStepper({
+  round,
+  closed = false,
+  closedBy = null,
+  onStep,
+}: {
+  round: TestRound;
+  closed?: boolean;
+  closedBy?: string | null;
+  /** issue #115: the red and blue steps jump to that side of the round */
+  onStep?: (side: "red" | "blue") => void;
+}) {
   const redDone = round.exec_status !== "not_run";
   const roundClosed = round.state === "done";
   const steps: { n: number; title: string; sub: string; state: StepState }[] = [
@@ -51,15 +62,29 @@ export function RoundStepper({ round, closed = false, closedBy = null }: { round
     <ol className="card vc-stepper" aria-label={t("Round steps")}>
       {steps.map((s) => (
         <li key={s.n} className={`vc-step vc-step-${s.state}`} aria-current={s.state === "current" ? "step" : undefined}>
-          <span className="vc-step-no" aria-hidden="true">
-            {s.state === "done" ? "✓" : s.n}
-          </span>
-          <span>
-            <strong>{s.title}</strong>
-            <span className="small muted vc-step-sub">{s.sub}</span>
-          </span>
+          {onStep && s.n < 3 ? (
+            <button type="button" className="vc-step-btn" onClick={() => onStep(s.n === 1 ? "red" : "blue")} title={s.n === 1 ? t("Go to the red team") : t("Go to the blue team")}>
+              <StepBody s={s} />
+            </button>
+          ) : (
+            <StepBody s={s} />
+          )}
         </li>
       ))}
     </ol>
+  );
+}
+
+function StepBody({ s }: { s: { n: number; title: string; sub: string; state: StepState } }) {
+  return (
+    <>
+      <span className="vc-step-no" aria-hidden="true">
+        {s.state === "done" ? "✓" : s.n}
+      </span>
+      <span>
+        <strong>{s.title}</strong>
+        <span className="small muted vc-step-sub">{s.sub}</span>
+      </span>
+    </>
   );
 }

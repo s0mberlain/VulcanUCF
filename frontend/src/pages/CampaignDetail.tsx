@@ -274,7 +274,22 @@ export default function CampaignDetail() {
       {tab === "activity" && <ActivityFeed campaignId={cid} reloadKey={tests.length} />}
 
       {editing && <CampaignDialog campaign={c} onClose={() => setEditing(false)} onSaved={() => void data.reload()} />}
-      {dialog?.kind === "def" && <TestDialog test={dialog.test} campaignId={cid} onClose={() => setDialog(null)} onSaved={() => void data.reload()} />}
+      {dialog?.kind === "def" && (
+        <TestDialog
+          test={dialog.test}
+          campaignId={cid}
+          onClose={() => setDialog(null)}
+          onSaved={(saved) => {
+            void data.reload();
+            // issue #115: a new test opens in the side panel, ready to edit or run
+            if (!dialog.test) {
+              setTab("tests");
+              setFilter("all");
+              setSelected(saved.id);
+            }
+          }}
+        />
+      )}
       {proposing && <ProposalsDialog campaignId={cid} onClose={() => setProposing(false)} onAdded={() => void data.reload()} />}
     </>
   );
