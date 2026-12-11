@@ -35,10 +35,10 @@ from app.models import AppSetting, AuthSource, Role, User
 from app.security import SESSION_COOKIE, Admin, create_session
 from app.sso import OidcConfig
 
-log = logging.getLogger("magma.oidc")
+log = logging.getLogger("vulcan.oidc")
 router = APIRouter(prefix="/auth/oidc", tags=["auth"])
 
-STATE_COOKIE = "magma_oidc"
+STATE_COOKIE = "magma_oidc"  # name from before the rename to Vulcan UCF, like the session cookie
 STATE_TTL = 600
 ROLE_RANK = {Role.admin: 3, Role.analyst: 2, Role.auditor: 1}
 SSO_PAGE = "/settings/sso"  # the settings page, where a test sign-in returns to

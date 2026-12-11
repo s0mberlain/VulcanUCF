@@ -27,7 +27,7 @@ const DOWNLOADS: Download[] = [
     text: t("The catalogue with verifications, status changes, output metrics and the full JSON configuration history, for other tools. It cannot be imported again: back up the database to be able to restore."),
     href: "/api/export/json",
     label: t("Download JSON export"),
-    file: "magma-ucf-export.json",
+    file: "vulcan-ucf-export.json",
   },
   {
     title: t("ATT&CK Navigator layer"),

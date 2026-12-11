@@ -5,7 +5,7 @@
 # Set POSTGRES_PASSWORD in .env. To move an existing SQLite database over, see README
 # ("Moving from SQLite to PostgreSQL").
 services:
-  magma:
+  vulcanucf:
     environment:
       DATABASE_URL: postgresql+psycopg://magma:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/magma
     depends_on:
@@ -14,8 +14,10 @@ services:
 
   postgres:
     image: postgres:16-alpine
-    container_name: magma-postgres
+    container_name: vulcanucf-postgres
     restart: unless-stopped
+    # Database, user and volume keep the names from before the rename to Vulcan UCF: POSTGRES_DB
+    # and POSTGRES_USER only apply to an empty volume, so existing installations rely on them.
     environment:
       POSTGRES_DB: magma
       POSTGRES_USER: magma

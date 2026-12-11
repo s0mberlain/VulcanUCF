@@ -38,7 +38,7 @@ XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 @router.get("/export/excel")
 def export_excel(_: Reader, db: DB) -> Response:
     data = excel.export_workbook(db)
-    name = f"magma-ucf-{date.today().isoformat()}.xlsx"
+    name = f"vulcan-ucf-{date.today().isoformat()}.xlsx"
     return Response(
         data, media_type=XLSX, headers={"Content-Disposition": f'attachment; filename="{name}"'}
     )
@@ -65,7 +65,7 @@ def export_json(_: Reader, db: DB) -> dict:
     l2_code = dict(db.execute(select(L2UseCase.id, L2UseCase.code)).all())
     l3_code = dict(db.execute(select(L3UseCase.id, L3UseCase.code)).all())
     return {
-        "format": "magma-ucf-export",
+        "format": "vulcan-ucf-export",
         "version": 3,
         "exported_at": date.today().isoformat(),
         "references": rows(ReferenceItem, "kind", "name", "description"),

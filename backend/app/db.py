@@ -9,7 +9,7 @@ from sqlalchemy import Engine, MetaData, create_engine, event, select, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import DeclarativeBase, Session
 
-log = logging.getLogger("magma.db")
+log = logging.getLogger("vulcan.db")
 
 # Stable constraint names so Alembic migrations work on SQLite and PostgreSQL alike.
 NAMING = {
@@ -67,7 +67,7 @@ def make_engine(url: str, settings=None) -> Engine:
         pool_timeout=30,
         connect_args={
             "options": options,
-            "application_name": "magma-ucf",
+            "application_name": "vulcan-ucf",
             "connect_timeout": 10,
         },
     )
@@ -91,7 +91,9 @@ def wait_for_db(engine: Engine, seconds: float = 60) -> None:
 
 
 def lock_key(name: str) -> int:
-    """A stable 32-bit advisory lock id per job name."""
+    """A stable 32-bit advisory lock id per job name. The "magma:" prefix is from before the
+    rename to Vulcan UCF and stays, so old and new containers running side by side during an
+    update use the same lock."""
     return zlib.crc32(f"magma:{name}".encode())
 
 

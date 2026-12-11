@@ -11,6 +11,8 @@ RUN npm run build
 # ---- Stage 2: runtime (API + static SPA in one process) ----
 FROM python:3.12-slim AS runtime
 
+# DATABASE_URL keeps the file name magma.db from before the rename to Vulcan UCF, so existing
+# /data volumes keep working.
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
@@ -22,8 +24,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 RUN apt-get update && apt-get install -y --no-install-recommends git openssh-client \
     && rm -rf /var/lib/apt/lists/*
 
-RUN groupadd --system magma && useradd --system --gid magma --home /app magma \
-    && mkdir -p /data && chown magma:magma /data
+# The first system user of the image, so it gets the same uid (999) as the earlier `magma` user
+# and files in existing /data volumes stay writable.
+RUN groupadd --system vulcan && useradd --system --gid vulcan --home /app vulcan \
+    && mkdir -p /data && chown vulcan:vulcan /data
 
 WORKDIR /app
 COPY backend/pyproject.toml ./
@@ -42,7 +46,7 @@ ENV APP_VERSION=${APP_VERSION} \
     GIT_COMMIT=${GIT_COMMIT} \
     BUILD_TIME=${BUILD_TIME}
 
-USER magma
+USER vulcan
 VOLUME ["/data"]
 EXPOSE 8080
 

@@ -36,7 +36,7 @@ from app.models import (
     VerificationResult,
 )
 
-log = logging.getLogger("magma.demo")
+log = logging.getLogger("vulcan.demo")
 
 # Typical strength of a detection technology: (effectiveness, implementation, coverage) means.
 TECH_PROFILE = {

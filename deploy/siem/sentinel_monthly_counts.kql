@@ -1,6 +1,6 @@
-// Monthly alert counts per analytics rule for MaGMa UCF (Microsoft Sentinel).
-// rule = the analytics rule name (or use AlertRuleId); enter it as SIEM rule ID on the MaGMa
-// rule page. Export the result as CSV and push with: magma_push.py alerts sentinel counts.csv
+// Monthly alert counts per analytics rule for Vulcan UCF (Microsoft Sentinel).
+// rule = the analytics rule name (or use AlertRuleId); enter it as SIEM rule ID on the Vulcan UCF
+// rule page. Export the result as CSV and push with: vulcan_push.py alerts sentinel counts.csv
 let start = startofmonth(ago(31d));
 let finish = startofmonth(now());
 let alerts = SecurityAlert

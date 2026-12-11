@@ -17,7 +17,7 @@ import { attackUrl } from "../lib/attack";
 import type { L3Prefill } from "./NewRuleDialog";
 import { t } from "../i18n";
 
-const PLATFORM_KEY = "magma.suggestions.platforms";
+const PLATFORM_KEY = "vulcan.suggestions.platforms";
 
 /** Which suggestion rows the list shows; each figure tile above the list picks one (issue #100). */
 export type SuggestionFilter = "all" | "suggest" | "covered" | "unproven";

@@ -1,16 +1,17 @@
-"""Command line tools: `magma <command>` (or `python -m app.cli <command>`).
+"""Command line tools: `vulcanucf <command>` (or `python -m app.cli <command>`). The old name
+`magma` still works.
 
-magma migrate                      apply database migrations
-magma demo-data --seed 42          fill the catalogue with generated demo data
-magma db-copy --source URL --target URL [--replace]
-                                   copy all data, e.g. SQLite -> PostgreSQL
-magma rotate-secret --old KEY      re-encrypt the TOTP seeds and the SSO client secret after
-                                   SECRET_KEY was changed
-magma reset-password [USER]        set a new password for a local account (default: ADMIN_USER),
-                                   unlock it and sign it out; asks for the password, or
-                                   --from-env takes ADMIN_PASSWORD; --disable-totp also turns
-                                   off two-factor login; --enable also re-enables an account
-                                   that an admin disabled
+vulcanucf migrate                      apply database migrations
+vulcanucf demo-data --seed 42          fill the catalogue with generated demo data
+vulcanucf db-copy --source URL --target URL [--replace]
+                                       copy all data, e.g. SQLite -> PostgreSQL
+vulcanucf rotate-secret --old KEY      re-encrypt the TOTP seeds and the SSO client secret after
+                                       SECRET_KEY was changed
+vulcanucf reset-password [USER]        set a new password for a local account (default: ADMIN_USER),
+                                       unlock it and sign it out; asks for the password, or
+                                       --from-env takes ADMIN_PASSWORD; --disable-totp also turns
+                                       off two-factor login; --enable also re-enables an account
+                                       that an admin disabled
 """
 
 import argparse
@@ -25,7 +26,7 @@ from app.db import make_engine
 
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    p = argparse.ArgumentParser(prog="magma", description="MaGMa UCF command line tools")
+    p = argparse.ArgumentParser(prog="vulcanucf", description="Vulcan UCF command line tools")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("migrate", help="apply database migrations and seed an empty database")
     demo = sub.add_parser("demo-data", help="replace the data with generated demo data")

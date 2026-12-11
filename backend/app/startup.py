@@ -14,7 +14,7 @@ from app.db import exclusive, wait_for_db
 from app.interviews import ensure_default_mapping
 from app.seed import ensure_admin, seed_catalogue
 
-log = logging.getLogger("magma.startup")
+log = logging.getLogger("vulcan.startup")
 MIGRATIONS = Path(__file__).resolve().parent / "migrations"
 
 

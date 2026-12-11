@@ -25,7 +25,7 @@ const LOADERS: Record<Lang, () => Promise<Record<string, string>>> = {
   nl: () => import("./locales/nl.json").then((m) => m.default),
 };
 let dict: Record<string, string> = {};
-const STORAGE_KEY = "magma.lang";
+const STORAGE_KEY = "vulcan.lang";
 
 function isLang(v: unknown): v is Lang {
   return v === "en" || v === "de" || v === "nl";

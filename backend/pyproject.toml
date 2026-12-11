@@ -3,7 +3,7 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "magma-ucf"
+name = "vulcan-ucf"
 version = "1.2.0"
 description = "Web application for the FI-ISAC MaGMa Use Case Framework"
 requires-python = ">=3.12"
@@ -31,6 +31,8 @@ dependencies = [
 ]
 
 [project.scripts]
+vulcanucf = "app.cli:main"
+# old name, kept so existing scripts and runbooks keep working
 magma = "app.cli:main"
 
 [project.optional-dependencies]

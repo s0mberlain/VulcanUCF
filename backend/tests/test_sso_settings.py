@@ -16,7 +16,7 @@ FORM = {
     "enabled": False,
     "provider": "entra",
     "tenant_id": TENANT,
-    "client_id": "magma",
+    "client_id": "vulcan",
     "client_secret": "s3cret",
     "role_claim": "roles",
     "role_map": [
@@ -132,7 +132,8 @@ def test_sign_in_with_the_settings_from_the_app(admin, app, entra):
     me = user.get("/api/auth/me").json()
     assert me["username"] == "jana@corp.example" and me["role"] == "analyst"
     # the stored secret went to the token endpoint
-    assert entra.token_requests[-1]["auth"] == "Basic " + base64.b64encode(b"magma:s3cret").decode()
+    auth = "Basic " + base64.b64encode(b"vulcan:s3cret").decode()
+    assert entra.token_requests[-1]["auth"] == auth
 
     # turned off again: the button goes away
     admin.put("/api/settings/sso", json={**FORM, "client_secret": None})

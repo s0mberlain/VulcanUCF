@@ -239,7 +239,7 @@ export default function Interview() {
   if (iv) registerCustomThreats(iv.view.components.flatMap((c) => c.threats));
   if (form) registerCustomThreats(form.components.flatMap((c) => (c.custom_threats ?? []).map((x) => ({ category: `custom:${x.key}`, title: x.title }))));
   const backup = useDraftBackup(
-    `magma-draft:interview:${ivId}`,
+    `vulcan-draft:interview:${ivId}`,
     form,
     dirty,
     iv && iv.status === "draft" ? String(iv.version) : null,

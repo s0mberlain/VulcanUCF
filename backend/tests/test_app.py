@@ -8,7 +8,7 @@ def make_client(tmp_path, with_frontend: bool) -> TestClient:
     static = tmp_path / "static"
     if with_frontend:
         (static / "assets").mkdir(parents=True)
-        (static / "index.html").write_text("<html>magma</html>")
+        (static / "index.html").write_text("<html>vulcan</html>")
         (static / "assets" / "app.js").write_text("console.log(1)")
         (static / "favicon.svg").write_text("<svg></svg>")
     return TestClient(
@@ -38,8 +38,8 @@ def test_version(tmp_path):
 
 def test_spa_fallback_and_assets(tmp_path):
     client = make_client(tmp_path, True)
-    assert client.get("/").text == "<html>magma</html>"
-    assert client.get("/usecases/AO-CRE").text == "<html>magma</html>"
+    assert client.get("/").text == "<html>vulcan</html>"
+    assert client.get("/usecases/AO-CRE").text == "<html>vulcan</html>"
     assert client.get("/assets/app.js").text == "console.log(1)"
     assert client.get("/favicon.svg").text == "<svg></svg>"
 

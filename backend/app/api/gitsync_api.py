@@ -91,7 +91,8 @@ def git_sync(request: Request, user: Admin, db: DB, settings: SettingsDep) -> Gi
 
 def _signed(secret: str, body: bytes, request: Request) -> bool:
     """GitHub (X-Hub-Signature-256: sha256=<hex>), Gitea/Forgejo (X-Gitea-Signature: <hex>),
-    GitLab (X-Gitlab-Token: <secret>) or any client with X-Magma-Token: <secret>."""
+    GitLab (X-Gitlab-Token: <secret>) or any client with X-Vulcan-Token: <secret> (or the older
+    X-Magma-Token)."""
     mac = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
     h = request.headers
     candidates = [
@@ -99,7 +100,8 @@ def _signed(secret: str, body: bytes, request: Request) -> bool:
         (h.get("x-gitea-signature", ""), mac),
         (h.get("x-forgejo-signature", ""), mac),
         (h.get("x-gitlab-token", ""), secret),
-        (h.get("x-magma-token", ""), secret),
+        (h.get("x-vulcan-token", ""), secret),
+        (h.get("x-magma-token", ""), secret),  # name from before the rename to Vulcan UCF
     ]
     return any(got and hmac.compare_digest(got, want) for got, want in candidates)
 
