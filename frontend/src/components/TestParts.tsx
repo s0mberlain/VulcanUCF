@@ -14,6 +14,7 @@ import { useAuth } from "../auth";
 import { confirmDialog, ErrorNote, Modal, useLoad } from "./ui";
 import { Markdown, MarkdownField } from "./Markdown";
 import { fmtTime } from "../lib/format";
+import { SaveToLibraryDialog, TagChips, TagInput } from "./Tags";
 import {
   EXEC_LABEL,
   ROUND_LABEL,
@@ -162,9 +163,10 @@ interface DefForm {
   prerequisites: string;
   expected_detection: string;
   template_id: number | null;
+  tags: string[];
 }
 
-const emptyDef = (): DefForm => ({ title: "", technique: "", description: "", procedure: "", tools: "", prerequisites: "", expected_detection: "", template_id: null });
+const emptyDef = (): DefForm => ({ title: "", technique: "", description: "", procedure: "", tools: "", prerequisites: "", expected_detection: "", template_id: null, tags: [] });
 
 /** Must live at module level: a component defined inside another component's
  *  render is a new type on every render, so React would remount its children
@@ -221,6 +223,7 @@ function DefinitionFields({
                   tools: tpl.tools,
                   prerequisites: tpl.prerequisites,
                   expected_detection: tpl.expected_detection,
+                  tags: tpl.tags,
                 });
               else set({ template_id: null });
             }}
@@ -252,6 +255,7 @@ function DefinitionFields({
           <span className="small muted">{t("Optional. Leave empty for a test that fits no ATT&CK technique.")}</span>
         </label>
       </div>
+      <TagInput value={form.tags} onChange={(v) => set({ tags: v })} hint={t("Optional. Labels to sort and filter tests, e.g. APT29 or Q4.")} />
       <More hasContent={hasDetails}>
       <MarkdownField label={t("Description")} value={form.description} onChange={(v) => set({ description: v })} />
       <label className="field">
@@ -294,7 +298,7 @@ export function TestDialog({
   const templates = useLoad<TestTemplate[]>(() => (red ? Promise.resolve([]) : api.library()), [red]);
   const [form, setForm] = useState<DefForm>(
     test
-      ? { title: test.title, technique: test.technique, description: test.description, procedure: test.procedure, tools: test.tools, prerequisites: test.prerequisites, expected_detection: test.expected_detection, template_id: null }
+      ? { title: test.title, technique: test.technique, description: test.description, procedure: test.procedure, tools: test.tools, prerequisites: test.prerequisites, expected_detection: test.expected_detection, template_id: null, tags: test.tags }
       : emptyDef(),
   );
   const [links, setLinks] = useState<LinkState[]>(linkStates(test));
@@ -588,21 +592,13 @@ export function TestCard({
   const editor = can("admin", "analyst");
   const [open, setOpen] = useState(!!anchor);
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   async function remove() {
     if (!(await confirmDialog(t("Delete the test {title}?", { title: test.title }), { danger: true, confirmLabel: t("Delete") }))) return;
     try {
       await api.deleteTest(test.id);
       onChanged();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
-  async function toLibrary() {
-    try {
-      await api.saveToLibrary(test.id);
-      setError(null);
-      await confirmDialog(t("Saved to the test library."), { confirmLabel: t("OK"), cancelLabel: t("Close") });
     } catch (e) {
       setError((e as Error).message);
     }
@@ -617,6 +613,7 @@ export function TestCard({
           </span>
         </button>
         <Technique id={test.technique} name={test.technique_name} />
+        <TagChips tags={test.tags} />
         <span className="grow" />
         {test.round_count > 1 && <span className="pill pill-none">{t("{n} rounds", { n: test.round_count })}</span>}
         {test.closed ? (
@@ -692,7 +689,7 @@ export function TestCard({
               </button>
             )}
             {editor && (
-              <button type="button" className="btn btn-sm" onClick={() => void toLibrary()}>
+              <button type="button" className="btn btn-sm" onClick={() => setSaving(true)}>
                 {t("Save to library")}
               </button>
             )}
@@ -704,6 +701,7 @@ export function TestCard({
           </div>
         </div>
       )}
+      {saving && <SaveToLibraryDialog test={test} onClose={() => setSaving(false)} />}
     </article>
   );
 }

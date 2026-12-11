@@ -2060,3 +2060,19 @@ p { text-wrap: pretty; }
 .update-banner-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .update-commands { margin: 4px 0 0; padding: 8px 10px; border-radius: var(--radius); background: var(--c-nav-bg); color: var(--c-ink); font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; }
 .update-hint { color: var(--c-muted); }
+
+/* issue #114: tags on campaigns, tests and library templates: one neutral chip style */
+.tag-list { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; }
+.tag-chip { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; line-height: 18px; padding: 1px 8px; border-radius: 999px; background: var(--c-subtle); color: var(--c-ink-2); border: 1px solid var(--c-border); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.tag-chip.is-on { background: var(--c-surface); border-color: var(--c-border-strong); color: var(--c-ink); }
+.row-tags, .vc-row-tags { display: flex; margin-top: 4px; }
+.page-tags { display: flex; margin-top: 6px; }
+.test-head .tag-list { margin-left: 4px; }
+.tag-input { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 38px; padding: 4px 8px; border: 1px solid var(--c-border-strong); border-radius: 6px; background: var(--c-surface); }
+.tag-input:focus-within { outline: 2px solid var(--c-focus, var(--c-accent)); outline-offset: 1px; }
+.tag-input-field { flex: 1 1 140px; min-width: 120px; border: 0; outline: 0; background: transparent; font: inherit; color: inherit; padding: 4px 2px; }
+.tag-filter { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tag-filter select { width: auto; }
+.filter-row .tag-filter select { height: 32px; padding-block: 0; }
+.tag-editor-view { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+.vc-panel .tag-editor { margin: 4px 0 8px; }

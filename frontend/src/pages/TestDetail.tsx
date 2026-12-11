@@ -30,6 +30,7 @@ import {
   toInput,
 } from "../lib/tests";
 import { eventText } from "../lib/tests";
+import { TestTagsEditor } from "../components/Tags";
 import { locale, t } from "../i18n";
 
 /** The header's "Save outcome" button submits the blue form of the latest round. */
@@ -147,6 +148,7 @@ export default function TestDetail() {
           )}
         </div>
       </header>
+      <TestTagsEditor test={d} onSaved={() => void load.reload()} />
       <ErrorNote error={error ?? load.error} />
 
       <RoundStepper round={latest} closed={d.closed} closedBy={d.closed_by} />

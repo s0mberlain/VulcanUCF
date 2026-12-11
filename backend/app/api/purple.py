@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
-from app import attack, audit, files, purple
+from app import attack, audit, files, purple, tags
 from app.api.deps import DB, SettingsDep
 from app.db import lock_row
 from app.models import (
@@ -55,6 +55,8 @@ Technique = Annotated[
 Text = Annotated[str, StringConstraints(max_length=10000)]
 Tools = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
 Notes = Annotated[str, StringConstraints(max_length=10000)]
+# issue #114: checked and cleaned in app/tags.py (length, count, spelling in use)
+Tags = Annotated[list[Annotated[str, StringConstraints(max_length=200)]], Field(max_length=100)]
 MAX_TEST_FILES = 50
 
 # ------------------------------------------------------------------ small helpers
@@ -172,6 +174,7 @@ class TestOut(BaseModel):
     expected_detection: str
     created_by: str
     created_by_red_team: bool
+    tags: list[str] = []
     links: list[LinkOut]
     needs_rules: bool
     exec_status: TestStatus
@@ -201,6 +204,8 @@ class TestOut(BaseModel):
     closed: bool = False
     closed_by: str | None = None
     closed_at: datetime | None = None
+    # issue #114: anyone who sees the test may tag it (not an auditor), also when it is closed
+    can_tag: bool = False
 
 
 class TestIn(BaseModel):
@@ -215,6 +220,18 @@ class TestIn(BaseModel):
     template_id: int | None = None
     links: list[LinkIn] = []
     expected_version: int | None = None
+    # None keeps the tags as they are (an update from an older client)
+    tags: Tags | None = None
+
+
+class TagsIn(BaseModel):
+    tags: Tags
+
+
+class LibraryIn(BaseModel):
+    """Save a test to the library; None copies the test's tags."""
+
+    tags: Tags | None = None
 
 
 class QuickIn(TestIn):
@@ -234,6 +251,7 @@ class TemplateIn(BaseModel):
     tools: Tools = ""
     prerequisites: Text = ""
     expected_detection: Text = ""
+    tags: Tags = []
 
 
 class TemplateOut(TemplateIn):
@@ -252,6 +270,8 @@ class CampaignIn(BaseModel):
     planned_start: date
     planned_end: date
     account_ids: list[int] = []
+    # None keeps the tags as they are
+    tags: Tags | None = None
 
 
 class AccountOut(BaseModel):
@@ -290,6 +310,7 @@ class CampaignOut(BaseModel):
     turns: Turns = Field(default_factory=Turns)
     updated_at: datetime | None = None
     follow_up_of: FollowUpOf | None = None
+    tags: list[str] = []
 
 
 class CampaignDetail(CampaignOut):
@@ -449,6 +470,7 @@ def out_test(
         expected_detection=t.expected_detection,
         created_by=t.created_by,
         created_by_red_team=t.created_by_red_team,
+        tags=list(t.tags or []),
         links=[] if red else _links(db, t, rules),
         needs_rules=t.created_by_red_team and not t.rules,
         exec_status=t.exec_status,
@@ -477,6 +499,7 @@ def out_test(
         closed=purple.is_closed(t),
         closed_by=t.closed_by,
         closed_at=t.closed_at,
+        can_tag=user.role != Role.auditor,
     )
 
 
@@ -526,6 +549,7 @@ def out_campaign(user: User, c: Campaign, activity: datetime | None = None) -> C
         follow_up_of=FollowUpOf(id=c.follow_up_of.id, name=c.follow_up_of.name)
         if c.follow_up_of
         else None,
+        tags=list(c.tags or []),
     )
 
 
@@ -598,6 +622,7 @@ def _new_test(
         prerequisites=body.prerequisites,
         expected_detection=body.expected_detection,
         template_id=body.template_id,
+        tags=tags.clean(db, body.tags or []),
         created_by=user.username,
         created_by_red_team=_red(user),
     )
@@ -628,6 +653,7 @@ def _tpl_out(t: TestTemplate) -> TemplateOut:
         tools=t.tools,
         prerequisites=t.prerequisites,
         expected_detection=t.expected_detection,
+        tags=list(t.tags or []),
         uses=t.uses,
         created_by=t.created_by,
         created_at=t.created_at,
@@ -638,7 +664,11 @@ def _tpl_out(t: TestTemplate) -> TemplateOut:
 
 @router.get("/library", response_model=list[TemplateOut])
 def list_templates(
-    _: Reader, db: DB, technique: str | None = None, q: str | None = None
+    _: Reader,
+    db: DB,
+    technique: str | None = None,
+    q: str | None = None,
+    tag: Annotated[list[str] | None, Query()] = None,
 ) -> list[TemplateOut]:
     rows = db.scalars(select(TestTemplate).order_by(TestTemplate.technique, TestTemplate.title))
     out = []
@@ -647,13 +677,19 @@ def list_templates(
             continue
         if q and q.lower() not in f"{t.title}\n{t.description}\n{t.procedure}".lower():
             continue
+        if not tags.matches(t.tags, tag):
+            continue
         out.append(_tpl_out(t))
     return out
 
 
 @router.post("/library", response_model=TemplateOut, status_code=201)
 def create_template(body: TemplateIn, user: Editor, db: DB) -> TemplateOut:
-    t = TestTemplate(**body.model_dump(), created_by=user.username)
+    t = TestTemplate(
+        **body.model_dump(exclude={"tags"}),
+        tags=tags.clean(db, body.tags),
+        created_by=user.username,
+    )
     db.add(t)
     db.flush()
     audit.record(db, user, "create", "test_template", str(t.id), {"title": t.title})
@@ -666,8 +702,9 @@ def update_template(tid: int, body: TemplateIn, user: Editor, db: DB) -> Templat
     t = db.get(TestTemplate, tid)
     if t is None:
         raise HTTPException(404, "Template not found")
-    for k, v in body.model_dump().items():
+    for k, v in body.model_dump(exclude={"tags"}).items():
         setattr(t, k, v)
+    t.tags = tags.clean(db, body.tags)
     audit.record(db, user, "update", "test_template", str(t.id), {"title": t.title})
     db.commit()
     return _tpl_out(t)
@@ -684,8 +721,9 @@ def delete_template(tid: int, user: Editor, db: DB) -> None:
 
 
 @router.post("/tests/{tid}/library", response_model=TemplateOut, status_code=201)
-def save_to_library(tid: int, user: Editor, db: DB) -> TemplateOut:
+def save_to_library(tid: int, user: Editor, db: DB, body: LibraryIn | None = None) -> TemplateOut:
     t = _test(db, user, tid)
+    chosen = body.tags if body is not None and body.tags is not None else t.tags
     tpl = TestTemplate(
         title=t.title,
         technique=t.technique,
@@ -694,6 +732,7 @@ def save_to_library(tid: int, user: Editor, db: DB) -> TemplateOut:
         tools=t.tools,
         prerequisites=t.prerequisites,
         expected_detection=t.expected_detection,
+        tags=tags.clean(db, chosen or []),
         created_by=user.username,
     )
     db.add(tpl)
@@ -709,7 +748,9 @@ def save_to_library(tid: int, user: Editor, db: DB) -> TemplateOut:
 
 
 @router.get("/campaigns", response_model=list[CampaignOut])
-def list_campaigns(user: Reader, db: DB) -> list[CampaignOut]:
+def list_campaigns(
+    user: Reader, db: DB, tag: Annotated[list[str] | None, Query()] = None
+) -> list[CampaignOut]:
     rows = db.scalars(
         select(Campaign)
         .options(
@@ -721,6 +762,7 @@ def list_campaigns(user: Reader, db: DB) -> list[CampaignOut]:
         .order_by(Campaign.planned_start.desc(), Campaign.id.desc())
     )
     rows = [c for c in rows if not _red(user) or any(a.id == user.id for a in c.accounts)]
+    rows = [c for c in rows if tags.matches(c.tags, tag)]
     last = {
         cid: at
         for cid, at in db.execute(
@@ -758,6 +800,7 @@ def create_campaign(body: CampaignIn, user: Editor, db: DB) -> CampaignOut:
         created_by=user.username,
         collaboration=body.collaboration or "hidden",
         accounts=_accounts(db, body.account_ids),
+        tags=tags.clean(db, body.tags or []),
     )
     db.add(c)
     db.flush()
@@ -803,8 +846,15 @@ def update_campaign(cid: int, body: CampaignIn, user: Editor, db: DB) -> Campaig
     c.name, c.description = body.name, body.description
     c.planned_start, c.planned_end = body.planned_start, body.planned_end
     c.accounts = _accounts(db, body.account_ids)
+    if body.tags is not None:
+        c.tags = tags.clean(db, body.tags)
     audit.record(
-        db, user, "update", "campaign", c.name, {"accounts": [a.username for a in c.accounts]}
+        db,
+        user,
+        "update",
+        "campaign",
+        c.name,
+        {"accounts": [a.username for a in c.accounts], "tags": c.tags},
     )
     db.commit()
     return out_campaign(user, c)
@@ -867,6 +917,7 @@ def follow_up(cid: int, user: Editor, db: DB) -> CampaignOut:
         collaboration=src.collaboration,
         accounts=list(src.accounts),
         follow_up_of=src,
+        tags=list(src.tags or []),
     )
     db.add(c)
     db.flush()
@@ -886,6 +937,7 @@ def follow_up(cid: int, user: Editor, db: DB) -> CampaignOut:
             prerequisites=t.prerequisites,
             expected_detection=t.expected_detection,
             template_id=None,
+            tags=list(t.tags or []),
         )
         _new_test(db, user, body, c, links)
     audit.record(db, user, "create", "campaign", c.name, {"follow_up_of": src.name})
@@ -1000,6 +1052,8 @@ def update_test(tid: int, body: TestIn, user: Reader, db: DB, settings: Settings
     t.description = body.description
     t.procedure, t.tools = body.procedure, body.tools
     t.prerequisites, t.expected_detection = body.prerequisites, body.expected_detection
+    if body.tags is not None:
+        _set_tags(db, user, t, body.tags)
     if not _red(user):
         touched = _set_links(db, t, _resolve_links(db, body.links))
     t.version += 1
@@ -1022,6 +1076,48 @@ def delete_test(tid: int, user: Reader, db: DB, settings: SettingsDep) -> None:
     db.commit()
 
 
+# ------------------------------------------------------------------ tags (issue #114)
+
+
+def _set_tags(db, user: User, t: TestCase, raw: list[str]) -> bool:
+    """Replace the tags of a test; a change goes to its history. True when something changed."""
+    new = tags.clean(db, raw)
+    change = tags.diff(list(t.tags or []), new)
+    if not change["added"] and not change["removed"] and new == list(t.tags or []):
+        return False
+    t.tags = new
+    if change["added"] or change["removed"]:
+        purple.add_event(
+            db, t, "tags", "red" if _red(user) else "blue", user.username, None, data=change
+        )
+    return True
+
+
+@router.put("/tests/{tid}/tags", response_model=TestOut)
+def set_test_tags(tid: int, body: TagsIn, user: Reader, db: DB) -> TestOut:
+    """Tags are for sorting, not part of the result: anyone who sees the test may change them,
+    red or blue team, also when the test or its campaign is closed. Auditors only read."""
+    t = _test(db, user, tid)
+    if user.role == Role.auditor:
+        raise HTTPException(403, "Your role does not allow this action")
+    old = list(t.tags or [])
+    if _set_tags(db, user, t, body.tags):
+        audit.record(db, user, "update", "test", f"{t.id}: {t.title}", {"tags": [old, t.tags]})
+    db.commit()
+    return out_test(db, user, t)
+
+
+@router.get("/test-tags", response_model=list[str])
+def list_tags(user: Reader, db: DB) -> list[str]:
+    """Every tag in use, for suggestions; a red team account gets those of its campaigns."""
+    if _red(user):
+        ids = [
+            c.id for c in db.scalars(select(Campaign)) if any(a.id == user.id for a in c.accounts)
+        ]
+        return tags.known(db, ids)
+    return tags.known(db)
+
+
 # ------------------------------------------------------------------ quick tests
 
 
@@ -1032,6 +1128,7 @@ def list_quick_tests(
     outcome: TestOutcome | None = None,
     technique: str | None = None,
     open_gaps: bool = False,
+    tag: Annotated[list[str] | None, Query()] = None,
 ) -> list[TestOut]:
     gap_tests = _open_gap_tests(db)
     q = (
@@ -1046,7 +1143,8 @@ def list_quick_tests(
         q = q.where(TestCase.technique == technique)
     if open_gaps:
         q = q.where(TestCase.id.in_(gap_tests))
-    return out_tests(db, user, list(db.scalars(q)), gap_tests)
+    rows = [t for t in db.scalars(q) if tags.matches(t.tags, tag)]
+    return out_tests(db, user, rows, gap_tests)
 
 
 # ------------------------------------------------------------------ attachments

@@ -139,6 +139,16 @@ export function eventText(e: TestEvent): string {
       return t("closed the test");
     case "test_reopened":
       return t("reopened the test");
+    case "tags": {
+      const added = (e.data.added as string[] | undefined) ?? [];
+      const removed = (e.data.removed as string[] | undefined) ?? [];
+      return [
+        added.length ? t("added tags: {tags}", { tags: added.join(", ") }) : "",
+        removed.length ? t("removed tags: {tags}", { tags: removed.join(", ") }) : "",
+      ]
+        .filter(Boolean)
+        .join("; ");
+    }
     default:
       return e.kind;
   }

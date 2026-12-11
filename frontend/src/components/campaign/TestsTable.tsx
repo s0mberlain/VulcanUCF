@@ -4,6 +4,7 @@ import { groupByTactic } from "../../lib/campaign";
 import { fmtTtd } from "../../lib/tests";
 import { t } from "../../i18n";
 import { Mark } from "./Mark";
+import { TagChips } from "../Tags";
 
 /**
  * Tests grouped by ATT&CK tactic. A row selects the test (side panel); a group folds.
@@ -62,6 +63,7 @@ export function TestsTable({
                       <button type="button" className="vc-row-btn" onClick={() => onSelect(x.id)}>
                         {x.title}
                       </button>
+                      <TagChips tags={x.tags} className="vc-row-tags" />
                     </td>
                     <td className="mono small" title={x.technique_name ?? undefined}>
                       {x.technique || <span className="muted">–</span>}
