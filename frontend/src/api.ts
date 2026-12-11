@@ -21,6 +21,40 @@ export interface User {
   effective_expires_at?: string | null;
 }
 
+/** The running build (GET /api/system/version, app/buildinfo.py). */
+export interface BuildInfo {
+  /** "1.2.0" or "1.2.0-3-ge0e6d16" (3 commits after v1.2.0) */
+  version: string;
+  release: string | null;
+  commit: string;
+  build_time: string;
+  kind: "release" | "development" | "unknown";
+  repo_url: string | null;
+}
+
+export interface ReleaseInfo {
+  version: string;
+  tag: string;
+  name: string;
+  url: string;
+  published_at: string | null;
+  security: boolean;
+}
+
+/** What the admin update banner shows (GET /api/system/update, app/updates.py). */
+export interface UpdateStatus {
+  enabled: boolean;
+  repo: string;
+  current: Omit<BuildInfo, "repo_url">;
+  latest: ReleaseInfo | null;
+  update_available: boolean;
+  /** a release newer than the running one fixes a security problem: cannot be dismissed */
+  security: boolean;
+  dismissed: boolean;
+  last_check: string | null;
+  last_error: string | null;
+}
+
 export interface AuditEntry {
   id: number;
   at: string;
@@ -1442,6 +1476,10 @@ export const api = {
     request<User>("POST", "/api/auth/login", { username, password, ...(otp ? { otp } : {}) }),
   logout: () => request<void>("POST", "/api/auth/logout"),
   me: () => request<User>("GET", "/api/auth/me"),
+  buildInfo: () => request<BuildInfo>("GET", "/api/system/version"),
+  updateStatus: () => request<UpdateStatus>("GET", "/api/system/update"),
+  checkForUpdate: () => request<UpdateStatus>("POST", "/api/system/update/check"),
+  dismissUpdate: (version: string) => request<UpdateStatus>("POST", "/api/system/update/dismiss", { version }),
   apiTokens: () => request<ApiTokenInfo[]>("GET", "/api/integrations/tokens"),
   createApiToken: (body: {
     name: string;

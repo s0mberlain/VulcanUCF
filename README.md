@@ -76,7 +76,9 @@ stored in the `magma-data` volume (`/data` in the container).
 To look around with sample content, add `DEMO_DATA=true` to `.env` before the first start (see
 [Demo data](#demo-data)).
 
-Release images are built for version tags and published as `ghcr.io/s0mberlain/magmagui`.
+Release images are built for version tags and published as `ghcr.io/s0mberlain/magmagui`. To
+build from a checkout with the version shown in the app, use `scripts/build.sh up -d` instead of
+`docker compose up -d --build` (see [Versions and updates](#versions-and-updates)).
 
 ## Configuration
 
@@ -99,6 +101,7 @@ important ones:
 | `DEFAULT_VERIFICATION_DAYS` | `180` | Check interval of operational rules, unless a rule sets its own (shown under *Settings → General*) |
 | `RISK_TARGETS` | `1=0.4,2=0.5,3=0.6,4=0.75,5=0.9` | Target implementation per risk level |
 | `DRIVER_LOW_COVERAGE` | `0.3` | Threshold for "low coverage" of a driver |
+| `UPDATE_CHECK` / `UPDATE_CHECK_REPO` | `true` / `s0mberlain/VulcanUCF` | Daily check for a newer release, see [Versions and updates](#versions-and-updates) |
 | `SNAPSHOT_SCHEDULE` | `monthly` | Automatic snapshots: `off`, `daily`, `weekly`, `monthly` |
 | `DEMO_DATA` / `ALLOW_DEMO_DATA` / `DEMO_SEED` | `false` / `false` / `42` | Demo data on first start / offer it under *Settings → Import / Export* |
 | `MAX_BODY_MB` | `25` | Largest request body |
@@ -353,6 +356,45 @@ cd backend && python -m app.attack_data.update            # downloads the latest
 python -m app.attack_data.update path/to/enterprise-attack.json
 ```
 
+### Versions and updates
+
+The bottom of the menu shows the running version to everyone signed in, for example `v1.2.0`
+for a release or `v1.2.0-3-ge0e6d16` for a build 3 commits after v1.2.0 (a *development
+build*). Click it for the commit, the build time and a link to the commit on GitHub. Anonymous
+callers of `/api/version` get only the app name, so the version is not advertised.
+
+Once a day the server asks the GitHub Releases API for the newest release of
+`UPDATE_CHECK_REPO`. When it is newer than the running version, admins see a banner with the
+release notes and the update steps; each admin can dismiss it for that version. If a newer
+release has `[security]` in its notes, the banner is red and cannot be dismissed. Drafts and
+pre-releases (`v1.3.0-rc1`) are ignored, and development builds are not told to update to the
+release they are based on. Nothing about the installation is sent. Set `UPDATE_CHECK=false` when
+the server has no internet access; when the check fails, admins see that it could not check.
+
+Where the version comes from:
+
+- **Release images** (`ghcr.io/s0mberlain/magmagui`): CI writes the version, commit and build time
+  into the image.
+- **Built from a checkout**: `scripts/build.sh` (= `docker compose build`) or
+  `scripts/build.sh up -d` passes `git describe` to the build. A plain `docker compose build`
+  works too, and the app then shows the version as unknown.
+- **Run from source** (development): the app asks `git describe` itself.
+
+**Making a release.** Tag main with a lowercase version and push the tag:
+`git tag v1.2.1 && git push origin v1.2.1`. CI builds and pushes the image (`1.2.1` and `latest`)
+and creates the GitHub Release with notes generated from the merged pull requests. For a release
+that fixes a security problem, edit the release and add `[security]` to its notes. Tags up to
+V1.1.2 were written with a capital V; CI and the version check accept both.
+
+**Updating an installation:**
+
+```bash
+docker compose pull && docker compose up -d        # release image
+git pull && scripts/build.sh up -d                  # built from a checkout
+```
+
+The database is migrated on start. Read the release notes and the upgrade notes below first.
+
 ### Upgrade notes
 
 - **Menu (December 2026).** The menu was regrouped into Plan, Build, Verify and Measure, with one
@@ -467,7 +509,8 @@ The frontend uses a JSON API under `/api`, which can also be used directly:
   saving.
 - Concurrent edits are detected with a version number: a stale save gets 409 and the client
   reloads.
-- `GET /api/health` (process) and `GET /api/ready` (database) need no sign-in.
+- `GET /api/health` (process), `GET /api/ready` (database) and `GET /api/version` (app name)
+  need no sign-in. `GET /api/system/version` returns the running version to signed-in users.
 - Git push webhook: `POST /api/git/webhook` (see [Git repository](#git-repository-optional)).
 
 ## Project layout

@@ -1,6 +1,13 @@
 services:
   magma:
-    build: .
+    # scripts/build.sh fills in the version arguments from git; a plain `docker compose build`
+    # works too, and the app then shows the version as unknown
+    build:
+      context: .
+      args:
+        APP_VERSION: ${APP_VERSION:-}
+        GIT_COMMIT: ${GIT_COMMIT:-}
+        BUILD_TIME: ${BUILD_TIME:-}
     image: ghcr.io/s0mberlain/magmagui:latest
     container_name: magma
     restart: unless-stopped

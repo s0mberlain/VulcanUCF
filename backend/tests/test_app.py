@@ -17,6 +17,7 @@ def make_client(tmp_path, with_frontend: bool) -> TestClient:
                 static_dir=static,
                 database_url=f"sqlite:///{tmp_path}/t.db",
                 admin_password="x" * 12,
+                update_check=False,
             )
         )
     )
@@ -31,7 +32,8 @@ def test_health(tmp_path):
 def test_version(tmp_path):
     r = make_client(tmp_path, False).get("/api/version")
     assert r.status_code == 200
-    assert r.json()["version"]
+    # anonymous callers learn the name only; the version is for signed-in users
+    assert r.json() == {"name": "Vulcan UCF"}
 
 
 def test_spa_fallback_and_assets(tmp_path):

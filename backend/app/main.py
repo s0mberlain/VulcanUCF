@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import sessionmaker
 from swagger_ui_bundle import swagger_ui_path
 
-from app import __version__, attack_store, gitsync
+from app import __version__, attack_store, gitsync, updates
 from app import snapshots as snapshot_jobs
 from app.api import (
     admin,
@@ -41,6 +41,7 @@ from app.api import (
     systems,
     tasks,
     transfer,
+    updates_api,
     usecases,
     users,
 )
@@ -77,7 +78,9 @@ def ready(request: Request) -> dict[str, str]:
 
 @system.get("/version")
 def version() -> dict[str, str]:
-    return {"name": get_settings().app_name, "version": __version__}
+    # Signed-in users get the exact version from /api/system/version; telling anyone who asks
+    # which version runs would help them match it against known problems.
+    return {"name": get_settings().app_name}
 
 
 def _mount_frontend(app: FastAPI, static_dir: Path) -> None:
@@ -134,7 +137,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             gitsync.request(session_factory, settings)
         poller = gitsync.Poller(session_factory, settings)
         poller.start()
+        checker = updates.Checker(session_factory, settings)
+        if settings.update_check and settings.auto_migrate:
+            checker.start()
         yield
+        checker.stop()
         poller.stop()
         attack_updater.stop()
         scheduler.stop()
@@ -237,6 +244,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         tasks.router,
         datacomponents_api.router,
         log_sources.router,
+        updates_api.router,
     ):
         api.include_router(r)
     app.include_router(api)

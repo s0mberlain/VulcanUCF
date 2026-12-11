@@ -2032,3 +2032,31 @@ p { text-wrap: pretty; }
 .field-inline { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--c-ink-2); }
 .field-inline .input { width: auto; min-width: 11rem; }
 .toolbar.filter-bar:has(.field-inline) { justify-content: flex-start; gap: 12px 24px; }
+
+/* Running version at the bottom of the menu, and the admin update banner (VersionInfo.tsx) */
+.version-box { padding: 6px 10px 0; font-size: 12px; color: var(--c-nav-muted); }
+.version-line { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 4px; margin-left: -4px; border: 0; border-radius: 4px; background: none; color: var(--c-nav-muted); font: inherit; font-size: 12px; cursor: pointer; }
+.version-line:hover { color: var(--c-ink); background: rgba(236, 232, 225, 0.07); }
+.version-commit { color: var(--c-faint); }
+.version-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c-accent); flex: none; }
+.version-dot.is-security { background: var(--c-poor); }
+.version-panel { margin-top: 6px; padding: 10px 12px; border: 1px solid var(--c-nav-active); border-radius: var(--radius); background: var(--c-nav-active); color: var(--c-nav-text); }
+.version-panel dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 0; }
+.version-panel dt { color: var(--c-nav-muted); }
+.version-panel dd { margin: 0; overflow-wrap: anywhere; }
+.version-panel a { color: var(--c-ink); }
+.version-panel p { margin: 0; }
+.version-update { display: grid; gap: 4px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--c-border-strong); }
+.version-update .link-btn { color: var(--c-ink); font-size: 12px; }
+.version-checked { color: var(--c-nav-muted); }
+.version-error { color: var(--c-poor-ink); }
+.sidebar.is-collapsed .version-box { display: none; }
+
+.update-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 12px 16px; border-radius: var(--radius); background: var(--c-info-soft); color: var(--c-info-ink); font-size: 13px; }
+.update-banner strong { color: var(--c-ink); }
+.update-banner.is-security { background: var(--c-poor-soft); color: var(--c-poor-ink); border: 1px solid color-mix(in srgb, var(--c-poor) 55%, transparent); }
+.update-banner-text { flex: 1 1 420px; display: flex; flex-direction: column; gap: 6px; }
+.update-banner-line { margin: 0; }
+.update-banner-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.update-commands { margin: 4px 0 0; padding: 8px 10px; border-radius: var(--radius); background: var(--c-nav-bg); color: var(--c-ink); font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; }
+.update-hint { color: var(--c-muted); }

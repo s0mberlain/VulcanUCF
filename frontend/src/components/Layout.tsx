@@ -8,6 +8,7 @@ import LanguageSelect from "./LanguageSelect";
 import Logo from "./Logo";
 import NavIcon from "./NavIcon";
 import { JUMP_KEY, RuleJumpDialog, useRuleJump } from "./RuleJump";
+import { UpdateBanner, useUpdateStatus, VersionLine } from "./VersionInfo";
 import { t } from "../i18n";
 
 function initials(name: string): string {
@@ -76,6 +77,8 @@ export default function Layout() {
   // open work shown next to the entries that lead to it; reloaded after a change was saved
   const counts = workCounts(useWork(user, path));
   const jump = useRuleJump();
+  // admins: is a newer release out? (banner above the page, details under the version line)
+  const update = useUpdateStatus(user?.role === "admin");
   const countOf = (item: NavItem): { n: number; text: string } | null => {
     const n =
       item.path === "/requests"
@@ -229,11 +232,13 @@ export default function Layout() {
                 </button>
               </div>
             )}
+            {user && <VersionLine update={update.status} setUpdate={update.setStatus} />}
           </div>
         </div>
       </nav>
       {jump.open && <RuleJumpDialog onClose={() => jump.setOpen(false)} />}
       <main id="main" tabIndex={-1} className="content">
+        <UpdateBanner status={update.status} setStatus={update.setStatus} />
         <Suspense fallback={<p className="muted">{t("Loading…")}</p>}>
           <Outlet />
         </Suspense>

@@ -77,6 +77,7 @@ def _settings(url: str, static_dir) -> Settings:
         admin_password=ADMIN_PW,
         snapshot_schedule="off",
         allow_demo_data=True,
+        update_check=False,
     )
 
 
