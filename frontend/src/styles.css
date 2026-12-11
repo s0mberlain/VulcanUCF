@@ -780,6 +780,17 @@ button.rule-link { text-align: left; text-decoration: none; }
 .show-more { display: flex; align-items: center; gap: 14px; padding: 12px 16px; }
 .tree-l1-row { display: flex; align-items: center; gap: 4px; }
 .tree-l1-row .tree-l1 { flex: 1; min-width: 0; }
+.tree-caret { flex-shrink: 0; min-height: 36px; padding: 0 2px 0 8px; border: 0; background: transparent; font: inherit; cursor: pointer; border-radius: var(--radius-sm); }
+.tree-caret:hover { background: var(--c-subtle); }
+.tree-caret:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
+.tree-l1-row .tree-l1 { padding-left: 4px; }
+.tree-l1.active { background: var(--c-accent-soft); color: var(--c-accent-hover); }
+/* L1 use case sheet (issue #112) */
+.l1-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 4px 0 0; }
+.l1-facts dt { font-size: 12px; color: var(--c-muted); padding-top: 2px; }
+.l1-facts dd { margin: 0; overflow-wrap: anywhere; line-height: 1.5; }
+.l1-row-link { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; text-align: left; }
+.l1-row-link:hover .strong-500 { text-decoration: underline; text-underline-offset: 3px; }
 .tree-edit { padding: 4px 8px; flex-shrink: 0; }
 .tree-l2-wrap { display: flex; flex-direction: column; }
 .tree-rule { display: flex; gap: 10px; align-items: baseline; padding: 4px 10px 4px 34px; font-size: 13px; color: var(--c-ink-2); text-decoration: none; border-radius: var(--radius-sm); }
@@ -1979,6 +1990,7 @@ h2 + .form-sub { padding-top: 0; border-top: 0; }
 .sheet-col > .card { background: transparent; border: 0; border-radius: 0; }
 .sheet-col.sheet-col > * + * { border-top: 1px solid var(--c-border); }
 .sheet-col > :not(.card, .empty) { margin: 0; padding: 12px 22px; }
+.sheet-col > .empty { padding: 24px 22px; }
 
 /* Rule summary: status, weight and the next check, with the page's actions, kept in view */
 .rule-summary { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding: 10px 0; background: var(--c-bg); border-bottom: 1px solid var(--c-border); }

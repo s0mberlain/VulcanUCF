@@ -2370,5 +2370,16 @@
   "The database is migrated on start. Read the release notes first.": "De database wordt bij het starten gemigreerd. Lees eerst de release notes.",
   "Release notes": "Release notes",
   "How to update": "Zo werkt u bij",
-  "Dismiss": "Verbergen"
+  "Dismiss": "Verbergen",
+  "Collapse {code}": "{code} inklappen",
+  "Expand {code}": "{code} uitklappen",
+  "L2 use cases (scored)": "L2-use-cases (gescoord)",
+  "Left out of every score, with all its L2 use cases and rules.": "Telt met al zijn L2-use-cases en regels in geen enkele score mee.",
+  "No description yet.": "Nog geen beschrijving.",
+  "Add details": "Details toevoegen",
+  "Add L2 use case": "L2-use-case toevoegen",
+  "L2 use cases of {code}": "L2-use-cases van {code}",
+  "No L2 use cases yet": "Nog geen L2-use-cases",
+  "Add an L2 use case to start grouping detection rules under {code}.": "Voeg een L2-use-case toe om detectieregels onder {code} te groeperen.",
+  "Show the L1 use case {code}": "L1-use-case {code} tonen"
 }

@@ -176,15 +176,22 @@ export default function UseCases() {
 
   const l2Score = useMemo(() => new Map(cat.data?.scores.l2.map((s) => [s.code, s]) ?? []), [cat.data]);
 
-  const selectedCode = useMemo(() => {
+  // What the right pane shows: an L2 use case (?l2=), or else the L1 sheet (?l1=, issue #112),
+  // or else the first L2 use case that matches the filters.
+  const selection = useMemo<{ l1: string | null; l2: string | null }>(() => {
     const d = cat.data;
-    if (!d) return null;
+    if (!d) return { l1: null, l2: null };
     const p = params.get("l2");
-    if (p && d.l2s.some((x) => x.code === p && matchesFilters(x))) return p;
+    if (p && d.l2s.some((x) => x.code === p && matchesFilters(x))) return { l1: null, l2: p };
     const l1 = params.get("l1");
-    return d.l2s.find((x) => (!l1 || x.l1_code === l1) && matchesFilters(x))?.code ?? null;
+    if (l1 && d.l1s.some((x) => x.code === l1)) return { l1, l2: null };
+    return { l1: null, l2: d.l2s.find(matchesFilters)?.code ?? null };
   }, [cat.data, params, refL2s, refMissing]);
+  const selectedCode = selection.l2;
   const selected = cat.data?.l2s.find((x) => x.code === selectedCode) ?? null;
+  const selectedL1 = cat.data?.l1s.find((x) => x.code === selection.l1) ?? null;
+  const openL1 = (code: string) => setParam({ view: null, l1: code, l2: null });
+  const openL2 = (code: string) => setParam({ view: null, l2: code, l1: null });
   const rules = useLoad<L3[]>(
     () => (selectedCode ? api.l3s({ l2: selectedCode }) : Promise.resolve([])),
     [selectedCode],
@@ -414,7 +421,8 @@ export default function UseCases() {
           l2Score={l2Score}
           editor={editor}
           onEditDrivers={setDriversOf}
-          onOpen={(code) => setParam({ view: null, l2: code })}
+          onOpen={openL2}
+          onOpenL1={openL1}
         />
       )}
 
@@ -466,8 +474,9 @@ export default function UseCases() {
                   )}
                   <button
                     type="button"
-                    className="tree-l1"
+                    className="tree-caret"
                     aria-expanded={!!open}
+                    aria-label={open ? t("Collapse {code}", { code: l1.code }) : t("Expand {code}", { code: l1.code })}
                     onClick={() =>
                       setCollapsed((c) => {
                         const n = new Set(c);
@@ -480,6 +489,13 @@ export default function UseCases() {
                     <span className="caret" aria-hidden="true">
                       {open ? "▾" : "▸"}
                     </span>
+                  </button>
+                  <button
+                    type="button"
+                    className={"tree-l1" + (l1.code === selection.l1 ? " active" : "")}
+                    aria-current={l1.code === selection.l1 ? "true" : undefined}
+                    onClick={() => openL1(l1.code)}
+                  >
                     <span className="code-tag">{l1.code}</span>
                     <span className="grow">{l1.name}</span>
                     <span className="small muted">{l1.applicable ? l1.l2_count : t("n/a")}</span>
@@ -514,7 +530,7 @@ export default function UseCases() {
                           type="button"
                           className={"tree-l2" + (l2.code === selectedCode ? " active" : "")}
                           aria-current={l2.code === selectedCode ? "true" : undefined}
-                          onClick={() => setParam({ l2: l2.code })}
+                          onClick={() => openL2(l2.code)}
                         >
                           <span className="mono small muted tree-code">{l2.code}</span>
                           <span className="grow">{l2.name}</span>
@@ -540,7 +556,20 @@ export default function UseCases() {
         </section>
 
         {/* the selected use case reads as one sheet divided by seams, like the rule page */}
-        <section className={"split-wide stack-lg" + (selected ? " sheet-col" : "")} aria-labelledby="l2title">
+        <section className={"split-wide stack-lg" + (selected || selectedL1 ? " sheet-col" : "")} aria-labelledby="l2title">
+          {selectedL1 && cat.data && (
+            <L1Sheet
+              l1={selectedL1}
+              l2s={cat.data.l2s.filter((x) => x.l1_code === selectedL1.code)}
+              score={cat.data.scores.l1.find((s) => s.code === selectedL1.code)}
+              l2Score={l2Score}
+              drivers={cat.data.drivers}
+              editor={editor}
+              onEdit={() => setEditL1(selectedL1)}
+              onNewL2={() => setDialog("newL2")}
+              onOpen={openL2}
+            />
+          )}
           {cat.data && filtering && !refMissing && !cat.data.l2s.some(matches) && (
             <p className="muted">{t("No L2 use case matches the filters.")}</p>
           )}
@@ -554,6 +583,7 @@ export default function UseCases() {
               onEdit={() => setDialog("editL2")}
               onEditDrivers={() => setDriversOf(selected)}
               onVerify={() => setDialog("verifyL2")}
+              onOpenL1={openL1}
               refLink={refLink}
             />
           )}
@@ -611,7 +641,7 @@ export default function UseCases() {
       {dialog === "newL2" && cat.data && (
         <NewL2Dialog
           l1s={cat.data.l1s}
-          defaultL1={selected?.l1_code}
+          defaultL1={selected?.l1_code ?? selectedL1?.code}
           onClose={() => setDialog(null)}
           onCreated={(code) => {
             setDialog(null);
@@ -671,6 +701,160 @@ function TreeCheck({
   );
 }
 
+/** The L1 use case on its own (issue #112): what the edit dialog holds, its scores and its L2 use cases. */
+function L1Sheet({
+  l1,
+  l2s,
+  score,
+  l2Score,
+  drivers,
+  editor,
+  onEdit,
+  onNewL2,
+  onOpen,
+}: {
+  l1: L1;
+  l2s: L2[];
+  score?: Scores["l1"][number];
+  l2Score: Map<string, Scores["l2"][number]>;
+  drivers: BusinessDriver[];
+  editor: boolean;
+  onEdit: () => void;
+  onNewL2: () => void;
+  onOpen: (code: string) => void;
+}) {
+  const purpose = l1.purpose.trim();
+  const stakeholders = l1.stakeholders.trim();
+  const description = l1.description.trim();
+  const noDetails = !l1.threat_category.trim() && !purpose && !stakeholders && !description;
+  const stats = [
+    { label: t("L2 use cases (scored)"), value: `${l1.l2_count} (${score?.scored_l2 ?? 0})` },
+    { label: t("Rules (scored)"), value: `${score?.rules ?? l1.l3_count} (${score?.scored_rules ?? 0})` },
+    { label: t("Weight"), value: num(score?.weight ?? null) },
+    { label: t("Potential"), value: num(score?.potential ?? null) },
+    { label: t("Coverage"), value: pct(score?.coverage ?? null) },
+    { label: t("Implementation"), value: pct(score?.implementation ?? null) },
+  ];
+  return (
+    <>
+      <div className="card l2-head">
+        <div className="l2-head-main">
+          <span className="mono small muted">
+            {l1.code} · {t("L1 use case")}
+          </span>
+          <h2 id="l2title" className="h-lg">
+            {l1.name}
+          </h2>
+          {(l1.threat_category.trim() || !l1.applicable) && (
+            <div className="chips">
+              {l1.threat_category.trim() && (
+                <span className="chip chip-neutral">
+                  {t("Threat category")}: {l1.threat_category}
+                </span>
+              )}
+              {!l1.applicable && (
+                <span className="chip chip-warn" title={t("Left out of every score, with all its L2 use cases and rules.")}>
+                  {t("Not applicable")}
+                </span>
+              )}
+            </div>
+          )}
+          {description && <Markdown text={description} className="lead" />}
+          {(purpose || stakeholders) && (
+            <dl className="l1-facts">
+              {purpose && (
+                <>
+                  <dt>{t("Purpose")}</dt>
+                  <dd className="pre-line">{purpose}</dd>
+                </>
+              )}
+              {stakeholders && (
+                <>
+                  <dt>{t("Stakeholders")}</dt>
+                  <dd className="pre-line">{stakeholders}</dd>
+                </>
+              )}
+            </dl>
+          )}
+          {noDetails && <p className="muted small">{t("No description yet.")}</p>}
+          <DriverBlock
+            business={l1.business_drivers}
+            compliance={l1.compliance_drivers}
+            drivers={drivers}
+            note={t("Inherited from its L2 use cases")}
+          />
+          {editor && (
+            <div className="row-actions start">
+              <button type="button" className="btn btn-sm" onClick={onEdit}>
+                {noDetails ? t("Add details") : t("Edit use case")}
+              </button>
+              <button type="button" className="btn btn-sm" onClick={onNewL2}>
+                {t("Add L2 use case")}
+              </button>
+            </div>
+          )}
+        </div>
+        <dl className="mini-stats">
+          {stats.map((s) => (
+            <div key={s.label}>
+              <dt>{s.label}</dt>
+              <dd>{s.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      {l2s.length > 0 ? (
+        <section className="card table-card" aria-label={t("L2 use cases of {code}", { code: l1.code })}>
+          <div className="scroll-x">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>{t("L2 use case")}</th>
+                  <th>{t("Status")}</th>
+                  <th className="num">{t("Rules")}</th>
+                  <th className="num">{t("Weight")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {l2s.map((l2) => {
+                  const sc = l2Score.get(l2.code);
+                  return (
+                    <tr key={l2.code}>
+                      <td>
+                        <button type="button" className="link-btn rule-link" onClick={() => onOpen(l2.code)}>
+                          <span className="mono small muted">{l2.code}</span>
+                          <span className="strong-500">{l2.name}</span>
+                        </button>
+                      </td>
+                      <td>
+                        <StatusPill status={l2.lifecycle_status} />
+                      </td>
+                      <td className="num">{l2.l3_count}</td>
+                      <td className="num strong">
+                        {sc?.weight != null ? num(sc.weight) : <GapBadge>{t("gap")}</GapBadge>}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : (
+        <div className="empty">
+          <h3>{t("No L2 use cases yet")}</h3>
+          <p>{t("Add an L2 use case to start grouping detection rules under {code}.", { code: l1.code })}</p>
+          {editor && (
+            <button type="button" className="btn btn-primary" onClick={onNewL2}>
+              {t("Add L2 use case")}
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
 function L2Header({
   l2,
   score,
@@ -680,6 +864,7 @@ function L2Header({
   onEdit,
   onEditDrivers,
   onVerify,
+  onOpenL1,
   refLink,
 }: {
   l2: L2;
@@ -690,6 +875,7 @@ function L2Header({
   onEdit: () => void;
   onEditDrivers: () => void;
   onVerify: () => void;
+  onOpenL1: (code: string) => void;
   refLink: RefLink;
 }) {
   const stats = [
@@ -704,7 +890,15 @@ function L2Header({
     <div className="card l2-head">
       <div className="l2-head-main">
         <span className="mono small muted">
-          {l2.code} · L1 {l2.l1_code}
+          {l2.code} ·{" "}
+          <button
+            type="button"
+            className="link-btn"
+            title={t("Show the L1 use case {code}", { code: l2.l1_code })}
+            onClick={() => onOpenL1(l2.l1_code)}
+          >
+            L1 {l2.l1_code}
+          </button>
         </span>
         <h2 id="l2title" className="h-lg">
           {l2.name}
@@ -794,6 +988,7 @@ function UseCaseTable({
   editor,
   onEditDrivers,
   onOpen,
+  onOpenL1,
 }: {
   cat: Catalogue;
   visible: (l2: L2) => boolean;
@@ -801,6 +996,7 @@ function UseCaseTable({
   editor: boolean;
   onEditDrivers: (l2: L2) => void;
   onOpen: (code: string) => void;
+  onOpenL1: (code: string) => void;
 }) {
   const shown = cat.l2s.filter(visible);
   // in the order of the table (L1 by L1), so "show more" continues where the list stopped
@@ -829,7 +1025,9 @@ function UseCaseTable({
               return [
                 <tr key={l1.code} className="l1-row">
                   <td colSpan={4}>
-                    <span className="code-tag">{l1.code}</span> {l1.name}
+                    <button type="button" className="link-btn l1-row-link" onClick={() => onOpenL1(l1.code)}>
+                      <span className="code-tag">{l1.code}</span> <span className="strong-500">{l1.name}</span>
+                    </button>
                   </td>
                   <td title={t("Inherited from its L2 use cases")}>
                     <BusinessChips codes={l1.business_drivers} drivers={cat.drivers} />
