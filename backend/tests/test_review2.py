@@ -115,7 +115,7 @@ def test_json_export_has_the_history(admin):
     period = date.today().replace(day=1).strftime("%Y-%m")
     admin.put(f"/api/l3/{RULE}/output-metrics/{period}", json={"alerts": 3})
     data = admin.get("/api/export/json").json()
-    assert data["format"] == "magma-ucf-export"
+    assert data["format"] == "vulcan-ucf-export"
     rule = next(x for x in data["l3"] if x["code"] == RULE)
     assert rule["risk_level"] == 4 and rule["siem_rule_ids"] == ["r1"] and "rules" in rule["dod"]
     assert [e["to_status"] for e in data["lifecycle_events"] if e["use_case"] == RULE] == [
@@ -143,7 +143,7 @@ def test_text_and_body_limits(admin):
 
 
 def test_untrusted_proxy_is_reported_once(admin, caplog):
-    with caplog.at_level("WARNING", logger="magma.proxy"):
+    with caplog.at_level("WARNING", logger="vulcan.proxy"):
         admin.get("/api/health", headers={"X-Forwarded-For": "203.0.113.7"})
         admin.get("/api/health", headers={"X-Forwarded-For": "203.0.113.7"})
     assert [r.message for r in caplog.records].count(caplog.records[0].message) == 1

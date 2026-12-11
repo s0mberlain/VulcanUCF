@@ -36,6 +36,8 @@ from app.models import ConfigCommit, ConfigTag, GitSyncState, L2UseCase, L3UseCa
 
 log = logging.getLogger(__name__)
 
+# Trailer name from before the rename to Vulcan UCF. Existing repositories carry it on every
+# exported commit and the sync finds its own commits by it, so it stays.
 TRAILER = "Magma-Commit"
 OUR_TAG = re.compile(r"^[A-Z0-9]{2}-[A-Z0-9]{3}(-[0-9A-Z]+)?/")
 
@@ -67,8 +69,8 @@ class Repo:
         env = {
             **os.environ,
             "GIT_TERMINAL_PROMPT": "0",
-            "GIT_COMMITTER_NAME": "MaGMa UCF",
-            "GIT_COMMITTER_EMAIL": f"magma@{self.s.git_author_email_domain}",
+            "GIT_COMMITTER_NAME": "Vulcan UCF",
+            "GIT_COMMITTER_EMAIL": f"vulcan@{self.s.git_author_email_domain}",
         }
         if self.s.git_ssh_key_file:
             known = self.dir.parent / "git_known_hosts"
@@ -123,8 +125,8 @@ class Repo:
             self.git("remote", "add", "origin", self.s.git_remote_url)
         else:
             self.git("remote", "set-url", "origin", self.s.git_remote_url)
-        self.git("config", "user.name", "MaGMa UCF")
-        self.git("config", "user.email", f"magma@{self.s.git_author_email_domain}")
+        self.git("config", "user.name", "Vulcan UCF")
+        self.git("config", "user.email", f"vulcan@{self.s.git_author_email_domain}")
         self.git("fetch", "-q", "--prune", "--prune-tags", "--force", "origin", remote=True)
         # The database is the source of truth and the working copy only a cache: start from the
         # remote branch; commits that were not pushed yet are exported again by sync().
@@ -139,7 +141,7 @@ class Repo:
         return self.git("rev-parse", ref)
 
     def exported(self) -> dict[str, str]:
-        """Magma commit sha -> git commit sha for everything reachable from HEAD."""
+        """App commit sha -> git commit sha for everything reachable from HEAD."""
         if not self.ok("rev-parse", "-q", "--verify", "HEAD"):
             return {}
         out = self.git("log", f"--format=%H %(trailers:key={TRAILER},valueonly,separator=)")
@@ -186,9 +188,9 @@ def legacy_path(rel: str) -> str | None:
     return rel[: -len(".json")] + ".yaml" if rel.endswith(".json") else None
 
 
-README = """# MaGMa use case configurations
+README = """# Vulcan UCF use case configurations
 
-This repository is written by the MaGMa UCF web application. Every configuration commit made in
+This repository is written by the Vulcan UCF web application. Every configuration commit made in
 the app appears here as a git commit with the same author, date and message. Tags are named
 `<use case>/<tag>`, for example `AO-CRE-01/verified-2026-11-13`.
 
@@ -357,7 +359,7 @@ def sync(db: Session, settings: Settings) -> Result:
         elif f.exists():
             repo.git("rm", "-q", "--", rel)
         when = c.created_at if c.created_at.tzinfo else c.created_at.replace(tzinfo=UTC)
-        msg = f"{code}: {c.message}\n\nRevision r{c.rev} in MaGMa UCF.\n\n{TRAILER}: {c.sha}"
+        msg = f"{code}: {c.message}\n\nRevision r{c.rev} in Vulcan UCF.\n\n{TRAILER}: {c.sha}"
         repo.git(
             "commit",
             "-q",

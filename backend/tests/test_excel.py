@@ -160,5 +160,5 @@ def test_import_rejects_other_files(admin):
 def test_json_export(admin):
     admin.post("/api/admin/demo-data", json={"seed": 2})
     b = admin.get("/api/export/json").json()
-    assert b["format"] == "magma-ucf-export" and len(b["l3"]) > 169
+    assert b["format"] == "vulcan-ucf-export" and len(b["l3"]) > 169
     assert b["config_commits"] and b["verifications"]

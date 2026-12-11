@@ -17,6 +17,7 @@ from app.config import Settings, get_settings
 from app.db import get_db
 from app.models import ApiToken, Role, User, UserSession
 
+# Cookie name from before the rename to Vulcan UCF, kept so nobody is signed out by the update
 SESSION_COOKIE = "magma_session"
 _hasher = PasswordHasher()
 

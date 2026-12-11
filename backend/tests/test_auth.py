@@ -95,7 +95,7 @@ def test_user_locale(admin, make_user):
 
 
 def test_cli_reset_password(app, settings, admin, monkeypatch, capsys):
-    """ADMIN_PASSWORD only seeds the first admin; `magma reset-password` is the way back in."""
+    """ADMIN_PASSWORD only seeds the first admin; `vulcanucf reset-password` is the way back in."""
     from fastapi.testclient import TestClient
 
     from app import cli, config

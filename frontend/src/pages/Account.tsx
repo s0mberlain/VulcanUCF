@@ -159,7 +159,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
         </button>
         <a
           className="btn"
-          download="magma-recovery-codes.txt"
+          download="vulcan-ucf-recovery-codes.txt"
           href={`data:text/plain;charset=utf-8,${encodeURIComponent(text + "\n")}`}
         >
           {t("Download .txt")}

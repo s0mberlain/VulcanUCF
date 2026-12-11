@@ -1,6 +1,6 @@
 import { lazy, type ComponentType } from "react";
 
-const RELOADED = "magma.chunk-reload";
+const RELOADED = "vulcan.chunk-reload";
 
 /**
  * A page loaded on first visit (its own JS file). After a new release an open tab may ask for a

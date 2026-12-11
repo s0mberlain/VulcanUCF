@@ -883,8 +883,10 @@ def test_pdf_watermark_only_on_draft(analyst):
 
     interview_report._Pdf.__init__ = spy
     try:
-        interview_report.build(InterviewOut(**iv), Sys, "de", "MaGMa")
-        interview_report.build(InterviewOut(**(iv | {"status": "completed"})), Sys, "en", "MaGMa")
+        interview_report.build(InterviewOut(**iv), Sys, "de", "Vulcan UCF")
+        interview_report.build(
+            InterviewOut(**(iv | {"status": "completed"})), Sys, "en", "Vulcan UCF"
+        )
     finally:
         interview_report._Pdf.__init__ = orig
     assert calls == ["ENTWURF", None]

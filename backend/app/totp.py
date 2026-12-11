@@ -22,6 +22,8 @@ def new_secret() -> str:
 
 
 def _fernet(secret_key: str) -> Fernet:
+    # The "magma-" prefix is from before the rename to Vulcan UCF. Changing it would make every
+    # stored TOTP seed unreadable.
     key = hashlib.sha256(b"magma-totp:" + secret_key.encode()).digest()
     return Fernet(base64.urlsafe_b64encode(key))
 

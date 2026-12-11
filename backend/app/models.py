@@ -825,7 +825,7 @@ class Interview(Base):
 class InterviewAttachment(Base):
     """An evidence file uploaded to an interview (issue #34): PDF, image, diagram or threat model.
 
-    The file is kept in the database (so backups and `magma db-copy` take it along). `data` is
+    The file is kept in the database (so backups and `vulcanucf db-copy` take it along). `data` is
     deferred: lists of attachments do not load the file contents.
     """
 

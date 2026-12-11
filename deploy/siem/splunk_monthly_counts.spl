@@ -1,7 +1,7 @@
-| `comment("Monthly alert counts per correlation search for MaGMa UCF (Splunk Enterprise Security).
+| `comment("Monthly alert counts per correlation search for Vulcan UCF (Splunk Enterprise Security).
   Run on the 1st of the month for the previous month; export as CSV and push with
-  magma_push.py alerts splunk counts.csv. rule = the correlation search name, which you enter
-  as SIEM rule ID on the MaGMa rule page.")`
+  vulcan_push.py alerts splunk counts.csv. rule = the correlation search name, which you enter
+  as SIEM rule ID on the Vulcan UCF rule page.")`
 `notable`
 | eval period=strftime(_time, "%Y-%m")
 | eval is_fp=if(match(lower(disposition_label), "false positive"), 1, 0)

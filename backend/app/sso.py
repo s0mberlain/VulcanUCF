@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.models import AppSetting, Role
 
-log = logging.getLogger("magma.oidc")
+log = logging.getLogger("vulcan.oidc")
 
 SSO = "sso"  # app_settings key of the settings
 SSO_TEST = "sso_test"  # app_settings key of the last test sign-in (admins only)
@@ -164,6 +164,8 @@ def effective(db: Session, settings: Settings) -> OidcConfig:
 
 
 def _fernet(secret_key: str) -> Fernet:
+    # The "magma-" prefix is from before the rename to Vulcan UCF. Changing it would make the
+    # stored client secret unreadable.
     key = hashlib.sha256(b"magma-sso:" + secret_key.encode()).digest()
     return Fernet(base64.urlsafe_b64encode(key))
 
@@ -195,7 +197,7 @@ def stored_secret(row: AppSetting | None, secret_key: str) -> tuple[str | None, 
 
 
 def reencrypt(db: Session, old_key: str, new_key: str) -> bool | None:
-    """Re-encrypt the client secret after SECRET_KEY changed (magma rotate-secret).
+    """Re-encrypt the client secret after SECRET_KEY changed (vulcanucf rotate-secret).
     True = done, False = nothing to do, None = it cannot be read with the old key either."""
     row = db.get(AppSetting, SSO)
     token = (row.value or {}).get("client_secret") if row else None

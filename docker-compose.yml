@@ -1,5 +1,5 @@
 services:
-  magma:
+  vulcanucf:
     # scripts/build.sh fills in the version arguments from git; a plain `docker compose build`
     # works too, and the app then shows the version as unknown
     build:
@@ -8,15 +8,17 @@ services:
         APP_VERSION: ${APP_VERSION:-}
         GIT_COMMIT: ${GIT_COMMIT:-}
         BUILD_TIME: ${BUILD_TIME:-}
-    image: ghcr.io/s0mberlain/magmagui:latest
-    container_name: magma
+    image: ghcr.io/s0mberlain/vulcanucf:latest
+    container_name: vulcanucf
     restart: unless-stopped
     ports:
-      - "${MAGMA_PORT:-8080}:8080"
+      - "${VULCAN_PORT:-${MAGMA_PORT:-8080}}:8080"  # MAGMA_PORT: the older name
     env_file:
       - path: .env
         required: false
     volumes:
+      # magma-data: the volume name from before the rename to Vulcan UCF, kept so existing
+      # installations keep their data
       - magma-data:/data
 
   # Local SSO testing only: `docker compose --profile keycloak up -d`
@@ -39,7 +41,7 @@ services:
       - ./deploy/keycloak:/opt/keycloak/data/import:ro
 
   # Local git sync testing only: `docker compose --profile gitea up -d`
-  # Gitea on http://localhost:3000, user magma / magma-password, repository magma/usecases.
+  # Gitea on http://localhost:3000, user vulcan / vulcan-password, repository vulcan/usecases.
   # Settings for the app: see .env.example (GIT_*).
   gitea:
     profiles: ["gitea"]

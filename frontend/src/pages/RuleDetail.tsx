@@ -200,7 +200,7 @@ export default function RuleDetail() {
   // the configuration editor has its own unsaved text; one guard covers both (one router blocker)
   const [configDirty, setConfigDirty] = useState(false);
   useUnsavedGuard(isDirty || configDirty);
-  const backup = useDraftBackup(`magma-draft:l3:${code}`, form, isDirty, rule.data?.updated_at ?? null);
+  const backup = useDraftBackup(`vulcan-draft:l3:${code}`, form, isDirty, rule.data?.updated_at ?? null);
 
   if (rule.error) return <ErrorNote error={rule.error} />;
   if (!rule.data || !form) return <p className="muted">{t("Loading…")}</p>;

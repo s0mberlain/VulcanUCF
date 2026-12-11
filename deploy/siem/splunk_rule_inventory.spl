@@ -1,6 +1,6 @@
-| `comment("Rule inventory for MaGMa UCF: all correlation searches with enabled state and ATT&CK
+| `comment("Rule inventory for Vulcan UCF: all correlation searches with enabled state and ATT&CK
   annotations. Convert to JSON ({id, name, enabled, severity, techniques}) and push with
-  magma_push.py rules splunk rules.json.")`
+  vulcan_push.py rules splunk rules.json.")`
 | rest /servicesNS/-/-/saved/searches splunk_server=local
 | search action.correlationsearch.enabled=1
 | eval id=title, name='action.correlationsearch.label', enabled=if(disabled=0, "true", "false")

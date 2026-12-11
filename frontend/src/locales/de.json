@@ -1039,7 +1039,7 @@
   "Evidence storage": "Speicher für Nachweise",
   "{used} of {limit} used by {n} files.": "{used} von {limit} durch {n} Dateien belegt.",
   "{used} used by {n} files (no limit).": "{used} durch {n} Dateien belegt (keine Grenze).",
-  "Evidence files are stored in the database. The JSON export lists them without content, so back up the database (or use magma db-copy) to keep them. The limit is set with EVIDENCE_MAX_TOTAL_MB.": "Nachweisdateien liegen in der Datenbank. Der JSON-Export führt sie ohne Inhalt auf; sichern Sie daher die Datenbank (oder nutzen Sie magma db-copy), um sie zu behalten. Die Grenze wird mit EVIDENCE_MAX_TOTAL_MB festgelegt.",
+  "Evidence files are stored in the database. The JSON export lists them without content, so back up the database (or use vulcanucf db-copy) to keep them. The limit is set with EVIDENCE_MAX_TOTAL_MB.": "Nachweisdateien liegen in der Datenbank. Der JSON-Export führt sie ohne Inhalt auf; sichern Sie daher die Datenbank (oder nutzen Sie vulcanucf db-copy), um sie zu behalten. Die Grenze wird mit EVIDENCE_MAX_TOTAL_MB festgelegt.",
   "Linked use cases whose rules get none of their log sources": "Verknüpfte Use Cases, deren Regeln keine ihrer Logquellen erhalten",
   "Rules that get only some of their log sources ({n} use cases)": "Regeln, die nur einen Teil ihrer Logquellen erhalten ({n} Use Cases)",
   "completed {time}": "abgeschlossen {time}",

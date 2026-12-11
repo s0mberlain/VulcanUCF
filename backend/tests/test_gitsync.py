@@ -265,11 +265,15 @@ def test_webhook(pull_admin, monkeypatch):
         == 202
     )
     assert a.post("/api/git/webhook", headers={"X-Gitlab-Token": "hook-secret"}).status_code == 202
-    assert len(calls) == 3
+    assert a.post("/api/git/webhook", headers={"X-Vulcan-Token": "hook-secret"}).status_code == 202
+    # the header name from before the rename to Vulcan UCF still works
+    assert a.post("/api/git/webhook", headers={"X-Magma-Token": "hook-secret"}).status_code == 202
+    assert a.post("/api/git/webhook", headers={"X-Vulcan-Token": "wrong"}).status_code == 401
+    assert len(calls) == 5
 
 
 def test_webhook_off_by_default(anon):
-    assert anon.post("/api/git/webhook", headers={"X-Magma-Token": "x"}).status_code == 404
+    assert anon.post("/api/git/webhook", headers={"X-Vulcan-Token": "x"}).status_code == 404
 
 
 def test_forged_trailer_and_people_tags(pull_admin, remote, tmp_path):

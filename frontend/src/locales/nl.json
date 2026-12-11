@@ -1039,7 +1039,7 @@
   "Evidence storage": "Opslag voor bewijsstukken",
   "{used} of {limit} used by {n} files.": "{used} van {limit} gebruikt door {n} bestanden.",
   "{used} used by {n} files (no limit).": "{used} gebruikt door {n} bestanden (geen limiet).",
-  "Evidence files are stored in the database. The JSON export lists them without content, so back up the database (or use magma db-copy) to keep them. The limit is set with EVIDENCE_MAX_TOTAL_MB.": "Bewijsstukken staan in de database. De JSON-export noemt ze zonder inhoud; maak dus een back-up van de database (of gebruik magma db-copy) om ze te bewaren. De limiet stel je in met EVIDENCE_MAX_TOTAL_MB.",
+  "Evidence files are stored in the database. The JSON export lists them without content, so back up the database (or use vulcanucf db-copy) to keep them. The limit is set with EVIDENCE_MAX_TOTAL_MB.": "Bewijsstukken staan in de database. De JSON-export noemt ze zonder inhoud; maak dus een back-up van de database (of gebruik vulcanucf db-copy) om ze te bewaren. De limiet stel je in met EVIDENCE_MAX_TOTAL_MB.",
   "Linked use cases whose rules get none of their log sources": "Gekoppelde use cases waarvan de regels geen van hun logbronnen krijgen",
   "Rules that get only some of their log sources ({n} use cases)": "Regels die maar een deel van hun logbronnen krijgen ({n} use cases)",
   "completed {time}": "afgerond {time}",
