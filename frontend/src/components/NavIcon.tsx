@@ -28,6 +28,7 @@ const PATHS: Record<string, string> = {
   signout: "M10 4H5v16h5M15 8l4 4-4 4M19 12H9",
   search: "M10.5 4a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM20 20l-4.8-4.8",
   sso: "M15 4a5 5 0 100 10 5 5 0 000-10zM11.5 12.5L3 21M6.5 17.5l2.5 2.5M9 15l2 2M15.5 8.5h.01",
+  wiki: "M12 6.5C10.3 5 7.8 4.5 4 4.5v13c3.8 0 6.3.5 8 2 1.7-1.5 4.2-2 8-2v-13c-3.8 0-6.3.5-8 2zM12 6.5v13",
 };
 
 export type NavIconKey = keyof typeof PATHS;

@@ -2416,5 +2416,16 @@
   "Hand round {n} back to the blue team? The outcome is cleared and the blue team records it again. Notes and rule hits stay as a draft.": "Ronde {n} teruggeven aan het blue team? De uitkomst wordt gewist en het blue team legt die opnieuw vast. Notities en regelhits blijven als concept bewaard.",
   "Back to red": "Terug naar red",
   "Back to blue": "Terug naar blue",
-  "Show the previous version": "Vorige versie tonen"
+  "Show the previous version": "Vorige versie tonen",
+  "Knowledge": "Kennis",
+  "Sections": "Onderdelen",
+  "SDC": "SDC",
+  "Rule checker": "Regelcontrole",
+  "Migration": "Migratie",
+  "Automation": "Automatisering",
+  "KQL": "KQL",
+  "SOC knowledge base: convert analytics rules to Defender XDR custom detections, and run them.": "SOC-kennisbank: analytics-regels omzetten naar custom detections in Defender XDR en ze beheren.",
+  "SDC content is in English, like the Microsoft documentation and KQL it is based on.": "De inhoud van SDC is in het Engels, net als de Microsoft-documentatie en KQL waarop die gebaseerd is.",
+  "See what this query needs to become a Defender XDR custom detection": "Bekijken wat deze query nodig heeft om een custom detection in Defender XDR te worden",
+  "Check in SDC": "Controleren in SDC"
 }

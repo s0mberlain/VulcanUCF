@@ -6,7 +6,7 @@ detection engineers, purple team members and the people who report on the SOC.
 - New to the app? Read [Getting started](#1-getting-started) and skim the [concepts](#2-concepts).
 - Looking for one task? Use the [I want to …](#i-want-to-) table.
 - Each chapter after that follows one group of the menu: **Plan**, **Build**, **Verify**,
-  **Measure** and **Settings**.
+  **Measure**, **Knowledge** and **Settings**.
 
 Installation, configuration, operations and the API are in the [README](../README.md). All
 screenshots use generated demo data with made-up names.
@@ -44,11 +44,13 @@ screenshots use generated demo data with made-up names.
    - [Output metrics](#output-metrics)
    - [History & trends](#history--trends)
    - [Reports & exports](#reports--exports)
-7. [Settings](#7-settings)
+7. [Knowledge](#7-knowledge)
+   - [SDC](#sdc)
+8. [Settings](#8-settings)
    - [What is where](#what-is-where)
    - [Import / Export](#import--export)
    - [Single sign-on](#single-sign-on)
-8. [Common questions](#8-common-questions)
+9. [Common questions](#9-common-questions)
 
 ---
 
@@ -66,6 +68,7 @@ works and **measure** the result.
 | **Build** | **Use cases**, **Detection requests**, **Log sources** | Maintain the catalogue, rules and log sources |
 | **Verify** | **Due checks**, **Campaigns**, **Findings** | Prove that rules and log sources still work |
 | **Measure** | **Output metrics**, **History & trends**, **Reports & exports** | Report on the SOC and download data |
+| **Knowledge** | **SDC** | SOC knowledge base: what an analytics rule needs to become a Defender XDR custom detection; migration, automation and KQL notes |
 | *(bottom)* | **Settings** | Set up the app; each role sees only the sections it may open |
 
 A number next to an entry counts what needs work there, for example overdue checks or open
@@ -128,6 +131,8 @@ work is done. The number next to *My work* in the menu counts the items under *F
 | download a report or export | Measure → Reports & exports ([how](#reports--exports)) |
 | import the classic MaGMa Excel workbook | Settings → Import / Export ([how](#excel-workbook)) |
 | change several use cases at once | Build → Use cases → **Select** ([how](#edit-several-use-cases-at-once)) |
+| convert an analytics rule to a custom detection | Knowledge → SDC ([how](#sdc)) |
+| set up automation for a custom detection | Knowledge → SDC → *Automation* |
 | turn on two-factor login | Your name at the bottom of the menu ([how](#your-account-and-language)) |
 
 ### Your account and language
@@ -1036,7 +1041,39 @@ and *All compliance drivers*.
 
 ---
 
-## 7. Settings
+## 7. Knowledge
+
+### SDC
+
+*Knowledge → SDC*, the SOC knowledge base, helps detection engineers move Sentinel analytics rules
+to Defender XDR **custom detections** and run them in the Microsoft Defender portal.
+
+| Tab | What you get |
+|---|---|
+| **Rule checker** | Paste a KQL query, an exported analytics rule (JSON) or an ARM template. Per rule: a status (*Ready to convert*, *Needs changes*, *Blocked*), how it will run, what to change, the response actions its columns allow, the automation to rebuild and the steps before go-live. **Copy report** gives Markdown for a ticket |
+| **Migration** | Migration steps, what to change in each rule, schedules and lookbacks, and what behaves differently afterwards |
+| **Automation** | Native response actions and the columns they need, recipes (native actions, Logic App per rule, email, playbook per alert), things to know, leftover classic automation |
+| **KQL** | Query rules, rewrite snippets, monitoring queries and worked examples |
+
+#### Check a rule
+
+1. Open *Knowledge → SDC*. Or, on a rule page, click **Check in SDC** next to
+   *Configuration (JSON)*: it appears when the configuration holds a `query`.
+2. Paste the query or rule. Optionally tick what should happen when it fires (contain, email,
+   Logic App …) to get the automation to build.
+3. Click **Check** (or Ctrl+Enter). **Explain** opens the section behind a finding; *S2* and
+   similar open the Microsoft page.
+
+Good to know:
+
+- It runs in your browser and reads the query without running it. Nothing is sent to the server;
+  only the ticked options are remembered. Test every rule in Advanced Hunting.
+- The content is in English and *status as of 3 Dec 2026*; menu, title and tabs follow your language.
+- Every role sees the page, except red team accounts.
+
+---
+
+## 8. Settings
 
 ### What is where
 
@@ -1126,7 +1163,7 @@ the README.
 
 ---
 
-## 8. Common questions
+## 9. Common questions
 
 **Why does my rule not count towards the SOC score?**
 Only rules in *Operational* or *Maintenance* with effectiveness, implementation and coverage set
