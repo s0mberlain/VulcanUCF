@@ -269,7 +269,7 @@ function EvidenceStorageCard() {
             </div>
           )}
           <p className="small muted" style={{ margin: 0 }}>
-            {t("Evidence files are stored in the database. The JSON export lists them without content, so back up the database (or use magma db-copy) to keep them. The limit is set with EVIDENCE_MAX_TOTAL_MB.")}
+            {t("Evidence files are stored in the database. The JSON export lists them without content, so back up the database (or use vulcanucf db-copy) to keep them. The limit is set with EVIDENCE_MAX_TOTAL_MB.")}
           </p>
         </>
       )}

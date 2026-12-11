@@ -40,10 +40,11 @@ measure the result.
 |---|---|---|
 | **Home**, **My work** | Key figures and a *Needs attention* list; one list of everything open (checks, tasks, detection requests, findings) for you or the team | [Getting started](docs/user-guide.md#1-getting-started) |
 | **Plan** | **Threat modelling**: STRIDE interviews with business owners per system and component, risk grid, use case board, detection requests, PDF and owner sign-off. **Priorities**: rules sorted by gap to target × risk × driver boost. **ATT&CK coverage**: heatmap, use case suggestions from your log sources' data components, coverage gaps, Navigator layer | [Plan](docs/user-guide.md#3-plan) |
-| **Build** | **Use cases**: the L1 / L2 / L3 catalogue with effectiveness, implementation and coverage per rule, lifecycle with definition of done, JSON rule configuration with git-like history, bulk edit, tasks. **Detection requests** from interviews. **Log sources** with owners, ATT&CK data components and DeTT&CT import | [Build](docs/user-guide.md#4-build) |
-| **Verify** | **Due checks** for rules and log sources. **Campaigns**: purple team tests in rounds with red and blue team, quick tests, a test library and limited red team accounts. **Findings**: attacks that were only logged or missed | [Verify](docs/user-guide.md#5-verify) |
+| **Build** | **Use cases**: the L1 / L2 / L3 catalogue with an L1 detail page, effectiveness, implementation and coverage per rule, lifecycle with definition of done, JSON rule configuration with git-like history, bulk edit, tasks. **Detection requests** from interviews. **Log sources** with owners, ATT&CK data components and DeTT&CT import | [Build](docs/user-guide.md#4-build) |
+| **Verify** | **Due checks** for rules and log sources. **Campaigns**: purple team tests in rounds with red and blue team, editable and deletable while open, rounds handed back to red or blue, tags with filters, quick tests, a test library and limited red team accounts. **Findings**: attacks that were only logged or missed | [Verify](docs/user-guide.md#5-verify) |
 | **Measure** | **Output metrics**: alerts, incidents and false positives per rule and month, from CSV, Microsoft Sentinel / Defender XDR incident exports or a SIEM push. **History & trends** from snapshots. **Reports & exports**: PDF management report, classic MaGMa Excel, JSON, Navigator layer | [Measure](docs/user-guide.md#6-measure) |
-| **Settings** | Business and compliance drivers, STRIDE mapping, reference lists, Excel and DeTT&CT import, SIEM API tokens and rule inventory, two-way git sync, users, single sign-on (OIDC, Entra ID), audit log | [Settings](docs/user-guide.md#7-settings) |
+| **Knowledge** | **SDC**, the SOC knowledge base: paste KQL, an exported Sentinel analytics rule or an ARM template and see what it needs to become a Defender XDR custom detection, its response actions and the automation to rebuild. Tabs on migration, automation and KQL | [Knowledge](docs/user-guide.md#7-knowledge) |
+| **Settings** | Business and compliance drivers, STRIDE mapping, reference lists, Excel and DeTT&CT import, SIEM API tokens and rule inventory, two-way git sync, users, single sign-on (OIDC, Entra ID), audit log | [Settings](docs/user-guide.md#8-settings) |
 
 ## Screenshots
 
@@ -67,16 +68,17 @@ docker compose up -d --build
 
 Open http://localhost:8080 and sign in as `admin`. Either set `ADMIN_PASSWORD` in `.env` before the
 first start, or read the generated password from the log:
-`docker compose logs magma | grep "generated password"`.
+`docker compose logs vulcanucf | grep "generated password"`.
 
 On first start the database is created, migrated and filled with the default MaGMa catalogue
 (12 L1 + Weaponization (not applicable), 62 L2, 169 L3, reference lists, business drivers). Data is
-stored in the `magma-data` volume (`/data` in the container).
+stored in the `magma-data` volume (`/data` in the container; the name is from before the rename
+to Vulcan UCF and stays so existing installations keep their data).
 
 To look around with sample content, add `DEMO_DATA=true` to `.env` before the first start (see
 [Demo data](#demo-data)).
 
-Release images are built for version tags and published as `ghcr.io/s0mberlain/magmagui`. To
+Release images are built for version tags and published as `ghcr.io/s0mberlain/vulcanucf`. To
 build from a checkout with the version shown in the app, use `scripts/build.sh up -d` instead of
 `docker compose up -d --build` (see [Versions and updates](#versions-and-updates)).
 
@@ -90,7 +92,7 @@ important ones:
 |---|---|---|
 | `SECRET_KEY` | – (required) | At least 32 characters. Encrypts TOTP secrets and the SSO client secret, signs the SSO state cookie |
 | `BASE_URL` | `http://localhost:8080` | Public URL (SSO redirect, webhook, HSTS with `https://`) |
-| `MAGMA_PORT` | `8080` | Host port for Docker Compose |
+| `VULCAN_PORT` | `8080` | Host port for Docker Compose (`MAGMA_PORT` still works) |
 | `DATABASE_URL` | `sqlite:////data/magma.db` | SQLite file or `postgresql+psycopg://…` |
 | `ADMIN_USER` / `ADMIN_PASSWORD` | `admin` / generated | First admin, created only when no users exist |
 | `LOCAL_LOGIN_ENABLED` | `true` | Turn off local passwords when SSO is used |
@@ -142,11 +144,11 @@ Admins set up SSO in the app under *Settings → Single sign-on*, in four steps:
    the role they give, without creating an account (it also works before SSO is turned on).
    Then tick *Show "Sign in with …" on the sign-in page* and save.
 
-The client secret is stored encrypted with `SECRET_KEY` and never shown again; `magma
+The client secret is stored encrypted with `SECRET_KEY` and never shown again; `vulcanucf
 rotate-secret` re-encrypts it together with the TOTP seeds. Users are created on first login and
 their role follows the IdP on every login. Local login keeps working unless
 `LOCAL_LOGIN_ENABLED=false`, so an admin can always get in. Refused sign-ins are logged with the
-reason by `magma.oidc` (`docker compose logs magma`); settings changes and test sign-ins are in
+reason by `vulcan.oidc` (`docker compose logs vulcanucf`); settings changes and test sign-ins are in
 the audit log.
 
 **Set up in the environment instead.** When `OIDC_ISSUER` is set, the `OIDC_*` variables apply
@@ -205,7 +207,7 @@ OIDC_ROLE_MAP=Vulcan.Admin=admin,Vulcan.Analyst=analyst,Vulcan.Auditor=auditor
 Local accounts can turn on a TOTP second factor under *Account* (click your name in the
 sidebar): scan the QR code with any authenticator app, confirm a code, and save the eight
 one-time recovery codes. The secret is stored encrypted with `SECRET_KEY`. To change that key,
-set the new one and run `magma rotate-secret --old <previous key>` once, otherwise existing
+set the new one and run `vulcanucf rotate-secret --old <previous key>` once, otherwise existing
 second factors stop working (an admin can also reset them under *Settings → Users*). SSO accounts use the
 second factor of the identity provider.
 
@@ -215,10 +217,10 @@ second factor of the identity provider.
 later has no effect. To set a new password (it also unlocks the account and signs it out):
 
 ```bash
-docker compose exec magma magma reset-password                # asks for the new password
-docker compose exec magma magma reset-password --from-env     # takes ADMIN_PASSWORD from .env
-docker compose exec magma magma reset-password alice --disable-totp   # lost authenticator too
-docker compose exec magma magma reset-password alice --enable         # also re-enable a disabled account
+docker compose exec vulcanucf vulcanucf reset-password                # asks for the new password
+docker compose exec vulcanucf vulcanucf reset-password --from-env     # takes ADMIN_PASSWORD from .env
+docker compose exec vulcanucf vulcanucf reset-password alice --disable-totp   # lost authenticator too
+docker compose exec vulcanucf vulcanucf reset-password alice --enable         # also re-enable a disabled account
 ```
 
 A disabled account stays disabled unless you pass `--enable`.
@@ -255,7 +257,7 @@ by the `.json` file at the rule's next export). Tags become `<code>/<tag>`, e.g.
 `AO-CRE-01/verified-2026-11-13`. Sync runs in the background after each commit
 (`GIT_AUTO_SYNC`) and at startup; admins see the state and can sync by hand under
 *Settings → Import / Export*. To try it locally: `docker compose --profile gitea up -d` starts Gitea on port
-3000 with user magma / magma-password and an empty repository `magma/usecases`; use the Gitea
+3000 with user vulcan / vulcan-password and an empty repository `vulcan/usecases`; use the Gitea
 values from `.env.example`.
 
 **Two-way sync** (`GIT_PULL=true`, off by default): commits that people push to the branch and
@@ -263,7 +265,8 @@ that change one of these files are read back into the app as new config commits,
 author, date and message and a *from git* badge in the history. The app checks the repository
 every `GIT_PULL_INTERVAL_MINUTES` (5) and at every sync; set `GIT_WEBHOOK_SECRET` and add a push
 webhook to `<BASE_URL>/api/git/webhook` to pick changes up at once (GitHub and Gitea/Forgejo
-signatures, GitLab token header, or `X-Magma-Token: <secret>`). Rules:
+signatures, GitLab token header, or `X-Vulcan-Token: <secret>`; the older `X-Magma-Token` still
+works). Rules:
 
 - Only valid JSON in a `.json` file of an existing rule is taken over; deleting the file clears
   the config.
@@ -310,12 +313,12 @@ Or point `DATABASE_URL` at your own server (`postgresql+psycopg://user:pw@host:5
   gets a 409 and reloads.
 
 **Moving from SQLite to PostgreSQL.** Start the Postgres stack once so the database exists, stop
-the app (`docker compose … stop magma`), then copy everything (users, history, configs,
+the app (`docker compose … stop vulcanucf`), then copy everything (users, history, configs,
 snapshots …) from the old volume:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.postgres.yml run --rm magma \
-  magma db-copy --source sqlite:////data/magma.db \
+docker compose -f docker-compose.yml -f docker-compose.postgres.yml run --rm vulcanucf \
+  vulcanucf db-copy --source sqlite:////data/magma.db \
   --target "postgresql+psycopg://magma:$POSTGRES_PASSWORD@postgres:5432/magma" --replace
 ```
 
@@ -325,21 +328,22 @@ Ids are kept and the sequences are moved past them. An empty or mistyped source 
 
 ### Command line
 
-The container has a `magma` command (`docker compose exec magma magma <command>`):
+The container has a `vulcanucf` command (`docker compose exec vulcanucf vulcanucf <command>`). The
+old name `magma` still works.
 
 | Command | Does |
 |---|---|
-| `magma migrate` | apply database migrations and seed an empty database (also runs on every start) |
-| `magma demo-data --seed 42` | replace the data with generated demo data |
-| `magma db-copy --target <url> [--source <url>] [--replace]` | copy all data to another database |
-| `magma reset-password [user] [--from-env] [--disable-totp] [--enable]` | set a new password for a local account and unlock it |
-| `magma rotate-secret --old <key>` | re-encrypt stored TOTP secrets with the current `SECRET_KEY` |
+| `vulcanucf migrate` | apply database migrations and seed an empty database (also runs on every start) |
+| `vulcanucf demo-data --seed 42` | replace the data with generated demo data |
+| `vulcanucf db-copy --target <url> [--source <url>] [--replace]` | copy all data to another database |
+| `vulcanucf reset-password [user] [--from-env] [--disable-totp] [--enable]` | set a new password for a local account and unlock it |
+| `vulcanucf rotate-secret --old <key>` | re-encrypt stored TOTP secrets with the current `SECRET_KEY` |
 
 ### Demo data
 
 Generated, reproducible sample data (random but fixed per seed, with made-up names) fills metrics,
 checks, drivers, twelve monthly snapshots, a matching change log and output metrics. Start with
-`DEMO_DATA=true`, or run `magma demo-data --seed 42` (or `python -m app.demo --seed 42` in
+`DEMO_DATA=true`, or run `vulcanucf demo-data --seed 42` (or `python -m app.demo --seed 42` in
 `backend/`). With `ALLOW_DEMO_DATA=true` (or `DEMO_DATA=true`) admins can also load it under
 *Settings → Import / Export*. Loading deletes the check, lifecycle and configuration history, so
 leave both off in production.
@@ -373,7 +377,7 @@ the server has no internet access; when the check fails, admins see that it coul
 
 Where the version comes from:
 
-- **Release images** (`ghcr.io/s0mberlain/magmagui`): CI writes the version, commit and build time
+- **Release images** (`ghcr.io/s0mberlain/vulcanucf`): CI writes the version, commit and build time
   into the image.
 - **Built from a checkout**: `scripts/build.sh` (= `docker compose build`) or
   `scripts/build.sh up -d` passes `git describe` to the build. A plain `docker compose build`
@@ -397,6 +401,26 @@ The database is migrated on start. Read the release notes and the upgrade notes 
 
 ### Upgrade notes
 
+- **Rename to Vulcan UCF (December 2026).** The app was called MaGMa UCF / MagmaGUI before. What changes
+  for an existing installation:
+  - **Image**: release images are now published as `ghcr.io/s0mberlain/vulcanucf`. The old
+    `ghcr.io/s0mberlain/magmagui` gets no more updates. If you use your own compose file, change
+    its `image:` line.
+  - **Compose service**: the service and container in `docker-compose.yml` are now called
+    `vulcanucf` (was `magma`). Take the new compose file and start it with
+    `docker compose pull && docker compose up -d --remove-orphans`; without `--remove-orphans`
+    the old `magma` container keeps running and holds port 8080. Commands are now
+    `docker compose exec vulcanucf vulcanucf …`.
+  - **Kept so nothing breaks**: the data volumes `magma-data` and `magma-pg`, the SQLite file
+    `/data/magma.db`, the bundled PostgreSQL database and user `magma`, the session cookie (nobody
+    is signed out), the `Magma-Commit` trailer in the git repository and the key derivation for
+    stored TOTP and SSO secrets. The `magma` command, `MAGMA_PORT`, the `X-Magma-Token` webhook
+    header and `deploy/siem/magma_push.py` with `MAGMA_URL`/`MAGMA_TOKEN` still work next to the
+    new names.
+  - **Changed defaults**: new git commits of the app are made as *Vulcan UCF* with the address
+    `vulcan@<GIT_AUTHOR_EMAIL_DOMAIN>`, which now defaults to `vulcan.local` (set
+    `GIT_AUTHOR_EMAIL_DOMAIN=magma.local` to keep the old addresses). Downloads are named
+    `vulcan-ucf-…`, and the JSON export says `"format": "vulcan-ucf-export"`.
 - **Menu (December 2026).** The menu was regrouped into Plan, Build, Verify and Measure, with one
   Settings page. Old addresses such as `/drivers`, `/verification` or `/admin/users` redirect to
   the new place, so bookmarks keep working.
@@ -410,7 +434,7 @@ The database is migrated on start. Read the release notes and the upgrade notes 
 ### Backup
 
 Back up the database: the SQLite file in the `magma-data` volume (`/data/magma.db`), or your
-PostgreSQL database with the usual tools. `magma db-copy` also copies everything into another
+PostgreSQL database with the usual tools. `vulcanucf db-copy` also copies everything into another
 database. Interview evidence is stored in the database, so it is only in a database backup, not in
 the JSON export.
 
@@ -482,7 +506,7 @@ For local development without a strong key, start the backend with
 cd backend
 pytest && ruff check . && ruff format --check .
 # the same tests on PostgreSQL (the database is emptied before each test):
-TEST_DATABASE_URL=postgresql+psycopg://user:pw@localhost/magma_test pytest
+TEST_DATABASE_URL=postgresql+psycopg://user:pw@localhost/vulcan_test pytest
 
 cd frontend
 npm run typecheck

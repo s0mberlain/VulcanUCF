@@ -168,7 +168,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.exception_handler(IntegrityError)
     async def _conflict(_: Request, exc: IntegrityError) -> JSONResponse:
         # e.g. two users saving the same thing at the same moment: a clean 409, not a 500
-        logging.getLogger("magma.db").info("Integrity error: %s", str(exc.orig)[:300])
+        logging.getLogger("vulcan.db").info("Integrity error: %s", str(exc.orig)[:300])
         sqlstate = getattr(exc.orig, "sqlstate", None)
         unique = sqlstate == "23505" or "UNIQUE constraint" in str(exc.orig)
         if not unique:  # NOT NULL, foreign key ...: the request itself was wrong

@@ -325,12 +325,12 @@ function Tokens() {
 }
 
 const EXAMPLE_RULES = `curl -X PUT ${BASE}/api/integrations/siem/splunk/rules \\
-  -H "Authorization: Bearer $MAGMA_TOKEN" -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer $VULCAN_TOKEN" -H "Content-Type: application/json" \\
   -d '{"rules": [{"id": "Credential Dumping - LSASS", "name": "LSASS access",
                   "enabled": true, "severity": "high", "techniques": ["T1003.001"]}]}'`;
 
 const EXAMPLE_ALERTS = `curl -X POST "${BASE}/api/integrations/siem/splunk/alerts" \\
-  -H "Authorization: Bearer $MAGMA_TOKEN" -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer $VULCAN_TOKEN" -H "Content-Type: application/json" \\
   -d '{"mode": "replace", "batch_id": "2026-10-monthly", "items": [{"rule": "Credential Dumping - LSASS",
        "period": "2026-10", "alerts": 42, "incidents": 3, "false_positives": 30}]}'`;
 

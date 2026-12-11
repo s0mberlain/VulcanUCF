@@ -34,18 +34,18 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_USER: magma
-          POSTGRES_PASSWORD: magma
-          POSTGRES_DB: magma_test
+          POSTGRES_USER: vulcan
+          POSTGRES_PASSWORD: vulcan
+          POSTGRES_DB: vulcan_test
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U magma" --health-interval 5s --health-timeout 3s
+          --health-cmd "pg_isready -U vulcan -d vulcan_test" --health-interval 5s --health-timeout 3s
           --health-retries 20
     defaults:
       run:
         working-directory: backend
     env:
-      TEST_DATABASE_URL: postgresql+psycopg://magma:magma@localhost:5432/magma_test
+      TEST_DATABASE_URL: postgresql+psycopg://vulcan:vulcan@localhost:5432/vulcan_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -70,6 +70,7 @@ jobs:
       # known vulnerabilities in what ships to the browser (#43)
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run i18n:check
+      - run: npm run socwiki:check
       - run: npm run build
 
   image:
@@ -100,7 +101,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository_owner }}/magmagui
+          images: ghcr.io/${{ github.repository_owner }}/vulcanucf
           # 1.2.0 from v1.2.0 or V1.2.0; latest only for full releases, not for v1.3.0-rc1
           tags: |
             type=match,pattern=[vV](\d+\.\d+\.\d+.*),group=1
@@ -120,16 +121,16 @@ jobs:
       - name: Smoke test
         if: env.RELEASE != 'true'
         run: |
-          docker build -t magma:ci .
-          docker run -d --name magma -p 8080:8080 \
-            -e SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')" magma:ci
+          docker build -t vulcanucf:ci .
+          docker run -d --name vulcanucf -p 8080:8080 \
+            -e SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')" vulcanucf:ci
           for i in $(seq 1 30); do curl -fs http://localhost:8080/api/health && break; sleep 1; done
           curl -fs http://localhost:8080/ | grep -q '<div id="root">'
           curl -fsI http://localhost:8080/ | grep -qi '^content-security-policy:'
           # the exact version is for signed-in users only
           test "$(curl -fs http://localhost:8080/api/version)" = '{"name":"Vulcan UCF"}'
           # without a SECRET_KEY the container must refuse to start
-          timeout 60 docker run --rm magma:ci 2>&1 | grep -q "SECRET_KEY is not set"
+          timeout 60 docker run --rm vulcanucf:ci 2>&1 | grep -q "SECRET_KEY is not set"
 
   # A GitHub Release for each version tag, with notes generated from the merged pull requests.
   # Running installations compare themselves with the newest release (backend/app/updates.py).

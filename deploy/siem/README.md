@@ -17,8 +17,9 @@ using the L3 code (e.g. `AO-CRE-01`) as the SIEM rule id.
 
 Files here:
 
-- `magma_push.py`: small client without dependencies. Reads a CSV (alert counts) or JSON
+- `vulcan_push.py`: small client without dependencies. Reads a CSV (alert counts) or JSON
   (inventory) and pushes it. Run it from cron, a Splunk alert action or an Azure Automation job.
+  `magma_push.py` with `MAGMA_URL` / `MAGMA_TOKEN` (the names before the rename) still works.
 - `splunk_monthly_counts.spl`: monthly counts per correlation search from Enterprise Security
   notables, with false positives from the notable disposition.
 - `splunk_rule_inventory.spl`: the list of correlation searches with enabled state and ATT&CK
@@ -27,10 +28,10 @@ Files here:
   `SecurityIncident` (false positives from the incident classification).
 
 ```bash
-export MAGMA_URL=https://magma.example.com MAGMA_TOKEN=mgm_...
+export VULCAN_URL=https://vulcan.example.com VULCAN_TOKEN=mgm_...
 # alert counts (columns: rule, period, alerts, incidents, false_positives[, false_negatives])
-python3 magma_push.py alerts splunk counts.csv
-python3 magma_push.py alerts sentinel counts.csv --mode add --batch-id "$(date +%F)" --dry-run
+python3 vulcan_push.py alerts splunk counts.csv
+python3 vulcan_push.py alerts sentinel counts.csv --mode add --batch-id "$(date +%F)" --dry-run
 # rule inventory (JSON list of {"id", "name", "enabled", "severity", "techniques"})
-python3 magma_push.py rules splunk rules.json
+python3 vulcan_push.py rules splunk rules.json
 ```

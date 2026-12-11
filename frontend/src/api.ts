@@ -1471,6 +1471,16 @@ function detailMessage(data: unknown): string | null {
   return null;
 }
 
+/** Query string; a list value repeats the key (?tag=a&tag=b), empty values are left out. */
+function query(f: Record<string, string | boolean | string[] | undefined>): string {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(f)) {
+    if (Array.isArray(v)) v.forEach((x) => q.append(k, x));
+    else if (v !== undefined && v !== "" && v !== false) q.append(k, String(v));
+  }
+  return q.toString();
+}
+
 export const api = {
   login: (username: string, password: string, otp?: string) =>
     request<User>("POST", "/api/auth/login", { username, password, ...(otp ? { otp } : {}) }),
@@ -1823,7 +1833,7 @@ export const api = {
   resetStrideMapping: () => request<StrideMapping>("POST", "/api/stride-mapping/reset"),
 
   // tests and campaigns (PROJ-3)
-  campaigns: () => request<CampaignRow[]>("GET", "/api/campaigns"),
+  campaigns: (tags: string[] = []) => request<CampaignRow[]>("GET", `/api/campaigns?${query({ tag: tags })}`),
   campaign: (id: number) => request<CampaignDetail>("GET", `/api/campaigns/${id}`),
   createCampaign: (b: CampaignInput) => request<CampaignRow>("POST", "/api/campaigns", b),
   updateCampaign: (id: number, b: CampaignInput) => request<CampaignRow>("PUT", `/api/campaigns/${id}`, b),
@@ -1844,6 +1854,8 @@ export const api = {
   openRound: (id: number) => request<TestDetail>("POST", `/api/tests/${id}/rounds`),
   closeTest: (id: number) => request<TestDetail>("POST", `/api/tests/${id}/close`),
   reopenTest: (id: number) => request<TestDetail>("POST", `/api/tests/${id}/reopen`),
+  /** issue #115: hand the latest round back to the red or the blue team */
+  roundBack: (id: number, n: number, side: "red" | "blue") => request<TestDetail>("POST", `/api/tests/${id}/rounds/${n}/back`, { side }),
   deleteRound: (id: number, n: number) => request<TestDetail>("DELETE", `/api/tests/${id}/rounds/${n}`),
   recordRoundRed: (id: number, n: number, b: RoundRedInput) =>
     request<TestDetail>("PUT", `/api/tests/${id}/rounds/${n}/red`, b),
@@ -1854,20 +1866,17 @@ export const api = {
   removeComment: (id: number, eid: number) => request<TestDetail>("DELETE", `/api/tests/${id}/comments/${eid}`),
   setCollaboration: (cid: number, collaboration: Collaboration) =>
     request<{ collaboration: Collaboration }>("POST", `/api/campaigns/${cid}/collaboration`, { collaboration }),
-  saveToLibrary: (id: number) => request<TestTemplate>("POST", `/api/tests/${id}/library`),
-  quickTests: (f: { outcome?: TestOutcome; technique?: string; open_gaps?: boolean } = {}) =>
-    request<TestCaseOut[]>(
-      "GET",
-      `/api/quick-tests?${new URLSearchParams(
-        Object.entries(f).filter(([, v]) => v !== undefined && v !== "" && v !== false) as [string, string][],
-      )}`,
-    ),
+  saveToLibrary: (id: number, tags?: string[]) =>
+    request<TestTemplate>("POST", `/api/tests/${id}/library`, tags ? { tags } : undefined),
+  /** issue #114: tags of a test, open to the red and blue team even when the test is closed */
+  setTestTags: (id: number, tags: string[]) => request<TestCaseOut>("PUT", `/api/tests/${id}/tags`, { tags }),
+  /** every tag in use, for suggestions */
+  testTags: () => request<string[]>("GET", "/api/test-tags"),
+  quickTests: (f: { outcome?: TestOutcome; technique?: string; open_gaps?: boolean; tag?: string[] } = {}) =>
+    request<TestCaseOut[]>("GET", `/api/quick-tests?${query(f)}`),
   createQuickTest: (b: QuickTestInput) => request<TestCaseOut>("POST", "/api/quick-tests", b),
-  library: (f: { technique?: string; q?: string } = {}) =>
-    request<TestTemplate[]>(
-      "GET",
-      `/api/library?${new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][])}`,
-    ),
+  library: (f: { technique?: string; q?: string; tag?: string[] } = {}) =>
+    request<TestTemplate[]>("GET", `/api/library?${query(f)}`),
   createTemplate: (b: Omit<TestTemplate, "id" | "uses" | "created_by" | "created_at" | "updated_at" | "technique_name">) =>
     request<TestTemplate>("POST", "/api/library", b),
   updateTemplate: (
@@ -1951,6 +1960,10 @@ export interface TestCaseOut {
   expected_detection: string;
   created_by: string;
   created_by_red_team: boolean;
+  /** issue #114 */
+  tags: string[];
+  /** may change the tags (everyone but auditors, also when closed) */
+  can_tag: boolean;
   links: TestLink[];
   needs_rules: boolean;
   status: RoundState;
@@ -1977,6 +1990,8 @@ export interface TestCaseOut {
   can_record_red: boolean;
   can_record_blue: boolean;
   can_delete: boolean;
+  /** #113: why an admin or analyst can't delete the test (empty for other roles) */
+  delete_blocked: "closed_campaign" | "closed_test" | "has_result" | null;
   /** PROJ-8: closed on its own or with its campaign */
   closed: boolean;
   /** who closed the test and when; empty when only the campaign is closed */
@@ -2048,6 +2063,9 @@ export interface TestDetail extends TestCaseOut {
   /** PROJ-8: red and blue are done and this account may close / reopen the test */
   can_close: boolean;
   can_reopen: boolean;
+  /** issue #115: admins and analysts may hand the latest round back */
+  can_back_to_red: boolean;
+  can_back_to_blue: boolean;
 }
 
 export interface RoundRedInput {
@@ -2083,6 +2101,8 @@ export interface TestInput {
   template_id?: number | null;
   links: { l3_code: string; scopes: string[] }[];
   expected_version?: number | null;
+  /** left out: unchanged */
+  tags?: string[];
 }
 
 export interface QuickTestInput extends TestInput {
@@ -2104,6 +2124,7 @@ export interface TestTemplate {
   tools: string;
   prerequisites: string;
   expected_detection: string;
+  tags: string[];
   uses: number;
   created_by: string;
   created_at: string;
@@ -2136,6 +2157,7 @@ export interface CampaignRow {
   turns: { red: number; blue: number; ready: number };
   updated_at: string | null;
   follow_up_of: { id: number; name: string } | null;
+  tags: string[];
 }
 
 export interface CampaignDetail extends CampaignRow {
@@ -2153,6 +2175,8 @@ export interface CampaignInput {
   planned_start: string;
   planned_end: string;
   account_ids: number[];
+  /** left out: unchanged */
+  tags?: string[];
 }
 
 export interface ProposalRuleInfo {

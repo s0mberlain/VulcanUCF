@@ -825,7 +825,7 @@ class Interview(Base):
 class InterviewAttachment(Base):
     """An evidence file uploaded to an interview (issue #34): PDF, image, diagram or threat model.
 
-    The file is kept in the database (so backups and `magma db-copy` take it along). `data` is
+    The file is kept in the database (so backups and `vulcanucf db-copy` take it along). `data` is
     deferred: lists of attachments do not load the file contents.
     """
 
@@ -984,6 +984,8 @@ class TestTemplate(Base):
     tools: Mapped[str] = mapped_column(String(500), default="")
     prerequisites: Mapped[str] = mapped_column(Text, default="")
     expected_detection: Mapped[str] = mapped_column(Text, default="")
+    # issue #114: free labels, see app/tags.py
+    tags: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
     uses: Mapped[int] = mapped_column(Integer, default=0)
     created_by: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -1011,6 +1013,8 @@ class Campaign(Base):
     follow_up_of_id: Mapped[int | None] = mapped_column(
         ForeignKey("campaigns.id", ondelete="SET NULL"), index=True
     )
+    # issue #114: free labels, see app/tags.py
+    tags: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
     created_by: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
@@ -1043,6 +1047,8 @@ class TestCase(Base):
     prerequisites: Mapped[str] = mapped_column(Text, default="")
     expected_detection: Mapped[str] = mapped_column(Text, default="")
     template_id: Mapped[int | None] = mapped_column(Integer)
+    # issue #114: free labels, see app/tags.py
+    tags: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
     created_by: Mapped[str] = mapped_column(String(64))
     created_by_red_team: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

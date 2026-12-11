@@ -81,7 +81,7 @@ class FakeIdp:
             now = int(time.time())
             claims = {
                 "iss": self.issuer,
-                "aud": "magma",
+                "aud": "vulcan",
                 "iat": now,
                 "exp": now + 300,
                 "nonce": self.nonce,
@@ -113,7 +113,7 @@ def make_client(tmp_path, issuer, role_map, **kw):
         static_dir=tmp_path / "static",
         admin_password="admin-password-123",
         oidc_issuer=issuer,
-        oidc_client_id="magma",
+        oidc_client_id="vulcan",
         oidc_client_secret="s3cret",
         oidc_role_map=role_map,
         **kw,
@@ -221,7 +221,7 @@ def test_entra_graph_lookup_in_batches(monkeypatch):
     ids = [f"00000000-0000-4000-8000-{n:012d}" for n in range(25)]
     idp.member_of = {ids[22]}
     role_map = ",".join(f"{g}=auditor" for g in ids)
-    s = Settings(oidc_issuer=ENTRA, oidc_client_id="magma", oidc_role_map=role_map)
+    s = Settings(oidc_issuer=ENTRA, oidc_client_id="vulcan", oidc_role_map=role_map)
     assert oidc._entra_groups(sso.from_env(s), "at") == [ids[22]]
     assert [len(r["ids"]) for r in idp.graph_requests] == [20, 5]
     # group names cannot be looked up in Graph: nothing is sent
@@ -245,7 +245,7 @@ def test_entra_multi_tenant_issuer_is_refused(tmp_path, monkeypatch, caplog):
     template = "https://login.microsoftonline.com/{tenantid}/v2.0"
     idp = use_idp(monkeypatch, FakeIdp(common, meta_issuer=template))
     with make_client(tmp_path, common, f"{ADMINS}=admin") as c:
-        with caplog.at_level("INFO", logger="magma.oidc"):
+        with caplog.at_level("INFO", logger="vulcan.oidc"):
             r = sign_in(c, idp, {"iss": ENTRA, "sub": "e-3", "groups": [ADMINS]})
         assert r.headers["location"].endswith("sso_error=invalid_token")
         assert c.get("/api/auth/me").status_code == 401

@@ -6,7 +6,7 @@ detection engineers, purple team members and the people who report on the SOC.
 - New to the app? Read [Getting started](#1-getting-started) and skim the [concepts](#2-concepts).
 - Looking for one task? Use the [I want to …](#i-want-to-) table.
 - Each chapter after that follows one group of the menu: **Plan**, **Build**, **Verify**,
-  **Measure** and **Settings**.
+  **Measure**, **Knowledge** and **Settings**.
 
 Installation, configuration, operations and the API are in the [README](../README.md). All
 screenshots use generated demo data with made-up names.
@@ -44,11 +44,13 @@ screenshots use generated demo data with made-up names.
    - [Output metrics](#output-metrics)
    - [History & trends](#history--trends)
    - [Reports & exports](#reports--exports)
-7. [Settings](#7-settings)
+7. [Knowledge](#7-knowledge)
+   - [SDC](#sdc)
+8. [Settings](#8-settings)
    - [What is where](#what-is-where)
    - [Import / Export](#import--export)
    - [Single sign-on](#single-sign-on)
-8. [Common questions](#8-common-questions)
+9. [Common questions](#9-common-questions)
 
 ---
 
@@ -66,6 +68,7 @@ works and **measure** the result.
 | **Build** | **Use cases**, **Detection requests**, **Log sources** | Maintain the catalogue, rules and log sources |
 | **Verify** | **Due checks**, **Campaigns**, **Findings** | Prove that rules and log sources still work |
 | **Measure** | **Output metrics**, **History & trends**, **Reports & exports** | Report on the SOC and download data |
+| **Knowledge** | **SDC** | SOC knowledge base: what an analytics rule needs to become a Defender XDR custom detection; migration, automation and KQL notes |
 | *(bottom)* | **Settings** | Set up the app; each role sees only the sections it may open |
 
 A number next to an entry counts what needs work there, for example overdue checks or open
@@ -122,12 +125,18 @@ work is done. The number next to *My work* in the menu counts the items under *F
 | see which ATT&CK techniques we cover | Plan → ATT&CK coverage ([how](#attck-coverage)) |
 | plan a purple team exercise | Verify → Campaigns → **New campaign** ([how](#plan-a-campaign)) |
 | test one rule quickly | Rule page → *Tests* → **Quick test** ([how](#quick-tests)) |
+| fix or correct a test that already ran | Test page → **Edit test**, **Back to red** or **Back to blue** ([how](#edit-a-test-and-hand-a-round-back)) |
+| remove a test from a campaign | Test → **Delete test** ([how](#delete-a-test)) |
+| label and filter tests and campaigns | **Tags** in the dialogs and the tag filter ([how](#tags)) |
+| see an L1 use case with its L2 use cases | Build → Use cases → click the L1 name ([how](#l1-use-case-details)) |
 | open a rule by its ID | **Go to rule** in the menu, or Ctrl K (⌘K on a Mac) on any page |
 | see which attacks were missed | Verify → Findings ([how](#findings)) |
 | import alert and incident numbers | Measure → Output metrics → **Import incidents or figures** ([how](#fill-the-output-metrics)) |
 | download a report or export | Measure → Reports & exports ([how](#reports--exports)) |
 | import the classic MaGMa Excel workbook | Settings → Import / Export ([how](#excel-workbook)) |
 | change several use cases at once | Build → Use cases → **Select** ([how](#edit-several-use-cases-at-once)) |
+| convert an analytics rule to a custom detection | Knowledge → SDC ([how](#sdc)) |
+| set up automation for a custom detection | Knowledge → SDC → *Automation* |
 | turn on two-factor login | Your name at the bottom of the menu ([how](#your-account-and-language)) |
 
 ### Your account and language
@@ -524,13 +533,26 @@ uses the bundled data, which an admin updates by importing MITRE's `enterprise-a
 
 Open **Use cases**. Switch between two views at the top:
 
-- **Tree**: the L1 and L2 use cases on the left, the selected L2 with its details and rules on the
-  right. Search finds use cases, rules and ATT&CK IDs.
+- **Tree**: the L1 and L2 use cases on the left, the selected use case on the right. Search finds
+  use cases, rules and ATT&CK IDs.
 - **Table**: all rules in one list with status, metrics, weight, log sources and drivers. Filter by
   status, risk, business driver, compliance source or driver, ATT&CK technique, system or a
   reference entry. Filters are part of the address, so you can bookmark or share a filtered view.
 
 ![Use cases](screenshots/use-cases.png)
+
+#### L1 use case details
+
+Click the name of an L1 use case in the tree to see its own page on the right; the arrow next to it
+only folds the L1 open or closed. The L1 page shows the code, name, threat category, description
+(Markdown), purpose and stakeholders, the business and compliance drivers it inherits from its L2
+use cases, its key figures (L2 use cases and rules, weight, potential, coverage, implementation)
+and a list of its L2 use cases with status, rule count and weight. Empty fields are left out; an
+L1 without any details says *No description yet*, and analysts and admins get **Add details**.
+**Edit use case** and **Add L2 use case** are on the same page. In the header of an L2 use case,
+*L1 XX* links back to its L1, and an address with `?l1=XX` opens the L1 page directly.
+
+![L1 use case details](screenshots/use-cases-l1.png)
 
 The filters and the pickers for log sources, detection technologies and scopes all work the same
 way: open one and start typing to search. Arrow keys move through the list, Enter picks the only
@@ -834,8 +856,8 @@ Red team accounts only see the campaigns they are assigned to.
      their rules, uses a library template for that technique if there is one, and asks which
      scopes each test covers.
    - **Add test**: enter title, technique, description, procedure, tools, expected detection,
-     prerequisites and cleanup, or start from a library template. Link the rules and choose the
-     covered scopes.
+     prerequisites, cleanup and tags, or start from a library template. Link the rules and choose
+     the covered scopes. After saving, the campaign stays open with the new test selected.
 4. Choose the **collaboration** mode:
    - *Hidden*: the red team sees the blue team's results and comments only after the campaign is
      closed (a blind test).
@@ -849,17 +871,45 @@ to close), *Detected*, *Alerted only*, *Missed* (with the number only *Logged*) 
 wait for the red or the blue team. Below are four tabs:
 
 - **Tests**: the tests grouped by ATT&CK tactic. Filters: *Red's turn*, *Blue's turn*, *Ready to
-  close*, *No rule* and *Gaps*. Click a test to open a side panel with the current round, the red
-  team's notes, earlier rounds and **Start round n**.
+  close*, *No rule*, *Gaps* and **Filter by tag**. Click a test to open a side panel with the
+  current round, the red team's notes, earlier rounds, **Start round n**, **Edit test** and
+  **Delete test**.
 - **Result matrix**: one column per tactic, one tile per technique, coloured by the result. Tests
   without a rule carry a warning.
 - **Team & collaboration**: the red team accounts, the collaboration mode, **Edit** and **Delete**.
 - **Activity**: the latest entries of all tests.
 
-**Copy as follow-up** creates a planned campaign with the same tests, rule links and red team
-accounts, without results. It links back to the original.
+**Copy as follow-up** creates a planned campaign with the same tests, rule links, tags and red
+team accounts, without results. It links back to the original.
 
 ![Purple team campaign](screenshots/purple-team-campaign.png)
+
+#### Tags
+
+Tags are free labels such as `Q4`, `APT29` or `needs tuning` on campaigns, tests (in a campaign or
+quick tests) and test library templates. Type a tag and press Enter; the app suggests tags already
+in use. Tags are case-insensitive (`edr` and `EDR` are one tag), up to 40 characters, and an item
+can have up to 20.
+
+- **Where to set them**: in the campaign and test dialogs, on the test page (also when the test is
+  closed; anyone who can see a test can change its tags) and in **Save to library**, which now
+  opens a small dialog with the test's tags to adjust before saving.
+- **Filter**: the campaign list, the *Tests* tab of a campaign, quick tests and the test library
+  have a tag filter. Picking several tags shows the items that have all of them.
+- **Copying**: tags travel with the item: from a template to a new test (editable before saving),
+  from a test to the library, and from a campaign and its tests to a follow-up. A campaign's tags
+  are not added to its tests.
+- Changes to a test's tags appear in its **History**.
+
+![Tags on a campaign and its tests](screenshots/campaign-tags.png)
+
+#### Delete a test
+
+**Delete test** is in the test's side panel on the campaign and in the header of the test page.
+It deletes the test with its rounds, comments and attachments, after a confirmation. A test can
+only be deleted while it has no blue team result, is not closed and its campaign is not closed.
+Admins and analysts see the button greyed out with the reason in those cases; red team accounts
+can delete their own tests that were not run yet. Quick tests are deleted the same way.
 
 #### Run tests in rounds
 
@@ -893,6 +943,28 @@ blue team saves its column with **Save outcome**. A bar above the columns shows 
 If the result is a finding, fix the rule and click **Start round n** to test again. Comments
 (Markdown) and all changes appear in the test's **History** and on the campaign's **Activity** tab.
 
+#### Edit a test and hand a round back
+
+As long as a test is open (also after it was reopened), **Edit test** in the header of the test
+page changes everything about it: title, technique, description, procedure, tools, expected
+detection, prerequisites, cleanup, rules and scopes. The change and the old values are kept in the
+**History**. Admins and analysts can always edit an open test; the red team can edit the tests it
+created, also after a result, but not their rule links.
+
+To correct a round that is already further along, use the stepper above the columns: click
+*Red team* or *Blue team* to jump to that side and open its form. Admins and analysts also have:
+
+- **Back to red**: sets the latest round's execution back to *not run* and clears the outcome, so
+  the red team records it again. Its times and notes stay as a draft.
+- **Back to blue**: clears only the outcome; the blue team's notes, detections and rule hits stay
+  as a draft.
+
+Both only work on the latest round of an open test in a running campaign and are recorded in the
+history. *Back to blue* names the outcome that was cleared; *Back to red* does not, so a hidden
+campaign stays blind.
+
+![Test page with Edit test, Back to red and Back to blue](screenshots/test-edit-back.png)
+
 ![Test with two rounds](screenshots/test-rounds.png)
 
 A successful result counts as a check of the covered scopes of each linked rule, for the rule's
@@ -925,8 +997,9 @@ itself (*No rule covers technique …*). Quick tests can be closed like campaign
 #### Test library
 
 **Verify → Campaigns → Test library** holds reusable test scripts: title, technique, procedure,
-tools, expected detection, prerequisites and cleanup. Create one with **New template**, or use
-**Save to library** on an existing test. A test made from a template is a copy, so changing the
+tools, expected detection, prerequisites, cleanup and [tags](#tags). Create one with **New
+template**, or use **Save to library** on an existing test (a dialog lets you adjust the tags
+first). A test made from a template is a copy, so changing the
 template later does not change existing tests.
 
 ### Findings
@@ -1036,7 +1109,39 @@ and *All compliance drivers*.
 
 ---
 
-## 7. Settings
+## 7. Knowledge
+
+### SDC
+
+*Knowledge → SDC*, the SOC knowledge base, helps detection engineers move Sentinel analytics rules
+to Defender XDR **custom detections** and run them in the Microsoft Defender portal.
+
+| Tab | What you get |
+|---|---|
+| **Rule checker** | Paste a KQL query, an exported analytics rule (JSON) or an ARM template. Per rule: a status (*Ready to convert*, *Needs changes*, *Blocked*), how it will run, what to change, the response actions its columns allow, the automation to rebuild and the steps before go-live. **Copy report** gives Markdown for a ticket |
+| **Migration** | Migration steps, what to change in each rule, schedules and lookbacks, and what behaves differently afterwards |
+| **Automation** | Native response actions and the columns they need, recipes (native actions, Logic App per rule, email, playbook per alert), things to know, leftover classic automation |
+| **KQL** | Query rules, rewrite snippets, monitoring queries and worked examples |
+
+#### Check a rule
+
+1. Open *Knowledge → SDC*. Or, on a rule page, click **Check in SDC** next to
+   *Configuration (JSON)*: it appears when the configuration holds a `query`.
+2. Paste the query or rule. Optionally tick what should happen when it fires (contain, email,
+   Logic App …) to get the automation to build.
+3. Click **Check** (or Ctrl+Enter). **Explain** opens the section behind a finding; *S2* and
+   similar open the Microsoft page.
+
+Good to know:
+
+- It runs in your browser and reads the query without running it. Nothing is sent to the server;
+  only the ticked options are remembered. Test every rule in Advanced Hunting.
+- The content is in English and *status as of 3 Dec 2026*; menu, title and tabs follow your language.
+- Every role sees the page, except red team accounts.
+
+---
+
+## 8. Settings
 
 ### What is where
 
@@ -1126,7 +1231,7 @@ the README.
 
 ---
 
-## 8. Common questions
+## 9. Common questions
 
 **Why does my rule not count towards the SOC score?**
 Only rules in *Operational* or *Maintenance* with effectiveness, implementation and coverage set

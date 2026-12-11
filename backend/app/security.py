@@ -17,6 +17,7 @@ from app.config import Settings, get_settings
 from app.db import get_db
 from app.models import ApiToken, Role, User, UserSession
 
+# Cookie name from before the rename to Vulcan UCF, kept so nobody is signed out by the update
 SESSION_COOKIE = "magma_session"
 _hasher = PasswordHasher()
 
@@ -107,7 +108,7 @@ def token_allows(scopes: list[str], method: str, path: str) -> bool:
 
 
 # What a red team account may call: its own account and the campaigns it is assigned to (PROJ-3).
-_RED_TEAM_PATH = re.compile(r"^/api/(auth/|campaigns|tests|test-attachments)")
+_RED_TEAM_PATH = re.compile(r"^/api/(auth/|campaigns|tests|test-attachments|test-tags$)")
 
 
 def _gate(user: User, request: Request, db: Session) -> User:

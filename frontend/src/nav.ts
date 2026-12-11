@@ -8,7 +8,7 @@ export interface NavItem {
   /** Only these roles see the entry (default: everyone except the red team). */
   roles?: Role[];
   /** Heading the entry is listed under in the sidebar: the stages of the use case cycle. */
-  group: "start" | "plan" | "build" | "verify" | "measure";
+  group: "start" | "plan" | "build" | "verify" | "measure" | "knowledge";
   icon: NavIconKey;
   /** other path prefixes whose screens belong to this entry (an interview belongs to its system) */
   also?: string[];
@@ -21,6 +21,7 @@ export const NAV_GROUPS: { key: NavItem["group"]; label: string | null }[] = [
   { key: "build", label: t("Build") },
   { key: "verify", label: t("Verify") },
   { key: "measure", label: t("Measure") },
+  { key: "knowledge", label: t("Knowledge") },
 ];
 
 export const NAV_ITEMS: NavItem[] = [
@@ -45,6 +46,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: t("Output metrics"), path: "/output", icon: "output", group: "measure" },
   { label: t("History & trends"), path: "/history", icon: "history", group: "measure" },
   { label: t("Reports & exports"), path: "/reports", icon: "reports", group: "measure" },
+  { label: t("SDC"), path: "/soc-wiki", icon: "wiki", group: "knowledge" },
 ];
 
 /** The single entry at the foot of the menu; its sections are listed in SETTINGS_SECTIONS. */

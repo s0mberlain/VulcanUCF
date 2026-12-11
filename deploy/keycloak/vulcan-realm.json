@@ -1,5 +1,5 @@
 {
-  "realm": "magma",
+  "realm": "vulcan",
   "enabled": true,
   "displayName": "Vulcan UCF test realm",
   "sslRequired": "none",
@@ -47,12 +47,12 @@
   ],
   "clients": [
     {
-      "clientId": "magma",
+      "clientId": "vulcan",
       "name": "Vulcan UCF",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,
-      "secret": "magma-dev-secret",
+      "secret": "vulcan-dev-secret",
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": ["http://localhost:8080/api/auth/oidc/callback"],

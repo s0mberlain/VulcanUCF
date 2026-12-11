@@ -514,7 +514,7 @@ def report_pdf(_: Reader, db: DB, settings: SettingsDep) -> Response:
     from app import report
 
     data = report.build(db, settings)
-    name = f"magma-report-{date.today():%Y-%m-%d}.pdf"
+    name = f"vulcan-ucf-report-{date.today():%Y-%m-%d}.pdf"
     return Response(
         data,
         media_type="application/pdf",

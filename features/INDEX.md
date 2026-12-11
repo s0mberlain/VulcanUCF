@@ -1,6 +1,6 @@
 # Features
 
-Nächste freie ID: PROJ-9
+Nächste freie ID: PROJ-10
 
 | ID | Feature | Status | Ordner |
 |----|---------|--------|--------|
@@ -12,3 +12,4 @@ Nächste freie ID: PROJ-9
 | PROJ-6 | Verifikation von Log Sources (Issue #75) | Done | features/PROJ-6-log-source-verifikation/ |
 | PROJ-7 | Verification-Oberfläche (Landing, Testtabelle, Ergebnismatrix, Testdetail) | In Progress | features/PROJ-7-Verification/ |
 | PROJ-8 | Test abschließen, wenn Red und Blue fertig sind | In Review | features/PROJ-8-test-abschliessen/ |
+| PROJ-9 | SDC, SOC-Wissensbasis (Umstellung auf Custom Detections, Automatisierung, KQL) | In Review | features/PROJ-9-soc-wiki-regelpruefung/ |

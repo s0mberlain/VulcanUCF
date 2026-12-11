@@ -156,9 +156,11 @@ def test_blind_campaign_does_not_tell_the_red_team_a_result_exists(admin, analys
     keys = ("status", "can_edit_definition", "can_delete", "can_open_round")
     assert {k: after[k] for k in keys} == {k: before[k] for k in keys}
     assert after["status"] == "waiting" and after["rounds"][0]["state"] == "waiting"
-    assert not after["can_edit_definition"] and not after["can_open_round"]
-    # the same answers with and without a result
-    msg = rt.put(f"/api/tests/{tid}", json={"title": "x", "technique": "T1003"}).json()["detail"]
+    # issue #115: the red team edits its own open test with and without a result, so editing
+    # tells it nothing; deleting is refused with the same answer either way
+    assert after["can_edit_definition"] and not after["can_open_round"]
+    assert rt.put(f"/api/tests/{tid}", json={"title": "x", "technique": "T1003"}).status_code == 200
+    msg = rt.delete(f"/api/tests/{tid}").json()["detail"]
     assert "until they are run" in msg
     assert rt.post(f"/api/tests/{tid}/rounds").status_code == 409
     # the blue team sees the result and can open the next round

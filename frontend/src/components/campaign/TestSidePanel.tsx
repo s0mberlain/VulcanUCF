@@ -8,6 +8,7 @@ import { MARK_CLASS, MARK_LABEL, testMark, tacticName } from "../../lib/campaign
 import { fmtTtd } from "../../lib/tests";
 import { t } from "../../i18n";
 import { Mark } from "./Mark";
+import { TestTagsEditor } from "../Tags";
 
 /** The selected test of a campaign: current round, red notes, older rounds, "Start round n". */
 export function TestSidePanel({ testId, onChanged }: { testId: number; onChanged: () => void }) {
@@ -50,6 +51,7 @@ export function TestSidePanel({ testId, onChanged }: { testId: number; onChanged
         )}
         {d.tactics.length > 0 && <span className="muted"> · {d.tactics.map(tacticName).join(", ")}</span>}
       </p>
+      <TestTagsEditor test={d} onSaved={() => { void load.reload(); onChanged(); }} />
       <ErrorNote error={error} />
 
       <div className={`vc-round vc-round-${MARK_CLASS[mark]}`}>

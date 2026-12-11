@@ -7,6 +7,7 @@ import { fmtDate } from "../lib/format";
 import { CAMPAIGN_LABEL, CAMPAIGN_PILL, OUTCOMES, OUTCOME_LABEL, OUTCOME_PILL } from "../lib/tests";
 import TestTabs from "../components/TestTabs";
 import EmptyState from "../components/EmptyState";
+import { hasTags, TagChips, TagFilter, TagInput } from "../components/Tags";
 import { t } from "../i18n";
 
 export default function Campaigns() {
@@ -16,6 +17,10 @@ export default function Campaigns() {
   const [params] = useSearchParams();
   const [creating, setCreating] = useState(params.get("new") === "1" && editor);
   const red = user?.role === "red_team";
+  const [tagFilter, setTagFilter] = useState<string[]>([]);
+  const all = list.data ?? [];
+  const known = [...new Map(all.flatMap((c) => c.tags).map((x) => [x.toLowerCase(), x])).values()].sort((a, b) => a.localeCompare(b));
+  const shown = all.filter((c) => hasTags(c.tags, tagFilter));
   return (
     <>
       <header className="page-header">
@@ -51,7 +56,13 @@ export default function Campaigns() {
           {!red && t("A campaign groups the tests of a scenario. For a single test without planning, use a quick test.")}
         </EmptyState>
       )}
-      {list.data && list.data.length > 0 && (
+      {known.length > 0 && (
+        <div className="filter-row">
+          <TagFilter value={tagFilter} onChange={setTagFilter} known={known} />
+        </div>
+      )}
+      {list.data && list.data.length > 0 && !shown.length && <p className="muted">{t("No campaign matches the filter.")}</p>}
+      {shown.length > 0 && (
         <section className="card table-card">
           <div className="scroll-x">
             <table className="table">
@@ -65,12 +76,13 @@ export default function Campaigns() {
                 </tr>
               </thead>
               <tbody>
-                {list.data.map((c) => (
+                {shown.map((c) => (
                   <tr key={c.id}>
                     <td>
                       <Link to={`/verification/campaigns/${c.id}`} className="strong-500">
                         {c.name}
                       </Link>
+                      <TagChips tags={c.tags} className="row-tags" />
                       {c.open_points > 0 && (
                         <div className="small">
                           <span className="pill pill-fair">{t("{n} to link", { n: c.open_points })}</span>
@@ -127,6 +139,7 @@ export function CampaignDialog({
     planned_start: campaign?.planned_start ?? new Date().toISOString().slice(0, 10),
     planned_end: campaign?.planned_end ?? "",
     account_ids: campaign?.accounts.map((a) => a.id) ?? ([] as number[]),
+    tags: campaign?.tags ?? ([] as string[]),
   });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -182,6 +195,7 @@ export function CampaignDialog({
           {t("Description (optional)")}
           <textarea className="input textarea" rows={3} maxLength={10000} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
         </label>
+        <TagInput value={form.tags} onChange={(v) => setForm({ ...form, tags: v })} hint={t("Optional. Labels to sort and filter campaigns.")} />
         <fieldset className="fieldset">
           <legend>{t("Red team accounts")}</legend>
           {accounts.data && !accounts.data.length && (

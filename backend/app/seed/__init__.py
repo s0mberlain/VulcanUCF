@@ -23,7 +23,7 @@ from app.models import (
 )
 from app.security import hash_password
 
-log = logging.getLogger("magma.seed")
+log = logging.getLogger("vulcan.seed")
 
 
 def load_catalogue() -> dict[str, Any]:

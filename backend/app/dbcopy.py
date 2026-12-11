@@ -1,7 +1,7 @@
 """Copy all data from one database to another, e.g. from the SQLite file to PostgreSQL.
 
     python -m app.cli db-copy --source sqlite:////data/magma.db \
-        --target postgresql+psycopg://magma:secret@postgres:5432/magma
+        --target postgresql+psycopg://vulcan:secret@db.example.com:5432/vulcan
 
 Both databases are migrated to the latest schema first. The target must be empty (a freshly
 started app only holds the seeded catalogue and first admin: pass --replace to wipe it).
@@ -18,7 +18,7 @@ from app import models  # noqa: F401  (registers the tables)
 from app.db import Base, is_postgres, make_engine, wait_for_db
 from app.startup import ensure_sqlite_dir, migrate
 
-log = logging.getLogger("magma.dbcopy")
+log = logging.getLogger("vulcan.dbcopy")
 BATCH = 500
 
 

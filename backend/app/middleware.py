@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 
 from app import audit
 
-log = logging.getLogger("magma.proxy")
+log = logging.getLogger("vulcan.proxy")
 
 # The SPA loads only its own scripts and styles; React sets inline style attributes, the QR code
 # and charts are inline SVG, downloads use data: URLs.
@@ -55,6 +55,7 @@ def cross_site(headers: dict[bytes, bytes], base_url: str) -> bool:
     """Issue #49: a browser request that changes something with the session cookie must come
     from the app itself. Requests without Origin and Referer (scripts, API clients) and requests
     with a bearer token are not affected; SameSite=Strict on the cookie stays the first line."""
+    # the name of app.security.SESSION_COOKIE
     if b"magma_session=" not in headers.get(b"cookie", b""):
         return False
     if headers.get(b"authorization", b"")[:7].lower() == b"bearer ":

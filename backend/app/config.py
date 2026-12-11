@@ -5,7 +5,7 @@ from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 MIN_SECRET_KEY_LENGTH = 32
-WEAK_SECRET_KEYS = {"change-me", "changeme", "secret", "magma"}
+WEAK_SECRET_KEYS = {"change-me", "changeme", "secret", "magma", "vulcan", "vulcanucf"}
 
 
 class WeakSecretKey(RuntimeError):
@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     app_name: str = "Vulcan UCF"
+    # magma.db: the file name from before the rename to Vulcan UCF, kept so existing
+    # installations find their data
     database_url: str = "sqlite:////data/magma.db"
     # PostgreSQL connection pool and limits (ignored for SQLite).
     db_pool_size: int = 5
@@ -76,11 +78,13 @@ class Settings(BaseSettings):
     # Optional git repository for the JSON configs (app/gitsync.py). Off when the URL is empty.
     git_remote_url: str = ""
     git_branch: str = "main"
+    # "magma": the default from before the rename to Vulcan UCF, kept for installations that
+    # rely on it
     git_username: str = "magma"
     git_token: str | None = None
     git_ssh_key_file: str | None = None
     git_workdir: Path = Path("/data/git-repo")
-    git_author_email_domain: str = "magma.local"
+    git_author_email_domain: str = "vulcan.local"
     # Push automatically after each config commit and tag (in the background).
     git_auto_sync: bool = True
     # Two-way sync: also read config changes made directly in the repository back into the app.
@@ -159,7 +163,7 @@ def check_secret_key(settings: "Settings") -> None:
         return
     hint = 'Generate one with: python -c "import secrets; print(secrets.token_urlsafe(48))"'
     if settings.allow_weak_secret_key:
-        logging.getLogger("magma.config").warning(
+        logging.getLogger("vulcan.config").warning(
             "%s; running anyway because ALLOW_WEAK_SECRET_KEY is set. %s", problem, hint
         )
         return

@@ -22,7 +22,7 @@ function initials(name: string): string {
   );
 }
 
-const COLLAPSE_KEY = "magma.sidebar.collapsed";
+const COLLAPSE_KEY = "vulcan.sidebar.collapsed";
 
 /** Does the current address belong to this entry? An interview belongs to its system. */
 function belongs(item: NavItem, path: string): boolean {
