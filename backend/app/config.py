@@ -107,6 +107,12 @@ class Settings(BaseSettings):
     # empty = "Sign in with SSO" (or "Sign in with Microsoft") in the user's language
     oidc_button_label: str = ""
 
+    # Daily check for a newer release on GitHub; admins see a banner (app/updates.py).
+    # Turn off where the server has no internet access.
+    update_check: bool = True
+    # owner/name of the GitHub repository whose releases are compared with the running version
+    update_check_repo: str = "s0mberlain/VulcanUCF"
+
     # Largest request body (uploads are capped at 20 MB on their own).
     max_body_mb: int = 25
     # Total size of all interview evidence files in the database (#47); 0 = no limit.

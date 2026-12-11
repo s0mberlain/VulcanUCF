@@ -32,6 +32,16 @@ RUN pip install .
 
 COPY --from=frontend /build/dist ./static
 
+# Which version this image is (app/buildinfo.py): `git describe` output, commit and build time.
+# Filled in by CI and scripts/build.sh; a plain `docker build` leaves them empty ("unknown").
+# Late in the file, so a new commit does not rebuild the layers above.
+ARG APP_VERSION=""
+ARG GIT_COMMIT=""
+ARG BUILD_TIME=""
+ENV APP_VERSION=${APP_VERSION} \
+    GIT_COMMIT=${GIT_COMMIT} \
+    BUILD_TIME=${BUILD_TIME}
+
 USER magma
 VOLUME ["/data"]
 EXPOSE 8080
