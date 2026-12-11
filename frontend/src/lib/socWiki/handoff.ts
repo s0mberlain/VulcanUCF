@@ -2,7 +2,7 @@
 
 export const WIKI_PATH = "/soc-wiki";
 /** Text handed from a rule's configuration to the checker (sessionStorage, never the address). */
-export const HANDOFF_KEY = "magma.socwiki.handoff";
+export const HANDOFF_KEY = "vulcan.socwiki.handoff";
 
 /** Does this configuration hold a query the checker can read? */
 export const hasQuery = (text: string) => /"query"\s*:\s*"(?!")/.test(text);

@@ -5,7 +5,7 @@ import { WIKI } from "../../lib/socWiki/data";
 import { HANDOFF_KEY } from "../../lib/socWiki/handoff";
 import { Rich, WikiLink, useCopy } from "./parts";
 
-const FIRES_KEY = "magma.sdc.fires";
+const FIRES_KEY = "vulcan.sdc.fires";
 
 const FIRES: [FireKey, string][] = [
   ["contain", "Contain: isolate, disable user, quarantine"],
