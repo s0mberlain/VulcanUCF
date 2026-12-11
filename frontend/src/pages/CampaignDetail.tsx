@@ -12,6 +12,7 @@ import { TestsTable } from "../components/campaign/TestsTable";
 import { fmtDate, fmtTime } from "../lib/format";
 import { CAMPAIGN_LABEL, CAMPAIGN_PILL, eventText } from "../lib/tests";
 import { CampaignDialog } from "./Campaigns";
+import { hasTags, TagChips, TagFilter } from "../components/Tags";
 import { t } from "../i18n";
 
 type Filter = "all" | "red" | "blue" | "ready" | "link" | "gaps";
@@ -29,6 +30,7 @@ export default function CampaignDetail() {
   const data = useLoad<Detail>(() => api.campaign(cid), [cid]);
   const [tab, setTab] = useState<Tab>("tests");
   const [filter, setFilter] = useState<Filter>("all");
+  const [tagFilter, setTagFilter] = useState<string[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -53,7 +55,13 @@ export default function CampaignDetail() {
     }),
     [tests, red],
   );
-  const shown = useMemo(() => {
+  // issue #114: the tags of this campaign's tests, for the tag filter
+  const testTags = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const x of tests) for (const tg of x.tags) if (!seen.has(tg.toLowerCase())) seen.set(tg.toLowerCase(), tg);
+    return [...seen.values()].sort((a, b) => a.localeCompare(b));
+  }, [tests]);
+  const byStatus = useMemo(() => {
     if (filter === "red") return tests.filter((x) => !x.closed && x.status === "open");
     if (filter === "blue") return tests.filter((x) => !x.closed && x.status === "waiting");
     if (filter === "ready") return tests.filter((x) => !x.closed && x.status === "done");
@@ -61,6 +69,7 @@ export default function CampaignDetail() {
     if (filter === "gaps") return tests.filter((x) => x.open_gaps > 0);
     return tests;
   }, [tests, filter]);
+  const shown = useMemo(() => byStatus.filter((x) => hasTags(x.tags, tagFilter)), [byStatus, tagFilter]);
 
   async function guarded(call: () => Promise<unknown>) {
     setError(null);
@@ -138,6 +147,7 @@ export default function CampaignDetail() {
             )}
             {c.description && <span className="pre-line"> · {c.description}</span>}
           </div>
+          {c.tags.length > 0 && <TagChips tags={c.tags} className="page-tags" />}
         </div>
         <div className="row-actions">
           {editor && c.status === "planned" && (
@@ -185,6 +195,7 @@ export default function CampaignDetail() {
                 {label}
               </button>
             ))}
+            <TagFilter value={tagFilter} onChange={setTagFilter} known={testTags} />
             {editor && !closed && (
               <button type="button" className="btn btn-sm" onClick={() => setProposing(true)}>{t("Add from use cases")}</button>
             )}
@@ -195,7 +206,7 @@ export default function CampaignDetail() {
             </p>
           )}
           <div className={selected ? "vc-layout" : ""}>
-            {(tests.length > 0 || filter !== "all") && (
+            {(tests.length > 0 || filter !== "all" || tagFilter.length > 0) && (
               <TestsTable tests={shown} selected={selected} onSelect={setSelected} showRules={!red} />
             )}
             {selected && tests.some((x) => x.id === selected) && (
@@ -344,6 +355,7 @@ function ProposalsDialog({ campaignId, onClose, onAdded }: { campaignId: number;
           prerequisites: tp?.prerequisites ?? "",
           expected_detection: tp?.expected_detection ?? "",
           template_id: tp?.id ?? null,
+          tags: tp?.tags ?? [],
           links: p.rules.map((r) => ({ l3_code: r.code, scopes: r.scopes.length ? scopes[key(p, r.code)] ?? [] : [] })),
         });
       }

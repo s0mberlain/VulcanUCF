@@ -9,13 +9,16 @@ import { TECHNIQUE_PATTERN } from "../lib/tests";
 import TestTabs from "../components/TestTabs";
 import EmptyState from "../components/EmptyState";
 import { t } from "../i18n";
+import { TagChips, TagFilter, TagInput, useKnownTags } from "../components/Tags";
 
 export default function TestLibrary() {
   const { can } = useAuth();
   const editor = can("admin", "analyst");
   const [technique, setTechnique] = useState("");
   const [q, setQ] = useState("");
-  const list = useLoad<TestTemplate[]>(() => api.library({ technique: technique.trim(), q: q.trim() }), [technique, q]);
+  const [tags, setTags] = useState<string[]>([]);
+  const known = useKnownTags();
+  const list = useLoad<TestTemplate[]>(() => api.library({ technique: technique.trim(), q: q.trim(), tag: tags }), [technique, q, tags.join("\n")]);
   const [editing, setEditing] = useState<TestTemplate | "new" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,10 +53,11 @@ export default function TestLibrary() {
         <input id="lib-q" className="input input-sm" placeholder={t("Search title and procedure")} value={q} onChange={(e) => setQ(e.target.value)} />
         <label className="sr-only" htmlFor="lib-t">{t("ATT&CK technique")}</label>
         <input id="lib-t" className="input input-sm" placeholder={t("Technique, e.g. T1059")} value={technique} onChange={(e) => setTechnique(e.target.value.toUpperCase())} />
+        <TagFilter value={tags} onChange={setTags} known={known.data ?? []} />
       </section>
       {list.data && !list.data.length && (
-        <EmptyState title={technique || q ? t("No template matches.") : t("The library is empty")}>
-          {!(technique || q) && t("Save a test as a template, or create one here, to reuse its procedure.")}
+        <EmptyState title={technique || q || tags.length ? t("No template matches.") : t("The library is empty")}>
+          {!(technique || q || tags.length) && t("Save a test as a template, or create one here, to reuse its procedure.")}
         </EmptyState>
       )}
       {list.data && list.data.length > 0 && (
@@ -74,6 +78,7 @@ export default function TestLibrary() {
                   <tr key={x.id}>
                     <td>
                       <div className="strong-500">{x.title}</div>
+                      <TagChips tags={x.tags} className="row-tags" />
                       {x.tools && <div className="small muted">{x.tools}</div>}
                     </td>
                     <td><Technique id={x.technique} name={x.technique_name} /></td>
@@ -94,7 +99,7 @@ export default function TestLibrary() {
           </div>
         </section>
       )}
-      {editing && <TemplateDialog template={editing === "new" ? null : editing} readOnly={!editor} onClose={() => setEditing(null)} onSaved={() => void list.reload()} />}
+      {editing && <TemplateDialog template={editing === "new" ? null : editing} readOnly={!editor} onClose={() => setEditing(null)} onSaved={() => { void list.reload(); void known.reload(); }} />}
     </>
   );
 }
@@ -108,6 +113,7 @@ function TemplateDialog({ template, readOnly, onClose, onSaved }: { template: Te
     tools: template?.tools ?? "",
     prerequisites: template?.prerequisites ?? "",
     expected_detection: template?.expected_detection ?? "",
+    tags: template?.tags ?? ([] as string[]),
   });
   const [error, setError] = useState<string | null>(null);
   async function submit(e: FormEvent) {
@@ -136,6 +142,11 @@ function TemplateDialog({ template, readOnly, onClose, onSaved }: { template: Te
               <input className="input mono" pattern={TECHNIQUE_PATTERN} placeholder="T1059.001" value={f.technique} onChange={(e) => setF({ ...f, technique: e.target.value.trim().toUpperCase() })} />
             </label>
           </div>
+          {readOnly ? (
+            f.tags.length > 0 && <TagChips tags={f.tags} />
+          ) : (
+            <TagInput value={f.tags} onChange={(v) => setF({ ...f, tags: v })} />
+          )}
           {readOnly ? (
             f.description && <Markdown text={f.description} />
           ) : (
