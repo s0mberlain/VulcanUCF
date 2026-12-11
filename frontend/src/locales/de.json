@@ -2381,5 +2381,10 @@
   "L2 use cases of {code}": "L2-Use-Cases von {code}",
   "No L2 use cases yet": "Noch keine L2-Use-Cases",
   "Add an L2 use case to start grouping detection rules under {code}.": "Fügen Sie einen L2-Use-Case hinzu, um Erkennungsregeln unter {code} zu gruppieren.",
-  "Show the L1 use case {code}": "L1-Use-Case {code} anzeigen"
+  "Show the L1 use case {code}": "L1-Use-Case {code} anzeigen",
+  "The campaign is closed. Reopen it to delete tests.": "Die Kampagne ist abgeschlossen. Öffnen Sie sie wieder, um Tests zu löschen.",
+  "The test is closed. Reopen it to delete it.": "Der Test ist abgeschlossen. Öffnen Sie ihn wieder, um ihn zu löschen.",
+  "A test with a result cannot be deleted.": "Ein Test mit Ergebnis kann nicht gelöscht werden.",
+  "Its rounds, comments and attachments are deleted too.": "Seine Runden, Kommentare und Anhänge werden ebenfalls gelöscht.",
+  "Delete test": "Test löschen"
 }

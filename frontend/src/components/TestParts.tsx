@@ -569,6 +569,69 @@ export function GapList({ gaps, editor, onChanged }: { gaps: TestGap[]; editor: 
   );
 }
 
+// ------------------------------------------------------------------ delete (#113)
+
+function deleteBlockedText(reason: NonNullable<TestCaseOut["delete_blocked"]>): string {
+  if (reason === "closed_campaign") return t("The campaign is closed. Reopen it to delete tests.");
+  if (reason === "closed_test") return t("The test is closed. Reopen it to delete it.");
+  return t("A test with a result cannot be deleted.");
+}
+
+/** Delete a test after a confirm. Admins and analysts see it disabled, with the reason, when the
+ * test can't be deleted; others only see it when they may delete. */
+export function DeleteTestButton({
+  test,
+  onDeleted,
+  onError,
+}: {
+  test: Pick<TestCaseOut, "id" | "title" | "can_delete" | "delete_blocked">;
+  onDeleted: () => void;
+  onError: (message: string | null) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const blocked = !test.can_delete && test.delete_blocked ? deleteBlockedText(test.delete_blocked) : null;
+  if (!test.can_delete && !blocked) return null;
+
+  async function remove() {
+    if (blocked || busy) return;
+    const ok = await confirmDialog(
+      t("Delete the test {title}?", { title: test.title }) + " " + t("Its rounds, comments and attachments are deleted too."),
+      { danger: true, confirmLabel: t("Delete") },
+    );
+    if (!ok) return;
+    setBusy(true);
+    onError(null);
+    try {
+      await api.deleteTest(test.id);
+      onDeleted();
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        className={"btn btn-sm btn-danger" + (blocked ? " disabled" : "")}
+        aria-disabled={!!blocked || busy}
+        aria-describedby={blocked ? `delete-why-${test.id}` : undefined}
+        title={blocked ?? undefined}
+        onClick={() => void remove()}
+      >
+        {t("Delete test")}
+      </button>
+      {blocked && (
+        <span id={`delete-why-${test.id}`} className="sr-only">
+          {blocked}
+        </span>
+      )}
+    </>
+  );
+}
+
 // ------------------------------------------------------------------ card
 
 export function TestCard({
@@ -589,15 +652,6 @@ export function TestCard({
   const [open, setOpen] = useState(!!anchor);
   const [error, setError] = useState<string | null>(null);
 
-  async function remove() {
-    if (!(await confirmDialog(t("Delete the test {title}?", { title: test.title }), { danger: true, confirmLabel: t("Delete") }))) return;
-    try {
-      await api.deleteTest(test.id);
-      onChanged();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
   async function toLibrary() {
     try {
       await api.saveToLibrary(test.id);
@@ -696,11 +750,7 @@ export function TestCard({
                 {t("Save to library")}
               </button>
             )}
-            {test.can_delete && (
-              <button type="button" className="btn btn-sm btn-danger" onClick={() => void remove()}>
-                {t("Delete")}
-              </button>
-            )}
+            <DeleteTestButton test={test} onDeleted={onChanged} onError={setError} />
           </div>
         </div>
       )}

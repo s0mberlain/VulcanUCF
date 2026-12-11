@@ -106,6 +106,7 @@ def _red_owns_open(user: User, t: TestCase) -> bool:
 
 
 CLOSED_TEST = "This test is closed. Reopen it to change it."
+DeleteBlocked = Literal["closed_campaign", "closed_test", "has_result"]
 
 
 def _shown_status(user: User, t: TestCase) -> str:
@@ -197,6 +198,8 @@ class TestOut(BaseModel):
     can_record_red: bool = False
     can_record_blue: bool = False
     can_delete: bool = False
+    # #113: why an admin or analyst can't delete the test (the UI shows it on a disabled button)
+    delete_blocked: DeleteBlocked | None = None
     # PROJ-8: closed on its own or with its campaign; who closed it and when (own close only)
     closed: bool = False
     closed_by: str | None = None
@@ -417,6 +420,21 @@ def _open_gap_tests(db, technique: str | None = None) -> set[int]:
     return {g.test_id for g in purple.gaps(db, technique) if not g.accepted}
 
 
+CLOSED_CAMPAIGN = "A closed campaign cannot be changed; reopen it first"
+HAS_RESULT = "A test with a result cannot be deleted"
+
+
+def _delete_blocked(t: TestCase) -> DeleteBlocked | None:
+    """Why a test can't be deleted, or None. Same order as the checks in delete_test."""
+    if t.campaign is not None and t.campaign.status == CampaignStatus.closed:
+        return "closed_campaign"
+    if t.closed_at is not None:
+        return "closed_test"
+    if t.outcome is not None:
+        return "has_result"
+    return None
+
+
 def out_tests(db, user: User, tests: list[TestCase], gap_tests: set[int] | None) -> list[TestOut]:
     rules = {} if _red(user) else linked_rules(db, tests)
     return [out_test(db, user, t, gap_tests, rules) for t in tests]
@@ -474,6 +492,7 @@ def out_test(
         can_record_red=running and (_editor(user) or red) and not user.role == Role.auditor,
         can_record_blue=running and _editor(user),
         can_delete=editable and t.outcome is None and (_editor(user) or own),
+        delete_blocked=_delete_blocked(t) if _editor(user) else None,
         closed=purple.is_closed(t),
         closed_by=t.closed_by,
         closed_at=t.closed_at,
@@ -974,7 +993,7 @@ def _must_edit_definition(db, user: User, t: TestCase) -> None:
     if user.role == Role.auditor:
         raise HTTPException(403, "Your role does not allow this action")
     if t.campaign is not None and t.campaign.status == CampaignStatus.closed:
-        raise HTTPException(409, "A closed campaign cannot be changed; reopen it first")
+        raise HTTPException(409, CLOSED_CAMPAIGN)
     if t.closed_at is not None:
         raise HTTPException(409, CLOSED_TEST)
     if _red(user) and not _red_owns_open(user, t):
@@ -1014,7 +1033,7 @@ def delete_test(tid: int, user: Reader, db: DB, settings: SettingsDep) -> None:
     t = _test(db, user, tid)
     _must_edit_definition(db, user, t)
     if t.outcome is not None:  # a red team account was refused above already (no hint)
-        raise HTTPException(409, "A test with a result cannot be deleted")
+        raise HTTPException(409, HAS_RESULT)
     rules = _rule_ids(t)
     audit.record(db, user, "delete", "test", f"{t.id}: {t.title}")
     db.delete(t)

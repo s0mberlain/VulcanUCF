@@ -2381,5 +2381,10 @@
   "L2 use cases of {code}": "L2-use-cases van {code}",
   "No L2 use cases yet": "Nog geen L2-use-cases",
   "Add an L2 use case to start grouping detection rules under {code}.": "Voeg een L2-use-case toe om detectieregels onder {code} te groeperen.",
-  "Show the L1 use case {code}": "L1-use-case {code} tonen"
+  "Show the L1 use case {code}": "L1-use-case {code} tonen",
+  "The campaign is closed. Reopen it to delete tests.": "De campagne is gesloten. Heropen de campagne om tests te verwijderen.",
+  "The test is closed. Reopen it to delete it.": "De test is gesloten. Heropen de test om hem te verwijderen.",
+  "A test with a result cannot be deleted.": "Een test met een resultaat kan niet worden verwijderd.",
+  "Its rounds, comments and attachments are deleted too.": "De rondes, opmerkingen en bijlagen worden ook verwijderd.",
+  "Delete test": "Test verwijderen"
 }

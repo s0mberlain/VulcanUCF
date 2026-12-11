@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   api,
   type TestDetail as Detail,
@@ -18,7 +18,7 @@ import { RuleHitList } from "../components/campaign/RuleHitList";
 import { RoundStepper } from "../components/campaign/RoundStepper";
 import { Mark } from "../components/campaign/Mark";
 import { tacticName } from "../lib/campaign";
-import { OutcomePill, TestDialog } from "../components/TestParts";
+import { DeleteTestButton, OutcomePill, TestDialog } from "../components/TestParts";
 import { asUtc, fmtDate, fmtSize, fmtTime, refHref } from "../lib/format";
 import {
   EXEC_LABEL,
@@ -54,6 +54,7 @@ const DAY_FMT = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "shor
 export default function TestDetail() {
   const { id } = useParams();
   const tid = Number(id);
+  const navigate = useNavigate();
   const { user } = useAuth();
   const load = useLoad<Detail>(() => api.testDetail(tid), [tid]);
   const [d, setD] = useState<Detail | null>(null);
@@ -145,6 +146,11 @@ export default function TestDetail() {
               {t("Close test")}
             </button>
           )}
+          <DeleteTestButton
+            test={d}
+            onDeleted={() => navigate(d.campaign_id ? `/verification/campaigns/${d.campaign_id}` : "/verification/quick-tests", { replace: true })}
+            onError={setError}
+          />
         </div>
       </header>
       <ErrorNote error={error ?? load.error} />
