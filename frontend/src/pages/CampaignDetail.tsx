@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api, type CampaignActivity, type CampaignDetail as Detail, type L2, type TestCaseOut, type TestProposal, type TestProposals } from "../api";
 import { useAuth } from "../auth";
 import { confirmDialog, ErrorNote, Modal, useLoad } from "../components/ui";
-import { TestDialog, Technique } from "../components/TestParts";
+import { DeleteTestButton, TestDialog, Technique } from "../components/TestParts";
 import { Markdown } from "../components/Markdown";
 import { KpiStrip } from "../components/campaign/KpiStrip";
 import { ResultMatrix } from "../components/campaign/ResultMatrix";
@@ -208,6 +208,16 @@ export default function CampaignDetail() {
                     </button>
                   )}
                   <button type="button" className="btn btn-sm" onClick={() => setSelected(null)}>{t("Close")}</button>
+                  <span className="grow" />
+                  <DeleteTestButton
+                    key={selected}
+                    test={tests.find((x) => x.id === selected)!}
+                    onDeleted={() => {
+                      setSelected(null);
+                      void data.reload();
+                    }}
+                    onError={setError}
+                  />
                 </div>
               </div>
             )}

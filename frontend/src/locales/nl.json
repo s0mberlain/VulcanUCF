@@ -2370,5 +2370,10 @@
   "The database is migrated on start. Read the release notes first.": "De database wordt bij het starten gemigreerd. Lees eerst de release notes.",
   "Release notes": "Release notes",
   "How to update": "Zo werkt u bij",
-  "Dismiss": "Verbergen"
+  "Dismiss": "Verbergen",
+  "The campaign is closed. Reopen it to delete tests.": "De campagne is gesloten. Heropen de campagne om tests te verwijderen.",
+  "The test is closed. Reopen it to delete it.": "De test is gesloten. Heropen de test om hem te verwijderen.",
+  "A test with a result cannot be deleted.": "Een test met een resultaat kan niet worden verwijderd.",
+  "Its rounds, comments and attachments are deleted too.": "De rondes, opmerkingen en bijlagen worden ook verwijderd.",
+  "Delete test": "Test verwijderen"
 }

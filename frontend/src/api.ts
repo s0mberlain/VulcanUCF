@@ -1977,6 +1977,8 @@ export interface TestCaseOut {
   can_record_red: boolean;
   can_record_blue: boolean;
   can_delete: boolean;
+  /** #113: why an admin or analyst can't delete the test (empty for other roles) */
+  delete_blocked: "closed_campaign" | "closed_test" | "has_result" | null;
   /** PROJ-8: closed on its own or with its campaign */
   closed: boolean;
   /** who closed the test and when; empty when only the campaign is closed */

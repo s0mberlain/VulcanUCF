@@ -2370,5 +2370,10 @@
   "The database is migrated on start. Read the release notes first.": "Die Datenbank wird beim Start migriert. Lesen Sie vorher die Release Notes.",
   "Release notes": "Release Notes",
   "How to update": "So aktualisieren",
-  "Dismiss": "Ausblenden"
+  "Dismiss": "Ausblenden",
+  "The campaign is closed. Reopen it to delete tests.": "Die Kampagne ist abgeschlossen. Öffnen Sie sie wieder, um Tests zu löschen.",
+  "The test is closed. Reopen it to delete it.": "Der Test ist abgeschlossen. Öffnen Sie ihn wieder, um ihn zu löschen.",
+  "A test with a result cannot be deleted.": "Ein Test mit Ergebnis kann nicht gelöscht werden.",
+  "Its rounds, comments and attachments are deleted too.": "Seine Runden, Kommentare und Anhänge werden ebenfalls gelöscht.",
+  "Delete test": "Test löschen"
 }
