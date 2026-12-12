@@ -2029,7 +2029,6 @@ export interface TestCaseOut {
   /** Markdown */
   description: string;
   procedure: string;
-  tools: string;
   prerequisites: string;
   expected_detection: string;
   created_by: string;
@@ -2169,7 +2168,6 @@ export interface TestInput {
   technique: string;
   description: string;
   procedure: string;
-  tools: string;
   prerequisites: string;
   expected_detection: string;
   template_id?: number | null;
@@ -2195,7 +2193,6 @@ export interface TestTemplate {
   technique_name: string | null;
   description: string;
   procedure: string;
-  tools: string;
   prerequisites: string;
   expected_detection: string;
   tags: string[];

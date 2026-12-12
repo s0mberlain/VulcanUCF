@@ -79,7 +79,6 @@ export default function TestLibrary() {
                     <td>
                       <div className="strong-500">{x.title}</div>
                       <TagChips tags={x.tags} className="row-tags" />
-                      {x.tools && <div className="small muted">{x.tools}</div>}
                     </td>
                     <td><Technique id={x.technique} name={x.technique_name} /></td>
                     <td className="num">{x.uses}</td>
@@ -110,7 +109,6 @@ function TemplateDialog({ template, readOnly, onClose, onSaved }: { template: Te
     technique: template?.technique ?? "",
     description: template?.description ?? "",
     procedure: template?.procedure ?? "",
-    tools: template?.tools ?? "",
     prerequisites: template?.prerequisites ?? "",
     expected_detection: template?.expected_detection ?? "",
     tags: template?.tags ?? ([] as string[]),
@@ -156,16 +154,10 @@ function TemplateDialog({ template, readOnly, onClose, onSaved }: { template: Te
             {t("Procedure")}
             <textarea className="input textarea mono" rows={6} maxLength={10000} value={f.procedure} onChange={(e) => setF({ ...f, procedure: e.target.value })} />
           </label>
-          <div className="form-grid">
-            <label className="field">
-              {t("Tools")}
-              <input className="input" maxLength={500} value={f.tools} onChange={(e) => setF({ ...f, tools: e.target.value })} />
-            </label>
-            <label className="field">
-              {t("Expected detection (optional)")}
-              <input className="input" value={f.expected_detection} onChange={(e) => setF({ ...f, expected_detection: e.target.value })} />
-            </label>
-          </div>
+          <label className="field">
+            {t("Expected detection (optional)")}
+            <input className="input" value={f.expected_detection} onChange={(e) => setF({ ...f, expected_detection: e.target.value })} />
+          </label>
           <label className="field">
             {t("Prerequisites and cleanup (optional)")}
             <textarea className="input textarea" rows={2} value={f.prerequisites} onChange={(e) => setF({ ...f, prerequisites: e.target.value })} />

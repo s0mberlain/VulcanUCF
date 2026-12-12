@@ -115,7 +115,7 @@ export function fieldLabel(f: string): string {
     technique: t("Technique"),
     description: t("Description"),
     procedure: t("Procedure"),
-    tools: t("Tools"),
+    tools: t("Tools"), // removed in issue #116, still named in older history entries
     prerequisites: t("Prerequisites and cleanup"),
     expected_detection: t("Expected detection"),
   };
