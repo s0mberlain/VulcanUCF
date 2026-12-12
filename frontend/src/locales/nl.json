@@ -2204,7 +2204,6 @@
   "Checks": "Controles",
   "Everything that is open: checks, tasks, detection requests and findings. Most urgent first.": "Alles wat openstaat: controles, taken, detectieverzoeken en bevindingen. Het dringendste eerst.",
   "All tasks": "Alle taken",
-  "Some lists could not be loaded and are missing here.": "Sommige lijsten konden niet worden geladen en ontbreken hier.",
   "Filter work": "Werk filteren",
   "Team": "Team",
   "Open work": "Openstaand werk",
@@ -2477,5 +2476,11 @@
   "How this log source is onboarded: collectors, network path, contacts, known limitations": "Hoe deze logbron is aangesloten: collectors, netwerkpad, contactpersonen, bekende beperkingen",
   "Configuration files ({n})": "Configuratiebestanden ({n})",
   "Configuration checked: {files}": "Gecontroleerde configuratie: {files}",
-  "tagged {tag}": "tag {tag}"
+  "tagged {tag}": "tag {tag}",
+  "Try again": "Opnieuw proberen",
+  "Count could not be loaded": "Aantal kon niet worden geladen",
+  "Your work could not be loaded: {error}": "Uw werk kon niet worden geladen: {error}",
+  "Not loaded, so missing below: {lists}.": "Niet geladen, daarom ontbreken hieronder: {lists}.",
+  "Nothing open in the lists that loaded.": "Niets open in de lijsten die wel geladen zijn.",
+  "Nothing could be loaded.": "Er kon niets worden geladen."
 }

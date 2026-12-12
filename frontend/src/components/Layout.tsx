@@ -79,7 +79,7 @@ export default function Layout() {
   const jump = useRuleJump();
   // admins: is a newer release out? (banner above the page, details under the version line)
   const update = useUpdateStatus(user?.role === "admin");
-  const countOf = (item: NavItem): { n: number; text: string } | null => {
+  const countOf = (item: NavItem): { n: number | string; text: string } | null => {
     const n =
       item.path === "/requests"
         ? counts.requests
@@ -88,6 +88,8 @@ export default function Layout() {
           : item.path === "/my-work"
             ? counts.mine
             : 0;
+    // the list behind the count failed to load: say so instead of showing no work
+    if (n === null) return { n: "?", text: t("Count could not be loaded") };
     if (!n) return null;
     const text =
       item.path === "/verification/due"
@@ -117,7 +119,7 @@ export default function Layout() {
         <span className="nav-label">{item.label}</span>
         {c && (
           <>
-            <span className="nav-count" aria-hidden="true">
+            <span className={"nav-count" + (c.n === "?" ? " is-unknown" : "")} aria-hidden="true" title={c.n === "?" ? c.text : undefined}>
               {c.n}
             </span>
             <span className="sr-only">{c.text}</span>

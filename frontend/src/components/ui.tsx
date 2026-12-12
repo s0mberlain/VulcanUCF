@@ -515,12 +515,23 @@ export function SelectSearch({
   );
 }
 
-export function ErrorNote({ error }: { error: string | null }) {
-  return error ? (
-    <p className="form-error" role="alert">
-      {error}
-    </p>
-  ) : null;
+/** An error line; with onRetry it also offers to load again (for failed loads, not saves). */
+export function ErrorNote({ error, onRetry }: { error: string | null; onRetry?: () => void }) {
+  if (!error) return null;
+  if (!onRetry)
+    return (
+      <p className="form-error" role="alert">
+        {error}
+      </p>
+    );
+  return (
+    <div className="form-error-box" role="alert">
+      <span>{error}</span>
+      <button type="button" className="btn btn-sm" onClick={onRetry}>
+        {t("Try again")}
+      </button>
+    </div>
+  );
 }
 
 /* ------------------------------------------------------------------ confirm dialog */

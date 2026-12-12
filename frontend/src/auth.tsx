@@ -69,7 +69,12 @@ export function useAuth(): AuthState {
 export function RequireAuth({ children, roles }: { children: ReactNode; roles?: Role[] }) {
   const { user, loading } = useAuth();
   const location = useLocation();
-  if (loading) return null;
+  if (loading)
+    return (
+      <div className="boot-status" role="status">
+        {t("Loading…")}
+      </div>
+    );
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   // red team accounts only have their campaigns and their account
   if (user.role === "red_team" && !/^\/(verification\/(campaigns|tests)|account)/.test(location.pathname)) {

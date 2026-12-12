@@ -2204,7 +2204,6 @@
   "Checks": "Prüfungen",
   "Everything that is open: checks, tasks, detection requests and findings. Most urgent first.": "Alles, was offen ist: Prüfungen, Aufgaben, Detection Requests und Findings. Das Dringendste zuerst.",
   "All tasks": "Alle Aufgaben",
-  "Some lists could not be loaded and are missing here.": "Einige Listen konnten nicht geladen werden und fehlen hier.",
   "Filter work": "Arbeit filtern",
   "Team": "Team",
   "Open work": "Offene Arbeit",
@@ -2477,5 +2476,11 @@
   "How this log source is onboarded: collectors, network path, contacts, known limitations": "Wie diese Logquelle angebunden ist: Collector, Netzwerkweg, Ansprechpartner, bekannte Einschränkungen",
   "Configuration files ({n})": "Konfigurationsdateien ({n})",
   "Configuration checked: {files}": "Geprüfte Konfiguration: {files}",
-  "tagged {tag}": "Tag {tag}"
+  "tagged {tag}": "Tag {tag}",
+  "Try again": "Erneut versuchen",
+  "Count could not be loaded": "Anzahl konnte nicht geladen werden",
+  "Your work could not be loaded: {error}": "Ihre Arbeit konnte nicht geladen werden: {error}",
+  "Not loaded, so missing below: {lists}.": "Nicht geladen, daher fehlen unten: {lists}.",
+  "Nothing open in the lists that loaded.": "In den geladenen Listen ist nichts offen.",
+  "Nothing could be loaded.": "Es konnte nichts geladen werden."
 }

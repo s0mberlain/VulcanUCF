@@ -142,6 +142,8 @@ h2 { font-size: 18px; }
 .nav-label { flex: 1; min-width: 0; }
 .nav-count { flex: none; min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--c-nav-active); color: var(--c-ink); font-size: 12px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
 .nav-link.active .nav-count { background: color-mix(in srgb, var(--c-accent) 28%, transparent); color: var(--c-ink); }
+/* a count that failed to load: an outlined "?" in warning ink, never a silent "no work" */
+.nav-count.is-unknown, .nav-link.active .nav-count.is-unknown { background: transparent; box-shadow: inset 0 0 0 1px var(--c-fair); color: var(--c-fair-ink); }
 .nav-link.active:hover { background: color-mix(in srgb, var(--c-accent-soft) 82%, var(--c-accent) 18%); }
 .nav-scroll > *, .nav-foot > * { flex-shrink: 0; }
 .nav-scroll, .nav-foot { display: flex; flex-direction: column; gap: 4px; }
@@ -875,6 +877,11 @@ th.num .sort-btn { text-align: right; }
 .input.is-invalid { border-color: var(--c-poor-ink); box-shadow: 0 0 0 1px var(--c-poor-ink); }
 .field-error { color: var(--c-poor-ink); font-size: 12px; font-weight: 500; }
 .form-error-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 12px; border-radius: var(--radius); background: var(--c-poor-soft); color: var(--c-poor-ink); font-size: 13px; }
+.form-error-box > span { flex: 1 1 24ch; }
+/* app start, while the session is checked: appears only if that takes noticeably long */
+.boot-status { display: grid; place-items: center; min-height: 100vh; color: var(--c-muted); font-size: 13px; animation: boot-in 200ms ease-out 400ms both; }
+@keyframes boot-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .boot-status { animation: none; } }
 .iv-toggle { text-decoration: none; color: var(--c-ink); font-weight: 600; font-size: 15px; }
 .iv-threats { display: grid; gap: 8px; }
 .iv-threat { border: 1px solid var(--c-border); border-radius: var(--radius); padding: 10px 12px; display: grid; gap: 10px; }
