@@ -16,7 +16,7 @@ const KINDS: { key: "checks" | Kind; label: string; kinds: Kind[] }[] = [
 
 const URGENCY: Record<WorkItem["urgency"], { label: string; cls: string }> = {
   0: { label: t("Failed"), cls: "pill pill-bad" },
-  1: { label: t("Overdue"), cls: "pill pill-poor" },
+  1: { label: t("Overdue"), cls: "pill pill-warn" },
   2: { label: t("Open"), cls: "pill pill-muted" },
 };
 

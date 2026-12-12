@@ -2489,5 +2489,7 @@
   "System not found": "Systeem niet gevonden",
   "Test not found": "Test niet gevonden",
   "The server refused this change because the page was not opened at its configured address. Open Vulcan at that address (BASE_URL) and try again.": "De server heeft deze wijziging geweigerd omdat de pagina niet op het ingestelde adres is geopend. Open Vulcan op dat adres (BASE_URL) en probeer het opnieuw.",
-  "This item no longer exists. It may have been deleted or renamed; reload the page.": "Dit item bestaat niet meer. Het is misschien verwijderd of hernoemd; laad de pagina opnieuw."
+  "This item no longer exists. It may have been deleted or renamed; reload the page.": "Dit item bestaat niet meer. Het is misschien verwijderd of hernoemd; laad de pagina opnieuw.",
+  "Import and replace": "Importeren en vervangen",
+  "Replace deletes the use cases, rules, reference list entries and drivers that are not in the file, for each sheet the file contains. The preview counts what will be deleted.": "Vervangen verwijdert de use cases, regels, referentielijstitems en drivers die niet in het bestand staan, voor elk tabblad dat het bestand bevat. De voorbeeldweergave telt wat er wordt verwijderd."
 }

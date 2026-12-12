@@ -22,11 +22,13 @@ export const STATE_LABEL: Record<LogSourceState, string> = {
   overdue: t("Overdue"),
   issues: t("Issues found"),
 };
+/** The same colours as rule checks: failed clay, overdue or never verified ochre, due soon slate,
+ * verified quiet (nothing to do, so no colour). */
 export const STATE_CLASS: Record<LogSourceState, string> = {
-  never: "pill pill-muted",
-  ok: "pill pill-ok",
-  due: "pill pill-warn",
-  overdue: "pill pill-bad",
+  never: "pill pill-warn",
+  ok: "pill pill-muted",
+  due: "pill pill-ok",
+  overdue: "pill pill-warn",
   issues: "pill pill-bad",
 };
 

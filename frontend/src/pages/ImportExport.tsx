@@ -137,10 +137,10 @@ export default function ImportExport() {
         </div>
       </header>
 
-      <div className="note-box">
+      <p className="form-notice">
         {t("Downloads (Excel, JSON, PDF report, ATT&CK Navigator layer, output metrics) are under")}{" "}
         <Link to="/reports">{t("Measure › Reports & exports")}</Link>.
-      </div>
+      </p>
 
       {editor ? (
         <section className="card stack" aria-labelledby="imp-h">
@@ -170,7 +170,7 @@ export default function ImportExport() {
                 {t("Merge: add and update by ID")}
               </label>
               {can("admin") && (
-                <label>
+                <label className="radio-danger">
                   <input type="radio" checked={mode === "replace"} onChange={() => setMode("replace")} />{" "}
                   {t("Replace: also remove what is not in the file")}
                 </label>
@@ -183,14 +183,19 @@ export default function ImportExport() {
             </button>
             <button
               type="button"
-              className="btn btn-primary"
+              className={mode === "replace" ? "btn btn-danger" : "btn btn-primary"}
               disabled={!file || busy || !report?.dry_run}
               title={report?.dry_run ? undefined : t("Run a preview first")}
               onClick={() => run(false)}
             >
-              {t("Import")}
+              {mode === "replace" ? t("Import and replace") : t("Import")}
             </button>
           </div>
+          {mode === "replace" && (
+            <p className="form-error" role="note">
+              {t("Replace deletes the use cases, rules, reference list entries and drivers that are not in the file, for each sheet the file contains. The preview counts what will be deleted.")}
+            </p>
+          )}
           <ErrorNote error={error} />
           {report && <ReportView report={report} />}
         </section>

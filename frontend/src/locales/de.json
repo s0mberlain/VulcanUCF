@@ -2489,5 +2489,7 @@
   "System not found": "System nicht gefunden",
   "Test not found": "Test nicht gefunden",
   "The server refused this change because the page was not opened at its configured address. Open Vulcan at that address (BASE_URL) and try again.": "Der Server hat diese Änderung abgelehnt, weil die Seite nicht unter ihrer konfigurierten Adresse geöffnet wurde. Öffnen Sie Vulcan unter dieser Adresse (BASE_URL) und versuchen Sie es erneut.",
-  "This item no longer exists. It may have been deleted or renamed; reload the page.": "Dieses Element gibt es nicht mehr. Es wurde vielleicht gelöscht oder umbenannt; laden Sie die Seite neu."
+  "This item no longer exists. It may have been deleted or renamed; reload the page.": "Dieses Element gibt es nicht mehr. Es wurde vielleicht gelöscht oder umbenannt; laden Sie die Seite neu.",
+  "Import and replace": "Importieren und ersetzen",
+  "Replace deletes the use cases, rules, reference list entries and drivers that are not in the file, for each sheet the file contains. The preview counts what will be deleted.": "Ersetzen löscht die Use Cases, Regeln, Referenzlisten-Einträge und Driver, die nicht in der Datei stehen, und zwar für jedes Blatt, das die Datei enthält. Die Vorschau zählt, was gelöscht wird."
 }
