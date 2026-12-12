@@ -1506,7 +1506,7 @@
   "The last result verifies the rule.": "Het laatste resultaat verifieert de regel.",
   "This round is closed without a result.": "Deze ronde is zonder resultaat afgesloten.",
   "Hidden until the campaign is closed.": "Verborgen tot de campagne is afgesloten.",
-  "More details: description, procedure, tools": "Meer details: beschrijving, werkwijze, tools",
+  "More details: description, procedure, prerequisites": "Meer details: beschrijving, werkwijze, voorwaarden",
   "Import incident export": "Incidentexport importeren",
   "The incident list exported from Microsoft Sentinel or Defender XDR, one row per incident. Each incident counts for the use case whose code or SIEM rule ID is in its name; incidents of use cases that are not in this app are ignored. Importing the same incidents again does not count them twice.": "De incidentlijst geëxporteerd uit Microsoft Sentinel of Defender XDR, één regel per incident. Elk incident telt voor de use case waarvan de code of SIEM-regel-ID in de naam staat; incidents van use cases die niet in deze app bestaan worden genegeerd. Dezelfde incidents opnieuw importeren telt ze niet dubbel.",
   "Incident export (CSV)": "Incidentexport (CSV)",

@@ -378,7 +378,7 @@ function RedCard({ d, r, run, openSignal }: { d: Detail; r: TestRound; run: Run;
           <h3 className="vc-eyebrow">{t("Operator guidance")}</h3>
           <div className="vc-code">
             <div className="vc-code-head">
-              <span className="small muted">{d.tools}</span>
+              <span className="small muted">{t("Procedure")}</span>
               <button type="button" className="vc-copy" onClick={() => void copy()}>
                 {copied ? t("Copied") : t("Copy")}
               </button>
@@ -387,9 +387,8 @@ function RedCard({ d, r, run, openSignal }: { d: Detail; r: TestRound; run: Run;
           </div>
         </section>
       )}
-      {((d.tools && !d.procedure) || d.prerequisites) && (
+      {d.prerequisites && (
         <dl className="facts">
-          {d.tools && !d.procedure && (<><dt>{t("Tools")}</dt><dd>{d.tools}</dd></>)}
           {d.prerequisites && (<><dt>{t("Prerequisites and cleanup")}</dt><dd className="pre-line">{d.prerequisites}</dd></>)}
         </dl>
       )}

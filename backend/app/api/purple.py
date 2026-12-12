@@ -53,7 +53,6 @@ Technique = Annotated[
     str, StringConstraints(strip_whitespace=True, pattern=r"^(T\d{4}(\.\d{3})?)?$")
 ]
 Text = Annotated[str, StringConstraints(max_length=10000)]
-Tools = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
 Notes = Annotated[str, StringConstraints(max_length=10000)]
 # issue #114: checked and cleaned in app/tags.py (length, count, spelling in use)
 Tags = Annotated[list[Annotated[str, StringConstraints(max_length=200)]], Field(max_length=100)]
@@ -123,7 +122,6 @@ DEFINITION_FIELDS = (
     "technique",
     "description",
     "procedure",
-    "tools",
     "prerequisites",
     "expected_detection",
 )
@@ -188,7 +186,6 @@ class TestOut(BaseModel):
     technique_name: str | None
     description: str
     procedure: str
-    tools: str
     prerequisites: str
     expected_detection: str
     created_by: str
@@ -235,7 +232,6 @@ class TestIn(BaseModel):
     technique: Technique = ""
     description: Text = ""
     procedure: Text = ""
-    tools: Tools = ""
     prerequisites: Text = ""
     expected_detection: Text = ""
     template_id: int | None = None
@@ -269,7 +265,6 @@ class TemplateIn(BaseModel):
     technique: Technique = ""
     description: Text = ""
     procedure: Text = ""
-    tools: Tools = ""
     prerequisites: Text = ""
     expected_detection: Text = ""
     tags: Tags = []
@@ -501,7 +496,6 @@ def out_test(
         technique_name=attack.name(t.technique),
         description=t.description,
         procedure=t.procedure,
-        tools=t.tools,
         prerequisites=t.prerequisites,
         expected_detection=t.expected_detection,
         created_by=t.created_by,
@@ -655,7 +649,6 @@ def _new_test(
         technique=body.technique,
         description=body.description,
         procedure=body.procedure,
-        tools=body.tools,
         prerequisites=body.prerequisites,
         expected_detection=body.expected_detection,
         template_id=body.template_id,
@@ -687,7 +680,6 @@ def _tpl_out(t: TestTemplate) -> TemplateOut:
         technique=t.technique,
         description=t.description,
         procedure=t.procedure,
-        tools=t.tools,
         prerequisites=t.prerequisites,
         expected_detection=t.expected_detection,
         tags=list(t.tags or []),
@@ -766,7 +758,6 @@ def save_to_library(tid: int, user: Editor, db: DB, body: LibraryIn | None = Non
         technique=t.technique,
         description=t.description,
         procedure=t.procedure,
-        tools=t.tools,
         prerequisites=t.prerequisites,
         expected_detection=t.expected_detection,
         tags=tags.clean(db, chosen or []),
@@ -970,7 +961,6 @@ def follow_up(cid: int, user: Editor, db: DB) -> CampaignOut:
             technique=t.technique,
             description=t.description,
             procedure=t.procedure,
-            tools=t.tools,
             prerequisites=t.prerequisites,
             expected_detection=t.expected_detection,
             template_id=None,
@@ -1090,7 +1080,7 @@ def update_test(tid: int, body: TestIn, user: Reader, db: DB, settings: Settings
     old = {f: getattr(t, f) or "" for f in DEFINITION_FIELDS}
     t.title, t.technique = body.title, body.technique
     t.description = body.description
-    t.procedure, t.tools = body.procedure, body.tools
+    t.procedure = body.procedure
     t.prerequisites, t.expected_detection = body.prerequisites, body.expected_detection
     if body.tags is not None:
         _set_tags(db, user, t, body.tags)
