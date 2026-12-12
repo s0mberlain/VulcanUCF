@@ -355,6 +355,8 @@ export interface AuthConfig {
   /** empty: the login page names the button after the provider */
   sso_label: string;
   sso_provider: SsoProvider;
+  /** HELP_URL: the organisation's own documentation, linked on the Help page (#126) */
+  help_url?: string | null;
 }
 
 /** Single sign-on set up in the app (backend/app/sso.py, api/sso_settings.py). */

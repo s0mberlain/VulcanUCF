@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { t } from "../i18n";
+import { PageHelp } from "../components/HelpTip";
 
 interface Download {
   title: string;
@@ -49,7 +50,7 @@ export default function Reports() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("Reports & exports")}</h1>
+          <h1>{t("Reports & exports")}<PageHelp /></h1>
           <div className="subtitle">{t("Every report and download in one place. Imports are under Settings › Data exchange.")}</div>
         </div>
       </header>

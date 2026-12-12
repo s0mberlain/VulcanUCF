@@ -32,6 +32,7 @@ import {
 import { eventText, fieldLabel } from "../lib/tests";
 import { TestTagsEditor } from "../components/Tags";
 import { locale, t } from "../i18n";
+import { PageHelp } from "../components/HelpTip";
 
 /** The header's "Save outcome" button submits the blue form of the latest round. */
 const BLUE_FORM = "vc-blue-form";
@@ -142,7 +143,7 @@ export default function TestDetail() {
       </nav>
       <header className="page-header vc-test-head">
         <div className="vc-title-row">
-          <h1>{d.title}</h1>
+          <h1>{d.title}<PageHelp /></h1>
           {d.technique && <span className="chip chip-info mono" title={d.technique_name ?? undefined}>{d.technique}</span>}
           <span className="chip vc-round-chip">{t("Round {n}", { n: latest.number })}</span>
           {d.closed && <span className="chip vc-closed-chip">{t("Closed")}</span>}

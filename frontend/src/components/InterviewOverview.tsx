@@ -20,6 +20,7 @@ import { IMPACT_LABEL, LIKELIHOOD_LABEL } from "./RiskGrid";
 import { fmtDate } from "../lib/format";
 import { STRIDE, STRIDE_LABEL, riskLevel, threatLabel } from "../lib/stride";
 import { t } from "../i18n";
+import { WithHelp } from "./HelpTip";
 
 /**
  * Overview of an interview (step 5 of a draft and the completed interview): the threat matrix
@@ -605,7 +606,9 @@ export function InterviewSummary({
       </section>
 
       <section className="card">
-        <h3 className="iv-sum-h">{t("Threats that apply ({n})", { n: applying.length })}</h3>
+        <h3 className="iv-sum-h">
+          <WithHelp k="risk_score">{t("Threats that apply ({n})", { n: applying.length })}</WithHelp>
+        </h3>
         {applying.length ? (
           <ul className="plain-list iv-top">
             {applying.slice(0, 7).map((a) => (

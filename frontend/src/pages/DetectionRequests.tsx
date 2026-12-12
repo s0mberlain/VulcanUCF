@@ -10,6 +10,8 @@ import { fmtTime } from "../lib/format";
 import { threatLabel } from "../lib/stride";
 import EmptyState from "../components/EmptyState";
 import { t } from "../i18n";
+import { HelpTip, PageHelp } from "../components/HelpTip";
+import type { HelpKey } from "../help";
 
 /** All detection requests of all systems (PROJ-2): the work that is still to do at a glance. */
 
@@ -112,7 +114,7 @@ export default function DetectionRequests() {
   }, [base, sort, desc, changed, statusParam]);
   const page = useShowMore(rows, 50);
 
-  const head = (key: SortKey, label: string, num = false) => (
+  const head = (key: SortKey, label: string, num = false, help?: HelpKey) => (
     <th className={num ? "num" : undefined} aria-sort={sort === key ? (desc ? "descending" : "ascending") : "none"}>
       <button
         type="button"
@@ -122,6 +124,7 @@ export default function DetectionRequests() {
         {label}
         {sort === key ? (desc ? " ↓" : " ↑") : ""}
       </button>
+      {help && <HelpTip k={help} />}
     </th>
   );
   const toggleOpen = (id: string) =>
@@ -144,7 +147,7 @@ export default function DetectionRequests() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("Detection requests")}</h1>
+          <h1>{t("Detection requests")}<PageHelp /></h1>
           <div className="subtitle">
             {t("Detection needs from the threat modelling interviews of all systems. Open and in-progress requests are the work still to do.")}
           </div>
@@ -222,7 +225,7 @@ export default function DetectionRequests() {
                     {head("title", t("Request"))}
                     {head("system", t("System"))}
                     <th>{t("Threat")}</th>
-                    {head("risk", t("Risk score"), true)}
+                    {head("risk", t("Risk score"), true, "risk_score")}
                     {head("status", t("Status"))}
                     {head("changed", t("Last changed"))}
                   </tr>

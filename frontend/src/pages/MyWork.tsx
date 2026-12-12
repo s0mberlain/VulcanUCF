@@ -5,6 +5,7 @@ import { ErrorNote, ShowMore, useShowMore } from "../components/ui";
 import { fmtDate } from "../lib/format";
 import { loadWork, type Work, type WorkItem } from "../lib/work";
 import { t } from "../i18n";
+import { PageHelp } from "../components/HelpTip";
 
 type Kind = WorkItem["kind"];
 const KINDS: { key: "checks" | Kind; label: string; kinds: Kind[] }[] = [
@@ -88,7 +89,7 @@ export default function MyWork() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("My work")}</h1>
+          <h1>{t("My work")}<PageHelp /></h1>
           <div className="subtitle">{t("Everything that is open: checks, tasks, detection requests and findings. Most urgent first.")}</div>
         </div>
         <div className="row-actions">

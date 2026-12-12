@@ -6,6 +6,9 @@ WORKDIR /build
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
+# the user guide and its screenshots are bundled into the Help page
+COPY docs/user-guide.md /docs/user-guide.md
+COPY docs/screenshots /docs/screenshots
 RUN npm run build
 
 # ---- Stage 2: runtime (API + static SPA in one process) ----

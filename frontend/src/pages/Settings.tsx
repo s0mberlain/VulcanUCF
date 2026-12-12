@@ -5,6 +5,7 @@ import { ErrorNote, FileField, useLoad, useUnsavedGuard } from "../components/ui
 import { fmtDate, fmtSize } from "../lib/format";
 import { renderRuleName, RULE_NAME_BUILTINS, ruleNameValues, unknownNames, type RuleNameVariable } from "../lib/ruleName";
 import { t } from "../i18n";
+import { PageHelp } from "../components/HelpTip";
 
 // a rule from the default MaGMa catalogue, so the example looks like the IDs the team works with
 const EXAMPLE = { code: "AO-ACC-01", name: "Detect Unauthorized Usage of Valid Accounts", l2_code: "AO-ACC", l1_code: "AO" };
@@ -21,7 +22,7 @@ function SectionHeader({ title, subtitle }: { title: string; subtitle?: string }
   return (
     <header className="page-header">
       <div>
-        <h1>{title}</h1>
+        <h1>{title}<PageHelp /></h1>
         {subtitle && <div className="subtitle">{subtitle}</div>}
       </div>
     </header>

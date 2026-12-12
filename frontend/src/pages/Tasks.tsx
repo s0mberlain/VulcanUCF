@@ -6,6 +6,7 @@ import { DueText, TASK_KIND_LABEL, TASK_KINDS, TaskDialog, taskOwnerLink } from 
 import { ErrorNote, SelectSearch, ShowMore, useLoad, useShowMore } from "../components/ui";
 import { fmtDate } from "../lib/format";
 import { t } from "../i18n";
+import { PageHelp } from "../components/HelpTip";
 
 type StatusFilter = "open" | "done" | "all";
 
@@ -69,7 +70,7 @@ export default function Tasks() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("Tasks")}</h1>
+          <h1>{t("Tasks")}<PageHelp /></h1>
           <div className="subtitle">{t("Work to do on use cases and rules: reviews, tuning, settings")}</div>
         </div>
       </header>

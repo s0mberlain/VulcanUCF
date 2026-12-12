@@ -76,8 +76,8 @@ export function RequireAuth({ children, roles }: { children: ReactNode; roles?: 
       </div>
     );
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
-  // red team accounts only have their campaigns and their account
-  if (user.role === "red_team" && !/^\/(verification\/(campaigns|tests)|account)/.test(location.pathname)) {
+  // red team accounts only have their campaigns, their account and the help
+  if (user.role === "red_team" && !/^\/(verification\/(campaigns|tests)|account|help)/.test(location.pathname)) {
     return <Navigate to="/verification/campaigns" replace />;
   }
   if (roles && !roles.includes(user.role)) {

@@ -7,6 +7,7 @@ import TrendChart from "../components/TrendChart";
 import { confirmDialog, ErrorNote, Modal, StatusPill, useLoad } from "../components/ui";
 import { fmtDate, pct, STATUS_LABEL } from "../lib/format";
 import { t } from "../i18n";
+import { PageHelp } from "../components/HelpTip";
 
 const SCHEDULE_LABEL: Record<string, string> = {
   off: t("Automatic snapshots are off"),
@@ -107,7 +108,7 @@ export default function History() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("History & trends")}</h1>
+          <h1>{t("History & trends")}<PageHelp /></h1>
           <div className="subtitle">
             {tt ? (SCHEDULE_LABEL[tt.schedule] ?? tt.schedule) : "…"}
             {first &&

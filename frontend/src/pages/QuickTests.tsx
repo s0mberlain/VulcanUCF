@@ -8,6 +8,7 @@ import TestTabs from "../components/TestTabs";
 import EmptyState from "../components/EmptyState";
 import { t } from "../i18n";
 import { TagFilter, useKnownTags } from "../components/Tags";
+import { PageHelp } from "../components/HelpTip";
 
 export default function QuickTests() {
   const { can } = useAuth();
@@ -31,7 +32,7 @@ export default function QuickTests() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("Quick tests")}</h1>
+          <h1>{t("Quick tests")}<PageHelp /></h1>
           <div className="subtitle">{t("Single tests without a campaign. Execution and result are recorded at once.")}</div>
         </div>
         {editor && (

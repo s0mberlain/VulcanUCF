@@ -14,6 +14,7 @@ import { ErrorNote, useLoad, useUnsavedGuard } from "../components/ui";
 import MicrosoftLogo from "../components/MicrosoftLogo";
 import { fmtDate, fmtTime } from "../lib/format";
 import { t } from "../i18n";
+import { PageHelp } from "../components/HelpTip";
 
 /**
  * Administration → Single sign-on (backend/app/sso.py, api/sso_settings.py): the values the IAM
@@ -356,7 +357,7 @@ export default function SsoSettingsPage() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("Single sign-on")}</h1>
+          <h1>{t("Single sign-on")}<PageHelp /></h1>
           <div className="subtitle">
             {t("Let people sign in with their company account through OpenID Connect, for example Microsoft Entra ID.")}
           </div>

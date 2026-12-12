@@ -11,6 +11,7 @@ import { VerifyDialog } from "./UseCases";
 import { LogSourceList } from "./LogSources";
 import { DueWindow } from "../components/DueWindow";
 import { t } from "../i18n";
+import { PageHelp } from "../components/HelpTip";
 
 type Tab = "rules" | "log-sources";
 
@@ -29,7 +30,7 @@ export default function DueChecks() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("Due checks")}</h1>
+          <h1>{t("Due checks")}<PageHelp /></h1>
           <div className="subtitle">
             {t("Rules and log sources are checked again at regular intervals: does the rule still detect, does the log source still deliver?")}
           </div>

@@ -5,6 +5,7 @@ import { useAuth } from "../auth";
 import { confirmDialog, ErrorNote, useLoad } from "../components/ui";
 import { STRIDE, STRIDE_HINT, STRIDE_LABEL } from "../lib/stride";
 import { t } from "../i18n";
+import { PageHelp } from "../components/HelpTip";
 
 /** The letters of the STRIDE acronym, the same in every language. */
 const LETTER: Record<Stride, string> = {
@@ -55,7 +56,7 @@ export default function StrideMappingPage() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("STRIDE mapping")}</h1>
+          <h1>{t("STRIDE mapping")}<PageHelp /></h1>
           <div className="subtitle">
             {t(
               "Which L2 use cases an interview proposes for each STRIDE category. Changes apply to draft interviews; completed interviews and system links stay as they are.",

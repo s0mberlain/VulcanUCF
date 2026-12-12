@@ -9,6 +9,7 @@ import TestTabs from "../components/TestTabs";
 import EmptyState from "../components/EmptyState";
 import { hasTags, TagChips, TagFilter, TagInput } from "../components/Tags";
 import { t } from "../i18n";
+import { PageHelp } from "../components/HelpTip";
 
 export default function Campaigns() {
   const { user, can } = useAuth();
@@ -25,7 +26,7 @@ export default function Campaigns() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("Campaigns")}</h1>
+          <h1>{t("Campaigns")}<PageHelp /></h1>
           <div className="subtitle">
             {red
               ? t("The campaigns you are assigned to.")

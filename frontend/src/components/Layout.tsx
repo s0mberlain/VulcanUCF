@@ -1,9 +1,10 @@
 import { Suspense, useEffect, useRef, useState } from "react";
-import { Link, Outlet, useLocation } from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import type { Role } from "../api";
 import { ROLE_LABEL, useAuth } from "../auth";
 import { useWork, workCounts } from "../lib/work";
-import { NAV_GROUPS, NAV_ITEMS, SETTINGS_ITEM, SETTINGS_SECTIONS, type NavItem } from "../nav";
+import { helpHref, helpSectionFor } from "../help";
+import { HELP_ITEM, NAV_GROUPS, NAV_ITEMS, SETTINGS_ITEM, SETTINGS_SECTIONS, type NavItem } from "../nav";
 import LanguageSelect from "./LanguageSelect";
 import Logo from "./Logo";
 import NavIcon from "./NavIcon";
@@ -67,7 +68,9 @@ export default function Layout() {
           ? t("Account")
           : path.startsWith("/settings")
             ? t("Settings")
-            : "";
+            : path.startsWith("/help")
+              ? t("Help")
+              : "";
     document.title = label ? `${label} · ${t("Vulcan UCF")}` : t("Vulcan UCF");
   }, [path]);
   // red team accounts see only the entries that name their role; everyone else the rest
@@ -105,7 +108,21 @@ export default function Layout() {
     navRef.current?.querySelector<HTMLElement>(".nav-link.active")?.scrollIntoView({ block: "nearest" });
   }, [path]);
 
-  const link = (item: NavItem, active: boolean) => {
+  // "?" opens the guide at the section about the current screen (not while typing)
+  const navigate = useNavigate();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "?" || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      const el = e.target as HTMLElement | null;
+      if (el?.closest("input, textarea, select, [contenteditable=''], [contenteditable='true'], dialog[open]")) return;
+      e.preventDefault();
+      navigate(helpHref(helpSectionFor(window.location.pathname)));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [navigate]);
+
+  const link = (item: NavItem, active: boolean, kbd?: string) => {
     const c = countOf(item);
     return (
       <Link
@@ -113,10 +130,15 @@ export default function Layout() {
         to={item.path}
         className={"nav-link" + (active ? " active" : "")}
         aria-current={active ? "page" : undefined}
-        title={item.label}
+        title={kbd ? `${item.label} (${kbd})` : item.label}
       >
         <NavIcon name={item.icon} />
         <span className="nav-label">{item.label}</span>
+        {kbd && (
+          <kbd className="nav-kbd" aria-hidden="true">
+            {kbd}
+          </kbd>
+        )}
         {c && (
           <>
             <span className={"nav-count" + (c.n === "?" ? " is-unknown" : "")} aria-hidden="true" title={c.text}>
@@ -130,7 +152,7 @@ export default function Layout() {
   };
 
   // the longest matching path wins, so /verification/campaigns/1 is not also "/verification/..."
-  const current = [...visible, SETTINGS_ITEM].filter((n) => belongs(n, path)).sort((x, y) => y.path.length - x.path.length)[0];
+  const current = [...visible, SETTINGS_ITEM, HELP_ITEM].filter((n) => belongs(n, path)).sort((x, y) => y.path.length - x.path.length)[0];
 
   const group = (g: (typeof NAV_GROUPS)[number]) => {
     const items = visible.filter((item) => item.group === g.key);
@@ -204,7 +226,10 @@ export default function Layout() {
                 </kbd>
               </button>
             </div>
-            {allowed(SETTINGS_ITEM) && <div className="nav-group">{link(SETTINGS_ITEM, SETTINGS_ITEM === current)}</div>}
+            <div className="nav-group">
+              {allowed(SETTINGS_ITEM) && link(SETTINGS_ITEM, SETTINGS_ITEM === current)}
+              {link(HELP_ITEM, HELP_ITEM === current, "?")}
+            </div>
             {user && (
               <div className="user-box">
                 <Link

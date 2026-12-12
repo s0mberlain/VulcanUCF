@@ -8,6 +8,7 @@ import { NewL3Dialog, type L3Prefill } from "../components/NewRuleDialog";
 import { attackUrl } from "../lib/attack";
 import { pct } from "../lib/format";
 import { t } from "../i18n";
+import { HelpTip, PageHelp } from "../components/HelpTip";
 
 /** Single-hue sequential ramp for the best rule weight of a technique. */
 const RAMP = [
@@ -59,7 +60,7 @@ export default function AttackPage() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("ATT&CK coverage")}</h1>
+          <h1>{t("ATT&CK coverage")}<PageHelp /></h1>
           <div className="subtitle">
             {t("Which ATT&CK techniques your rules detect, and which ones to tackle next.")}
           </div>
@@ -274,6 +275,7 @@ function AttackMatrix() {
               </span>
               <span className="ramp">
                 {t("Weight")}
+                <HelpTip k="attack_weight" />
                 {RAMP.map((r, i) => (
                   <i key={r.min} className={`tt-w${i}`} title={r.label} />
                 ))}
