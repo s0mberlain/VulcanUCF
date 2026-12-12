@@ -10,9 +10,7 @@ import {
   type Level,
   type ConfigCheck,
 } from "../api";
-import { useNavigate } from "react-router-dom";
 import { fmtTime } from "../lib/format";
-import { handOff, hasQuery, WIKI_PATH } from "../lib/socWiki/handoff";
 import { confirmDialog, ErrorNote, useLoad } from "./ui";
 import { t } from "../i18n";
 
@@ -208,9 +206,6 @@ export default function ConfigPanel({
   // what the editor starts with: the stored content, or the template for a new configuration
   const initial = state.data ? state.data.content || (editor ? template : "") : text;
   const unsaved = editor && text !== initial;
-  const navigate = useNavigate();
-  // what "Check in SDC" hands over: the text in the editor, or the stored version for readers
-  const checkText = editor ? text : original;
   useEffect(() => {
     onDirtyChange?.(unsaved);
   }, [unsaved, onDirtyChange]);
@@ -322,18 +317,6 @@ export default function ConfigPanel({
           {subtitle}
         </div>
         <div className="row-actions">
-          {isRule && hasQuery(checkText) && (
-            <button
-              type="button"
-              className="btn btn-sm"
-              title={t("See what this query needs to become a Defender XDR custom detection")}
-              onClick={() => {
-                if (handOff(checkText, code)) navigate(WIKI_PATH);
-              }}
-            >
-              {t("Check in SDC")}
-            </button>
-          )}
           {head && (
             <a className="btn btn-sm" href={src.downloadUrl()} download>
               {isRule ? t("Download .json") : t("Download")}

@@ -1,6 +1,6 @@
 # PROJ-9: SDC – SOC-Wissensbasis & Regelprüfung
 
-**Status:** In Review
+**Status:** Entfernt (Issue #127, 2026-12-12). Der Code ist in der Git-Historie vor diesem Commit erhalten.
 **Created:** 2026-12-10
 **Geändert:** 2026-12-10 – umbenannt in SDC; die Prüfung zeigt nur noch die Umstellung auf eine Custom Detection, die Entscheidung „Analytics-Regel oder Custom Detection“ ist entfernt; Texte gekürzt.
 

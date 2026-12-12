@@ -8,8 +8,7 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "preview": "vite preview",
-    "i18n:check": "node scripts/check-i18n.mjs",
-    "socwiki:check": "node scripts/check-soc-wiki.mjs"
+    "i18n:check": "node scripts/check-i18n.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "5.1.0",
