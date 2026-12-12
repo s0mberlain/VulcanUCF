@@ -1,9 +1,9 @@
 import { Suspense, useEffect, useRef, useState } from "react";
-import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, Outlet, useLocation } from "react-router-dom";
 import type { Role } from "../api";
 import { ROLE_LABEL, useAuth } from "../auth";
 import { useWork, workCounts } from "../lib/work";
-import { helpHref, helpSectionFor } from "../help";
+import { HelpPanelProvider } from "./HelpPanel";
 import { HELP_ITEM, NAV_GROUPS, NAV_ITEMS, SETTINGS_ITEM, SETTINGS_SECTIONS, type NavItem } from "../nav";
 import LanguageSelect from "./LanguageSelect";
 import Logo from "./Logo";
@@ -92,7 +92,8 @@ export default function Layout() {
             ? counts.mine
             : 0;
     // the list behind the count failed to load: say so instead of showing no work
-    if (n === null) return { n: "?", text: t("Count could not be loaded") };
+    // "–" for a count that failed to load; "?" is kept for help
+    if (n === null) return { n: "–", text: t("Count could not be loaded") };
     if (!n) return null;
     const text =
       item.path === "/verification/due"
@@ -107,20 +108,6 @@ export default function Layout() {
   useEffect(() => {
     navRef.current?.querySelector<HTMLElement>(".nav-link.active")?.scrollIntoView({ block: "nearest" });
   }, [path]);
-
-  // "?" opens the guide at the section about the current screen (not while typing)
-  const navigate = useNavigate();
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "?" || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
-      const el = e.target as HTMLElement | null;
-      if (el?.closest("input, textarea, select, [contenteditable=''], [contenteditable='true'], dialog[open]")) return;
-      e.preventDefault();
-      navigate(helpHref(helpSectionFor(window.location.pathname)));
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [navigate]);
 
   const link = (item: NavItem, active: boolean, kbd?: string) => {
     const c = countOf(item);
@@ -141,7 +128,7 @@ export default function Layout() {
         )}
         {c && (
           <>
-            <span className={"nav-count" + (c.n === "?" ? " is-unknown" : "")} aria-hidden="true" title={c.text}>
+            <span className={"nav-count" + (c.n === "–" ? " is-unknown" : "")} aria-hidden="true" title={c.text}>
               {c.n}
             </span>
             <span className="sr-only">{c.text}</span>
@@ -166,6 +153,7 @@ export default function Layout() {
   };
 
   return (
+    <HelpPanelProvider>
     <div className="shell">
       <a className="skip-link" href="#main">
         {t("Skip to content")}
@@ -276,5 +264,6 @@ export default function Layout() {
         </Suspense>
       </main>
     </div>
+    </HelpPanelProvider>
   );
 }

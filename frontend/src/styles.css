@@ -450,6 +450,9 @@ section.split-side { display: flex; flex-direction: column; gap: 12px; }
 .inline-form-plain { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
 .link-btn { border: 0; background: none; padding: 0; color: var(--c-ink); font: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--c-ink) 40%, transparent); text-underline-offset: 3px; }
 .link-btn:hover { text-decoration-color: currentColor; }
+/* secondary links in table cells stay quiet until pointed at */
+.table .link-btn.muted { text-decoration: none; }
+.table .link-btn.muted:hover { text-decoration: underline; }
 
 .multi { position: relative; }
 .multi-summary { list-style: none; display: flex; align-items: center; min-height: 44px; height: auto; padding: 6px 30px 6px 10px; cursor: pointer; background: var(--c-surface); position: relative; }
@@ -623,6 +626,7 @@ section.split-side { display: flex; flex-direction: column; gap: 12px; }
 .risk-row { display: grid; grid-template-columns: 22px 1fr 44px minmax(84px, auto); gap: 10px; align-items: center; }
 .risk-row .bar { margin: 0; }
 .bar > div.bar-accent, .bar > div.bar-gap { background: var(--c-poor); }
+.bar > div.bar-share { background: var(--c-muted); }
 .num-cell { text-align: right; font-variant-numeric: tabular-nums; }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .filters h2 { margin-right: 8px; }
@@ -1162,6 +1166,11 @@ input, select, textarea, progress { accent-color: var(--c-accent); }
 .nav-meta { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; padding-top: 4px; }
 .nav-meta .version-box { grid-row: 1; grid-column: 1 / -1; padding-top: 4px; }
 .nav-meta .lang-dark { grid-row: 1; grid-column: 2; height: 28px; width: auto; padding: 0 4px; font-size: 12px; }
+/* the version shares its line with the language select: it gives way with an ellipsis, the full
+   version is in its tooltip and panel */
+.nav-meta .version-line { max-width: calc(100% - 104px); overflow: hidden; }
+.nav-meta .version-line > .mono:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.nav-meta .version-line > .version-commit { display: none; }
 .sidebar.is-collapsed .nav-meta { display: block; }
 
 /* Threat modelling workflow */
@@ -2060,6 +2069,15 @@ p { text-wrap: pretty; }
 /* Due checks: filter chips carry their counts; rows can be picked for one shared check */
 .chip-count { margin-left: 4px; font-variant-numeric: tabular-nums; color: var(--c-muted); font-weight: 500; }
 .filter-chip.active .chip-count { color: var(--c-ink); }
+/* Due checks: "Late" with its two parts in one outlined family, so the sum reads as a sum */
+.chip-family { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px; border: 1px solid var(--c-border); border-radius: 999px; }
+.chip-family .filter-chip { height: 30px; }
+.chip-family .filter-chip.is-part { padding: 0 11px; border-style: dashed; background: transparent; color: var(--c-muted); }
+.chip-family .filter-chip.is-part.active { border-style: solid; background: var(--c-selected); color: var(--c-ink); }
+.chip-family-eq { color: var(--c-faint); font-size: 12px; }
+/* a value that did not load: a dash with its reason on hover, never a reassuring 0 */
+.value-unknown { color: var(--c-fair-ink); cursor: help; }
+.value-loading { color: var(--c-faint); }
 .table th.cell-check, .table td.cell-check { width: 1%; min-width: 0; padding-right: 4px; white-space: nowrap; }
 .table td.cell-check + td { min-width: 220px; }
 .row-check { width: 16px; height: 16px; accent-color: var(--c-accent); cursor: pointer; vertical-align: middle; }
@@ -2173,7 +2191,8 @@ th .help-i { margin-left: 4px; }
   display: block; margin: 6px 0; padding: 6px 8px; border-radius: var(--radius-sm);
   background: var(--c-subtle); color: var(--c-ink); font: 12px/1.4 var(--font-mono);
 }
-.help-more { color: var(--c-accent); font-weight: 500; text-decoration: none; }
+/* help links are information, not actions: slate, not the ember of "act here" */
+.help-more { color: var(--c-info-ink); font-weight: 500; text-decoration: none; }
 .help-more:hover { text-decoration: underline; }
 .page-help {
   display: inline-flex; align-items: center; justify-content: center;
@@ -2184,19 +2203,64 @@ th .help-i { margin-left: 4px; }
 .page-help:hover { color: var(--c-ink); border-color: var(--c-muted); background: var(--c-subtle); }
 .page-help:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
 .kpi-label-row { display: flex; align-items: center; }
+/* Rule detail for editors: the "?" beside the editable name */
+.title-edit { display: flex; align-items: flex-start; }
+/* the field as wide as the name, so the "?" sits right after it */
+.title-edit .title-input { field-sizing: content; width: auto; min-width: 12ch; max-width: calc(100% - 40px); }
+@supports not (field-sizing: content) { .title-edit .title-input { flex: 1 1 auto; max-width: 720px; } }
+.title-edit .page-help { flex: none; margin-top: 8px; }
+
+/* The help panel: a guide section beside the page, the work stays in view */
+.help-panel {
+  position: fixed; z-index: 40; top: 0; right: 0; bottom: 0; width: min(460px, 100vw);
+  display: flex; flex-direction: column;
+  background: var(--c-surface); border-left: 1px solid var(--c-border-strong);
+  box-shadow: -12px 0 32px rgba(0, 0, 0, 0.35);
+  animation: help-panel-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes help-panel-in { from { transform: translateX(24px); opacity: 0.4; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .help-panel { animation: none; } }
+.help-panel-head { display: flex; align-items: center; gap: 8px; padding: 14px 14px 12px 20px; border-bottom: 1px solid var(--c-border); }
+.help-panel-head h2 { flex: 1; min-width: 0; margin: 0; font-size: 16px; line-height: 1.35; color: var(--c-ink); }
+.help-panel-head h2:focus { outline: none; }
+.help-panel-head h2:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+.help-panel-back { flex: none; }
+.help-panel-close {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px;
+  padding: 0; border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--c-muted); cursor: pointer;
+}
+.help-panel-close:hover { color: var(--c-ink); background: var(--c-subtle); border-color: var(--c-border); }
+.help-panel-close:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+.help-panel-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 16px 20px 24px; }
+.help-panel-body .help-note { margin: 0 0 12px; }
+.help-panel-body .help-article { font-size: 14px; }
+.help-panel-body .help-article > :first-child { margin-top: 0; }
+.help-panel-body .help-article h3 { font-size: 15px; }
+.help-panel-body .help-article h4 { font-size: 14px; }
+.help-panel-body .help-article table { display: block; overflow-x: auto; }
+.help-panel-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 20px; border-top: 1px solid var(--c-border); }
 
 .help-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 28px; align-items: start; }
 .help-toc { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; padding-right: 6px; font-size: 13px; }
 .help-toc a { display: block; padding: 3px 8px; border-radius: var(--radius-sm); color: var(--c-ink-2); text-decoration: none; }
 .help-toc a.l3 { padding-left: 20px; color: var(--c-muted); }
 .help-toc a:hover { background: var(--c-subtle); color: var(--c-ink); }
-.help-toc a.on { background: var(--c-nav-active); color: var(--c-accent); }
+.help-toc a.on { background: var(--c-selected); color: var(--c-ink); box-shadow: inset 0 0 0 1px var(--c-selected-edge); }
 .help-search { width: 100%; margin-bottom: 10px; }
 .help-note { padding: 10px 12px; border-radius: var(--radius); background: var(--c-info-soft); color: var(--c-info-ink); font-size: 13px; }
 .help-note a { color: inherit; }
 .help-gloss { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
 .help-gloss a { display: block; padding: 10px 12px; border: 1px solid var(--c-border); border-radius: var(--radius); color: var(--c-ink-2); font-size: 13px; line-height: 1.45; text-decoration: none; }
+.help-gloss a { display: flex; flex-direction: column; }
 .help-gloss a:hover { border-color: var(--c-border-strong); background: var(--c-subtle); }
+.help-gloss-go { margin-top: auto; padding-top: 6px; color: var(--c-info-ink); font-size: 12px; font-weight: 500; }
+.help-gloss a:hover .help-gloss-go { text-decoration: underline; }
+.help-gloss-box > summary { cursor: pointer; list-style: none; }
+.help-gloss-box > summary::-webkit-details-marker { display: none; }
+.help-gloss-box > summary h2 { display: inline; }
+.help-gloss-box > summary::before { content: "▸"; display: inline-block; width: 18px; color: var(--c-muted); transition: transform 0.15s ease-out; }
+.help-gloss-box[open] > summary::before { transform: rotate(90deg); }
+.help-gloss-box > summary:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; border-radius: var(--radius-sm); }
 .help-gloss b { display: block; margin-bottom: 2px; color: var(--c-ink); }
 .help-gloss code { display: block; margin-top: 4px; color: var(--c-muted); font: 11px/1.4 var(--font-mono); }
 .help-article { max-width: 880px; color: var(--c-ink-2); line-height: 1.6; }
@@ -2213,7 +2277,7 @@ th .help-i { margin-left: 4px; }
 .help-article a { color: var(--c-info-ink); }
 .help-article hr { border: 0; border-top: 1px solid var(--c-border); }
 .help-article .help-flash { animation: help-flash 1.6s ease-out; }
-@keyframes help-flash { from { background: var(--c-accent-soft); } to { background: transparent; } }
+@keyframes help-flash { from { background: var(--c-info-soft); } to { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .help-article .help-flash { animation: none; } }
 @media (max-width: 900px) {
   .help-layout { grid-template-columns: minmax(0, 1fr); }

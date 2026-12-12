@@ -114,8 +114,9 @@ export default function Priorities() {
                   <div key={lvl} className="risk-row">
                     <span className={`risk risk-${lvl}`}>{lvl}</span>
                     <div className="bar">
+                      {/* neutral: the risk badge carries the colour, clay stays an alarm */}
                       <div
-                        className="bar-gap"
+                        className="bar-share"
                         style={{ width: `${b.rules ? (b.below_target / b.rules) * 100 : 0}%` }}
                       />
                     </div>

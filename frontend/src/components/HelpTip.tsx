@@ -1,16 +1,21 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Link, useLocation } from "react-router-dom";
-import { GLOSSARY, helpHref, helpSectionFor, type HelpKey } from "../help";
+import { useLocation } from "react-router-dom";
+import { GLOSSARY, helpSectionFor, type HelpKey } from "../help";
 import { t } from "../i18n";
+import { HelpLink } from "./HelpPanel";
 
 // Only one explanation is open at a time: opening one closes the other.
 let closeOpen: (() => void) | null = null;
 
 /**
  * The ⓘ next to a score, rating or term (#126): a short explanation with its formula and a link
- * to the guide section. Opens on hover, keyboard focus or tap; Escape, a click elsewhere or
- * scrolling close it.
+ * to the guide section. Opens on hover, keyboard focus or tap; Escape, a click elsewhere,
+ * scrolling or moving the focus away close it.
+ *
+ * The popover sits at the end of the page (so tables and scroll boxes do not cut it off), which
+ * is outside the tab order: Tab on the ⓘ moves into its link, Tab from the link on to whatever
+ * follows the ⓘ, Shift+Tab back to the ⓘ.
  */
 export function HelpTip({ k, label }: { k: HelpKey; label?: string }) {
   const g = GLOSSARY[k];
@@ -20,6 +25,7 @@ export function HelpTip({ k, label }: { k: HelpKey; label?: string }) {
   const pop = useRef<HTMLDivElement>(null);
   const timer = useRef<number>();
   const id = useId();
+  const termId = useId();
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
 
   const show = () => {
@@ -80,6 +86,14 @@ export function HelpTip({ k, label }: { k: HelpKey; label?: string }) {
     setPos({ left, top });
   }, [open]);
 
+  const more = () => pop.current?.querySelector<HTMLElement>("a");
+  // closes when the focus leaves both the ⓘ and its popover
+  const onBlur = (e: FocusEvent) => {
+    const to = e.relatedTarget as Node | null;
+    if (to && (pop.current?.contains(to) || btn.current?.contains(to))) return;
+    if (to) hide();
+  };
+
   return (
     <>
       <button
@@ -88,7 +102,7 @@ export function HelpTip({ k, label }: { k: HelpKey; label?: string }) {
         className="help-i"
         aria-label={label ?? t("What is {term}?", { term: g.term })}
         aria-expanded={open}
-        aria-describedby={open ? id : undefined}
+        aria-controls={open ? id : undefined}
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -98,6 +112,13 @@ export function HelpTip({ k, label }: { k: HelpKey; label?: string }) {
         onPointerEnter={(e) => e.pointerType === "mouse" && later(show, 250)}
         onPointerLeave={(e) => e.pointerType === "mouse" && later(hide, 200)}
         onFocus={(e) => e.currentTarget.matches(":focus-visible") && show()}
+        onBlur={onBlur}
+        onKeyDown={(e) => {
+          if (e.key === "Tab" && !e.shiftKey && open && more()) {
+            e.preventDefault();
+            more()!.focus();
+          }
+        }}
       >
         i
       </button>
@@ -106,24 +127,52 @@ export function HelpTip({ k, label }: { k: HelpKey; label?: string }) {
           <div
             ref={pop}
             id={id}
-            role="tooltip"
+            role="dialog"
+            aria-modal="false"
+            aria-labelledby={termId}
             className="help-pop"
             style={pos ? { left: pos.left, top: pos.top } : { visibility: "hidden", left: 0, top: 0 }}
             onPointerEnter={() => window.clearTimeout(timer.current)}
             onPointerLeave={(e) => e.pointerType === "mouse" && later(hide, 200)}
             onClick={(e) => e.stopPropagation()}
+            onBlur={onBlur}
+            onKeyDown={(e) => {
+              if (e.key !== "Tab") return;
+              e.preventDefault();
+              if (e.shiftKey) {
+                btn.current?.focus();
+                return;
+              }
+              const after = nextFocusable(btn.current);
+              hide();
+              (after ?? btn.current)?.focus();
+            }}
           >
-            <strong className="help-pop-term">{g.term}</strong>
+            <strong className="help-pop-term" id={termId}>
+              {g.term}
+            </strong>
             <p>{g.text}</p>
             {formula && <code className="help-formula">{formula}</code>}
-            <Link className="help-more" to={helpHref(g.anchor)} onClick={hide}>
+            <HelpLink className="help-more" anchor={g.anchor} onOpen={hide}>
               {t("Learn more in the guide")} →
-            </Link>
+            </HelpLink>
           </div>,
           document.body,
         )}
     </>
   );
+}
+
+/** The next element in the tab order after `el`, for leaving a popover that lives elsewhere. */
+function nextFocusable(el: HTMLElement | null): HTMLElement | null {
+  if (!el) return null;
+  const all = Array.from(
+    document.querySelectorAll<HTMLElement>(
+      "a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])",
+    ),
+  ).filter((n) => n.tabIndex >= 0 && n.offsetParent !== null && !n.closest(".help-pop"));
+  const i = all.indexOf(el);
+  return i >= 0 ? (all[i + 1] ?? null) : null;
 }
 
 /** A label with its ⓘ, kept together on one line. */
@@ -140,13 +189,13 @@ export function WithHelp({ k, children }: { k: HelpKey; children: ReactNode }) {
 export function PageHelp() {
   const { pathname } = useLocation();
   return (
-    <Link
+    <HelpLink
       className="page-help"
-      to={helpHref(helpSectionFor(pathname))}
+      anchor={helpSectionFor(pathname)}
       title={t("Help for this page (?)")}
       aria-label={t("Help for this page")}
     >
       ?
-    </Link>
+    </HelpLink>
   );
 }

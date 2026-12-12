@@ -44,7 +44,7 @@ measure the result.
 | **Verify** | **Due checks** for rules and log sources. **Campaigns**: purple team tests in rounds with red and blue team, editable and deletable while open, rounds handed back to red or blue, tags with filters, quick tests, a test library and limited red team accounts. **Findings**: attacks that were only logged or missed | [Verify](docs/user-guide.md#5-verify) |
 | **Measure** | **Output metrics**: alerts, incidents and false positives per rule and month, from CSV, Microsoft Sentinel / Defender XDR incident exports or a SIEM push. **History & trends** from snapshots. **Reports & exports**: PDF management report, classic MaGMa Excel, JSON, Navigator layer | [Measure](docs/user-guide.md#6-measure) |
 | **Settings** | Business and compliance drivers, STRIDE mapping, reference lists, Excel and DeTT&CT import, SIEM API tokens and rule inventory, two-way git sync, users, single sign-on (OIDC, Entra ID), audit log | [Settings](docs/user-guide.md#7-settings) |
-| **Help** | The user guide inside the app, with search; an ⓘ next to every score and rating with a short explanation and formula; a **?** next to each page title (or the **?** key) opens the matching section | [Help and explanations](docs/user-guide.md#help-and-explanations) |
+| **Help** | The user guide inside the app, with search; an ⓘ next to every score and rating with a short explanation and formula; a **?** next to each page title (or the **?** key) opens the matching section in a panel beside the page | [Help and explanations](docs/user-guide.md#help-and-explanations) |
 
 ## Screenshots
 
@@ -523,6 +523,24 @@ SQLite and on PostgreSQL 16 (including a check that the migrations match the mod
 (`v*`) push the image to GHCR.
 
 Database changes need an Alembic migration in `backend/app/migrations/`.
+
+### Screenshots of the user guide
+
+`frontend/scripts/guide-screenshots.mjs` retakes every image in `docs/screenshots` from a running
+app, so the guide (also shown in the app's help) matches the screens after a UI change. Start a
+throwaway instance with `ALLOW_DEMO_DATA=true` (backend and `npm run dev`), then:
+
+```bash
+cd frontend
+npx playwright install chromium        # once, or set CHROMIUM to a browser binary
+VULCAN_PASSWORD=… node scripts/guide-screenshots.mjs --prepare   # all shots
+VULCAN_PASSWORD=… node scripts/guide-screenshots.mjs home due-checks   # only these
+```
+
+`--prepare` loads the demo data (which replaces all data) and adds the systems, interviews,
+campaigns, tests, tasks and log source details the shots show. It refuses to run when the server
+does not allow demo data. `VULCAN_URL` (default `http://localhost:5173`) and `VULCAN_USER`
+(default `admin`) point it elsewhere.
 
 ## API
 

@@ -5,11 +5,12 @@ import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import "./fonts.css";
 import "./styles.css";
 import { loadLanguage } from "./i18n";
-import { installValidityMessages } from "./lib/validity";
 
 async function start() {
   // the texts first: the app's modules translate labels when they are loaded
   await loadLanguage();
+  // loaded only now: it pulls in lib/format, whose labels are translated when the module loads
+  const { installValidityMessages } = await import("./lib/validity");
   installValidityMessages();
   const { default: App } = await import("./App");
   // A data router (one catch-all route around the app's own <Routes>) so pages can hold back a

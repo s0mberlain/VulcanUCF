@@ -63,7 +63,7 @@ export function loadWork(user: Pick<User, "username">, force = false): Promise<W
           kind: "rule",
           code: d.code,
           title: d.name,
-          context: failed ? t("Last check found issues") : !d.due ? t("Never verified") : over ? t("Check overdue") : t("Check due soon"),
+          context: failed ? t("Issues found") : !d.due ? t("Never verified") : over ? t("Check overdue") : t("Check due soon"),
           due: d.due,
           urgency: failed ? 0 : over ? 1 : 2,
           late: over,
@@ -82,7 +82,7 @@ export function loadWork(user: Pick<User, "username">, force = false): Promise<W
           title: x.name,
           context:
             x.status === "issues"
-              ? t("Last check found issues")
+              ? t("Issues found")
               : x.status === "never"
                 ? t("Never verified")
                 : x.status === "overdue"

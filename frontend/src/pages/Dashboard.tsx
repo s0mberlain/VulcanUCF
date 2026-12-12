@@ -96,7 +96,7 @@ export function DueBadge({ d }: { d: Pick<DueRule, "due" | "overdue" | "days_lef
     return (
       <span className="due-state">
         <span className="badge-gap" title={t("The last check on {date} found issues", { date: fmtDate(d.issues_at) })}>
-          {t("Last check found issues")}
+          {t("Issues found")}
         </span>
         <span className="small muted">{dueText(d)}</span>
       </span>
@@ -105,8 +105,11 @@ export function DueBadge({ d }: { d: Pick<DueRule, "due" | "overdue" | "days_lef
   return <span className="pill pill-ok">{dueText(d)}</span>;
 }
 
+type LoadState = "loading" | "failed" | "ready";
+
 /** One KPI tile: the label links to the list behind the figure. */
-function KpiTile({ k, ready }: { k: Tile; ready: boolean }) {
+function KpiTile({ k, state }: { k: Tile; state: LoadState }) {
+  const ready = state === "ready";
   const rating = ready ? rateKpi(k.value, !!k.lower) : null;
   return (
     <div className="card kpi">
@@ -117,13 +120,23 @@ function KpiTile({ k, ready }: { k: Tile; ready: boolean }) {
         <HelpTip k={k.help} />
       </span>
       <div className="kpi-head">
-        <span className="kpi-value">{ready ? pct(k.value) : "–"}</span>
+        <span className="kpi-value">
+          {ready ? (
+            pct(k.value)
+          ) : state === "failed" ? (
+            <span className="value-unknown" title={t("Could not be loaded")}>
+              –<span className="sr-only">{t("Could not be loaded")}</span>
+            </span>
+          ) : (
+            <span className="value-loading" aria-hidden="true">…</span>
+          )}
+        </span>
         {rating && <span className={`kpi-rating rating-${rating}`}>{RATING_LABEL[rating]}</span>}
       </div>
       <div className="bar">
         <div style={{ width: `${Math.round((k.value ?? 0) * 100)}%` }} className={rating ? `rating-${rating}` : ""} />
       </div>
-      <span className="kpi-sub">{ready ? k.sub : "…"}</span>
+      <span className="kpi-sub">{ready ? k.sub : state === "failed" ? t("Not loaded") : "\u00a0"}</span>
       {k.lower && (
         <span className="kpi-good">
           <span aria-hidden="true">↓</span> {t("Lower is better")}
@@ -146,7 +159,9 @@ function Attention({
   tasksLate,
   tasksMine,
   logSources,
-  ready,
+  state,
+  error,
+  onRetry,
 }: {
   failed: number | null;
   overdue: number | null;
@@ -159,11 +174,14 @@ function Attention({
   tasksLate: number | null;
   tasksMine: number | null;
   logSources: number | null;
-  ready: boolean;
+  /** ready: everything loaded; partial: some lists failed, the rest is shown */
+  state: "loading" | "partial" | "ready";
+  error: string | null;
+  onRetry: () => void;
 }) {
   const items = [
     // ranked: a failed check is a detection gap now; overdue and never verified are next; due soon last
-    { n: failed, label: t("rules whose last check found issues"), to: "/verification/due?f=failed", action: t("Show failed checks"), tone: "poor" },
+    { n: failed, label: t("rules whose last check found issues"), to: "/verification/due?f=failed", action: t("Show issues found"), tone: "poor" },
     // one row for "late", the same number and word as the Due checks menu entry and chip
     {
       n: overdue === null || never === null ? null : overdue + never,
@@ -184,10 +202,16 @@ function Attention({
   return (
     <section className="card stack-sm attention" aria-labelledby="needh">
       <h2 id="needh">{t("Needs attention")}</h2>
-      {!ready ? (
-        <p className="muted small">…</p>
+      {state === "partial" && (
+        <ErrorNote error={t("Not everything could be loaded, so this list may be incomplete. {reason}", { reason: error ?? "" })} onRetry={onRetry} />
+      )}
+      {state === "loading" ? (
+        <p className="muted small" role="status">
+          {t("Loading…")}
+        </p>
       ) : items.length === 0 ? (
-        <p className="muted">{t("Nothing needs attention right now.")}</p>
+        // "nothing to do" only when every list answered
+        state === "ready" && <p className="muted">{t("Nothing needs attention right now.")}</p>
       ) : (
         <ul className="plain-list attention-list">
           {items.map((x) => (
@@ -219,7 +243,16 @@ export default function Dashboard() {
   const logSources = useLoad(() => api.logSourceStatuses());
   const s = scores.data;
   const tiles = kpiTiles(s ? s.kpis : ({} as Kpis));
-  const ready = due.data !== null && requests.data !== null && systems.data !== null && interviewsDue.data !== null;
+  // Needs attention is built from these lists; a failed one is named, never shown as "nothing"
+  const attentionLoads = [due, requests, systems, interviewsDue, testGaps, tasks, logSources];
+  const attentionFailed = attentionLoads.filter((l) => l.error !== null);
+  const attentionState: "loading" | "partial" | "ready" = attentionFailed.length
+    ? "partial"
+    : attentionLoads.some((l) => l.data === null)
+      ? "loading"
+      : "ready";
+  const retryAttention = () => attentionFailed.forEach((l) => void l.reload());
+  const scoreState: LoadState = s ? "ready" : scores.error ? "failed" : "loading";
 
   return (
     <>
@@ -243,10 +276,12 @@ export default function Dashboard() {
         </div>
       </header>
 
-      <ErrorNote error={scores.error} />
+      <ErrorNote error={scores.error} onRetry={() => void scores.reload()} />
 
       <Attention
-        ready={ready}
+        state={attentionState}
+        error={attentionFailed[0]?.error ?? null}
+        onRetry={retryAttention}
         failed={due.data ? due.data.filter((d) => matchesDue(d, "failed")).length : null}
         overdue={due.data ? due.data.filter((d) => matchesDue(d, "overdue")).length : null}
         never={due.data ? due.data.filter((d) => matchesDue(d, "never")).length : null}
@@ -268,17 +303,15 @@ export default function Dashboard() {
         </h2>
         <div className="kpi-grid kpi-grid-4">
           {tiles.main.map((k) => (
-            <KpiTile key={k.label} k={k} ready={!!s} />
+            <KpiTile key={k.label} k={k} state={scoreState} />
           ))}
         </div>
-        <p className="muted small">
-          {t("Figures as of {date}.", { date: fmtDate(today()) })}
-        </p>
+        {s && <p className="muted small">{t("Figures as of {date}.", { date: fmtDate(today()) })}</p>}
         <details className="kpi-more">
           <summary>{t("More figures")}</summary>
           <div className="kpi-grid kpi-grid-4">
             {tiles.more.map((k) => (
-              <KpiTile key={k.label} k={k} ready={!!s} />
+              <KpiTile key={k.label} k={k} state={scoreState} />
             ))}
           </div>
         </details>
@@ -345,6 +378,7 @@ export default function Dashboard() {
 
       <section className="card stack-sm" aria-labelledby="ch">
         <h2 id="ch">{t("Recent config commits")}</h2>
+        <ErrorNote error={commits.error} onRetry={() => void commits.reload()} />
         {commits.data && !commits.data.length && <p className="muted small">{t("No configurations yet.")}</p>}
         <ul className="link-list">
           {commits.data?.map((c) => (
@@ -364,12 +398,20 @@ export default function Dashboard() {
           ))}
         </ul>
       </section>
-      <DriverCoverageCards data={drivers.data} error={drivers.error} />
+      <DriverCoverageCards data={drivers.data} error={drivers.error} onRetry={() => void drivers.reload()} />
     </>
   );
 }
 
-function DriverCoverageCards({ data, error }: { data: DriverCoverageReport | null; error: string | null }) {
+function DriverCoverageCards({
+  data,
+  error,
+  onRetry,
+}: {
+  data: DriverCoverageReport | null;
+  error: string | null;
+  onRetry: () => void;
+}) {
   return (
     <div className="two-col even">
       <section className="card table-card" aria-labelledby="bdc">
@@ -381,7 +423,7 @@ function DriverCoverageCards({ data, error }: { data: DriverCoverageReport | nul
             {t("Drivers")}
           </Link>
         </div>
-        <ErrorNote error={error} />
+        <ErrorNote error={error} onRetry={onRetry} />
         <div className="scroll-x">
         <table className="table table-compact">
           <thead>
