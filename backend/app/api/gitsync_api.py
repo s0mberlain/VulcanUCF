@@ -40,8 +40,13 @@ class GitStatus(BaseModel):
 
 
 def _count(db: DB, *where) -> int:
-    # only rule configurations are synced (L2 configurations are no longer used, issue #25)
-    q = select(func.count()).select_from(ConfigCommit).where(ConfigCommit.l3_id.is_not(None))
+    # rule configurations and log source configuration files (issue #118) are synced; L2
+    # configurations are no longer used (issue #25)
+    q = (
+        select(func.count())
+        .select_from(ConfigCommit)
+        .where(ConfigCommit.l3_id.is_not(None) | ConfigCommit.ls_file_id.is_not(None))
+    )
     return db.scalar(q.where(*where)) or 0
 
 

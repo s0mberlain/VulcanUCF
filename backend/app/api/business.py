@@ -14,6 +14,7 @@ from app.models import (
     ComplianceSource,
     L2UseCase,
     L3UseCase,
+    LogSourceConfigFile,
     ReferenceItem,
     RefKind,
     RoundDetection,
@@ -145,8 +146,20 @@ def delete_ref(
         if kind == RefKind.detection_technology
         else 0
     )
-    if (used or systems or detections) and not confirm:
+    # configuration files (issue #118) and their history go with the log source
+    files = (
+        db.scalar(
+            select(func.count())
+            .select_from(LogSourceConfigFile)
+            .where(LogSourceConfigFile.item_id == item.id)
+        )
+        if kind == RefKind.log_source
+        else 0
+    )
+    if (used or systems or detections or files) and not confirm:
         parts = []
+        if files:
+            parts.append(f"{files} configuration files (they are deleted with their history)")
         if detections:
             parts.append(f"{detections} test results (the name stays there as text)")
         if used:

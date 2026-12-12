@@ -741,14 +741,39 @@ its last check.
 
 ![Log sources](screenshots/log-sources.png)
 
-- **New log source** adds one. Click a name to open its details, where you set the **owner** and
-  its own check **interval**, see the check history, and **Rename** or **Delete** it.
+- **New log source** adds one. Click a name to open its details, where you set the **owner**, its
+  own check **interval** and **Details** (Markdown: collectors, network path, contacts, known
+  limitations), see the check history, and **Rename** or **Delete** it.
 - Renaming updates every rule. A log source that is still in use is only deleted after the app
   has listed the rules that use it and you confirmed.
 - When a log source is overdue or its last check found issues, every rule that uses it shows a
   warning on its page, and its chip is marked ⚠ in the rule tables. Rule scores do not change.
 
 How to check a log source is described under [Due checks](#check-a-log-source).
+
+#### Configuration files
+
+The **Configuration files** tab of a log source stores how it is set up: a Cribl pipeline, a
+Sentinel data collection rule, an agent or system config. The **Config files** column of the log
+source table shows how many each has and opens the tab.
+
+![Configuration files of a log source](screenshots/log-source-config-files.png)
+
+- **New file** asks for a name (unique within the log source), a **platform** (Cribl, Sentinel,
+  Splunk, Agent / collector, System, Other), a **format** and an optional description. **Upload
+  file** does the same with a file from your computer as the first version; the format is guessed
+  from the file extension.
+- Each file is versioned like a [rule configuration](#keep-the-rule-configuration-under-version-control): edit it in the **Editor** and
+  **Commit** with a message, compare versions under **Diff**, set **Tags** and **Restore** an older
+  version as a new one. When someone committed in between, your commit is refused with the changes,
+  so nothing is overwritten.
+- *JSON*, *YAML* and *XML* are checked before each commit, and a commit with a syntax error is
+  refused. *Plain text* is not checked.
+- **Edit details** renames a file or changes its platform, format or description; the change shows
+  in its history. **Archive** hides a file and makes it read only; its history stays, and **Show
+  archived** and **Restore file** bring it back. A log source holds up to 50 files.
+- When a log source check is saved without issues, the current version of each file gets the tag
+  `verified-<date>`, and the check history lists the versions that were checked.
 
 #### Data components
 
@@ -832,6 +857,9 @@ Rules only work when their logs arrive complete and unfiltered. Open the **Log s
 | **Configuration** | Source and collector are configured as documented |
 | **Filtering** | Filters and parsers drop nothing the rules need |
 | **Responsibilities** | Owner and contacts are known and up to date |
+
+The *Configuration* item lists the current version of each [configuration
+file](#configuration-files). A check without issues tags each of them `verified-<date>`.
 
 As for rules, only a check without issues moves the due date. Admins set the default interval under
 *Settings → General → Verification intervals*; each log source can set its own in its details.
@@ -1203,9 +1231,13 @@ When the administrator has connected a git repository, this section shows its st
 
 - Every configuration commit is pushed as a real git commit to `usecases/<L1>/<L2>/<L3>.json`.
   Tags become `<code>/<tag>`, for example `AO-CRE-01/verified-2026-11-13`.
+- Configuration files of log sources go to `logsources/<log source>/<file name>`, for example
+  `logsources/firewall/cribl-paloalto.json`. Renaming or archiving a file moves or removes it with
+  a commit; restoring it puts it back.
 - With two-way sync, changes that people push to those files are read back into the app as new
   commits, marked *from git*.
-- Changes that could not be taken over (a conflict, invalid JSON, an unknown path) are listed here.
+- Changes that could not be taken over (a conflict, invalid JSON, YAML or XML, an unknown path) are
+  listed here.
 
 ### Single sign-on
 

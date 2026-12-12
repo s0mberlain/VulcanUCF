@@ -1,4 +1,5 @@
-"""JSON configuration history of L3 rules: commits, diffs and tags (docs/PLAN.md section 4a).
+"""Configuration history of L3 rules (JSON) and of log source configuration files (JSON, YAML,
+XML or plain text, issue #118): commits, diffs and tags (docs/PLAN.md section 4a).
 
 Works like git without exposing git: every save is an immutable commit with the full text,
 a restore is a new commit with old content, and a save based on an outdated commit is refused.
@@ -14,7 +15,7 @@ from datetime import UTC, date, datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import ConfigCommit, ConfigTag, L2UseCase, L3UseCase
+from app.models import ConfigCommit, ConfigTag, L2UseCase, L3UseCase, LogSourceConfigFile
 
 MAX_CONFIG_BYTES = 256 * 1024
 TAG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
@@ -43,12 +44,71 @@ def check_json(content: str) -> ConfigCheck:
     return ConfigCheck(True)
 
 
+def check_yaml(content: str) -> ConfigCheck:
+    import yaml
+
+    if not content.strip():
+        return ConfigCheck(True)
+    try:
+        list(yaml.safe_load_all(content))
+    except yaml.MarkedYAMLError as e:
+        mark = e.problem_mark
+        return ConfigCheck(
+            False,
+            (e.problem or str(e)).strip(),
+            mark.line + 1 if mark else None,
+            mark.column + 1 if mark else None,
+        )
+    except yaml.YAMLError as e:
+        return ConfigCheck(False, str(e).strip())
+    except RecursionError:
+        return ConfigCheck(False, "The YAML is nested too deeply")
+    return ConfigCheck(True)
+
+
+def check_xml(content: str) -> ConfigCheck:
+    # defusedxml refuses entity tricks (billion laughs, external entities) instead of expanding
+    from defusedxml import DefusedXmlException
+    from defusedxml.ElementTree import ParseError, fromstring
+
+    if not content.strip():
+        return ConfigCheck(True)
+    try:
+        fromstring(content.encode())
+    except ParseError as e:
+        line, col = getattr(e, "position", (None, None))
+        return ConfigCheck(
+            False, str(e).split(":")[0], line, (col + 1) if col is not None else None
+        )
+    except DefusedXmlException as e:
+        return ConfigCheck(False, f"Not allowed in XML here: {type(e).__name__}")
+    return ConfigCheck(True)
+
+
+def check_content(fmt: str, content: str) -> ConfigCheck:
+    """Syntax check of a configuration in the given format; plain text is never refused."""
+    if len(content.encode()) > MAX_CONFIG_BYTES:
+        return ConfigCheck(False, f"Configuration is larger than {MAX_CONFIG_BYTES // 1024} KB")
+    if fmt == "json":
+        return check_json(content)
+    if fmt == "yaml":
+        return check_yaml(content)
+    if fmt == "xml":
+        return check_xml(content)
+    return ConfigCheck(True)
+
+
+FORMAT_LABEL = {"json": "JSON", "yaml": "YAML", "xml": "XML", "text": "plain text"}
+
+
 def commit_sha(parent: str | None, author: str, at: datetime, message: str, content: str) -> str:
     payload = f"parent {parent or '-'}\nauthor {author}\ndate {at.isoformat()}\n\n{message}\n\0"
     return hashlib.sha256(payload.encode() + content.encode()).hexdigest()
 
 
-def owner_filter(obj: L2UseCase | L3UseCase):
+def owner_filter(obj: L2UseCase | L3UseCase | LogSourceConfigFile):
+    if isinstance(obj, LogSourceConfigFile):
+        return ConfigCommit.ls_file_id == obj.id
     col = ConfigCommit.l2_id if isinstance(obj, L2UseCase) else ConfigCommit.l3_id
     return col == obj.id
 
@@ -98,6 +158,8 @@ def make_commit(
     )
     if isinstance(obj, L2UseCase):
         c.l2_id = obj.id
+    elif isinstance(obj, LogSourceConfigFile):
+        c.ls_file_id = obj.id
     else:
         c.l3_id = obj.id
     db.add(c)
@@ -160,7 +222,9 @@ def diff_lines(old: str, new: str, context: int = 3) -> dict:
 
 def heads_for(db: Session, level: str, ids: list[int]) -> dict[int, ConfigCommit]:
     """Latest commit per use case id, for list views."""
-    col = ConfigCommit.l2_id if level == "l2" else ConfigCommit.l3_id
+    col = {"l2": ConfigCommit.l2_id, "ls_file": ConfigCommit.ls_file_id}.get(
+        level, ConfigCommit.l3_id
+    )
     if not ids:
         return {}
     latest = (

@@ -12,6 +12,7 @@ import { useAuth } from "../auth";
 import { Markdown, MarkdownField } from "../components/Markdown";
 import { DataComponentsEditor, DcBar } from "../components/DataComponents";
 import { DettectImportDialog } from "../components/DettectImport";
+import { LogSourceConfigFiles } from "../components/LogSourceConfigFiles";
 import { deleteRefConfirmed, RefFormDialog } from "../components/RefEditor";
 import { ErrorNote, Modal, ShowMore, useLoad, useShowMore, DateInput } from "../components/ui";
 import { fmtDate } from "../lib/format";
@@ -19,6 +20,7 @@ import { CHECK_HINT, CHECK_LABEL, STATE_CLASS, STATE_LABEL } from "../lib/logSou
 import { t } from "../i18n";
 
 type Filter = "all" | "overdue" | "issues" | "due";
+type DialogTab = "dc" | "cfg" | "history";
 
 const WINDOWS = [
   { days: 30, label: t("Next 30 days") },
@@ -80,6 +82,11 @@ export function LogSourceList({ mode }: { mode: "checks" | "catalogue" }) {
   const [q, setQ] = useState("");
   const [verifying, setVerifying] = useState<LogSourceStatus | null>(null);
   const [details, setDetails] = useState<LogSourceStatus | null>(null);
+  const [detailsTab, setDetailsTab] = useState<DialogTab>("dc");
+  const open = (x: LogSourceStatus, tab: DialogTab = "dc") => {
+    setDetailsTab(tab);
+    setDetails(x);
+  };
   const rows = useLoad(() => api.logSourceStatuses(days), [days]);
   const catalogue = useLoad(() => api.dataComponents(), []);
   const dcTotal = catalogue.data?.groups.reduce((n, g) => n + g.components.length, 0) ?? 0;
@@ -186,6 +193,7 @@ export function LogSourceList({ mode }: { mode: "checks" | "catalogue" }) {
               <th>{t("Owner")}</th>
               {!checks && <th>{t("Used by")}</th>}
               {!checks && <th>{t("Data components")}</th>}
+              {!checks && <th>{t("Config files")}</th>}
               {checks && <th>{t("Last verified")}</th>}
               {checks && <th>{t("Due")}</th>}
               <th>{t("State")}</th>
@@ -198,7 +206,7 @@ export function LogSourceList({ mode }: { mode: "checks" | "catalogue" }) {
             {page.shown.map((x) => (
               <tr key={x.id}>
                 <td>
-                  <button type="button" className="link-btn strong-500" onClick={() => setDetails(x)}>
+                  <button type="button" className="link-btn strong-500" onClick={() => open(x)}>
                     {x.name}
                   </button>
                   {x.description && <div className="small muted clamp-2">{x.description}</div>}
@@ -219,13 +227,13 @@ export function LogSourceList({ mode }: { mode: "checks" | "catalogue" }) {
                       type="button"
                       className="link-btn dc-cell"
                       title={t("{full} Full · {partial} Partial", { full: x.dc_full, partial: x.dc_partial })}
-                      onClick={() => setDetails(x)}
+                      onClick={() => open(x)}
                     >
                       <DcBar full={x.dc_full} partial={x.dc_partial} total={dcTotal} width={90} />
                       <span>{t("{full} Full · {partial} Partial", { full: x.dc_full, partial: x.dc_partial })}</span>
                     </button>
                   ) : (
-                    <button type="button" className="link-btn muted" onClick={() => setDetails(x)}>
+                    <button type="button" className="link-btn muted" onClick={() => open(x)}>
                       {editor ? t("Not mapped yet – map") : t("Not mapped yet")}
                     </button>
                   )}
@@ -234,6 +242,23 @@ export function LogSourceList({ mode }: { mode: "checks" | "catalogue" }) {
                       <Link to={`/attack?tab=suggestions&ls=${x.id}`}>{t("Suggestions for this source")}</Link>
                     </div>
                   )}
+                </td>
+                )}
+                {!checks && (
+                <td data-label={t("Config files")} className="small">
+                  <button
+                    type="button"
+                    className={"link-btn" + (x.config_files ? "" : " muted")}
+                    onClick={() => open(x, "cfg")}
+                  >
+                    {x.config_files === 1
+                      ? t("1 file")
+                      : x.config_files
+                        ? t("{n} files", { n: x.config_files })
+                      : editor
+                        ? t("None – add")
+                        : t("None")}
+                  </button>
                 </td>
                 )}
                 {checks && (
@@ -265,11 +290,11 @@ export function LogSourceList({ mode }: { mode: "checks" | "catalogue" }) {
                       {t("Record check")}
                     </button>
                   ) : !checks ? (
-                    <button type="button" className="btn btn-sm tap" onClick={() => setDetails(x)} aria-label={t("Details of {name}", { name: x.name })}>
+                    <button type="button" className="btn btn-sm tap" onClick={() => open(x)} aria-label={t("Details of {name}", { name: x.name })}>
                       {t("Details")}
                     </button>
                   ) : (
-                    <button type="button" className="btn btn-sm tap" onClick={() => setDetails(x)}>
+                    <button type="button" className="btn btn-sm tap" onClick={() => open(x)}>
                       {t("History")}
                     </button>
                   )}
@@ -278,7 +303,7 @@ export function LogSourceList({ mode }: { mode: "checks" | "catalogue" }) {
             ))}
             {ready && !shown.length && (
               <tr className="row-empty">
-                <td colSpan={checks ? 6 : 6} className="muted">
+                <td colSpan={checks ? 6 : 7} className="muted">
                   {all.length ? t("No log source matches the filter.") : t("No log sources yet. Add one with New log source.")}
                 </td>
               </tr>
@@ -294,6 +319,7 @@ export function LogSourceList({ mode }: { mode: "checks" | "catalogue" }) {
       {details && (
         <LogSourceDialog
           source={details}
+          initialTab={detailsTab}
           editor={editor}
           onClose={() => setDetails(null)}
           onSaved={() => void rows.reload()}
@@ -332,6 +358,8 @@ export function VerifyLogSourceDialog({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const issues = LOG_SOURCE_CHECKS.some((c) => checks[c].result === "issues");
+  const files = useLoad(() => api.lsFiles(source.id), [source.id]);
+  const versions = (files.data ?? []).filter((f) => f.head);
   const set = (c: LogSourceCheck, patch: Partial<{ result: CheckResult; note: string }>) =>
     setChecks((x) => ({ ...x, [c]: { ...x[c], ...patch } }));
 
@@ -383,6 +411,26 @@ export function VerifyLogSourceDialog({
                 value={checks[c].note}
                 onChange={(e) => set(c, { note: e.target.value })}
               />
+              {c === "configuration" && versions.length > 0 && (
+                <div className="ls-file-check small">
+                  <strong>
+                    {t("Configuration files")} ({versions.length})
+                  </strong>
+                  <ul>
+                    {versions.map((f) => (
+                      <li key={f.id}>
+                        <span className="mono">{f.name}</span> · r{f.head!.rev} ({f.head!.short}) · {f.head!.author},{" "}
+                        {fmtDate(f.head!.created_at)}
+                      </li>
+                    ))}
+                  </ul>
+                  <span className="muted">
+                    {issues
+                      ? t("A check with issues tags no file versions.")
+                      : t("Saved without issues, each of these versions gets a verified-<date> tag.")}
+                  </span>
+                </div>
+              )}
             </fieldset>
           ))}
         </div>
@@ -415,6 +463,7 @@ function LogSourceDialog({
   onSaved,
   onDeleted,
   onVerify,
+  initialTab = "dc",
 }: {
   source: LogSourceStatus;
   editor: boolean;
@@ -422,6 +471,7 @@ function LogSourceDialog({
   onSaved: () => void;
   onDeleted: () => void;
   onVerify: () => void;
+  initialTab?: DialogTab;
 }) {
   const [renaming, setRenaming] = useState(false);
   async function remove() {
@@ -432,18 +482,29 @@ function LogSourceDialog({
     }
   }
   const history = useLoad(() => api.logSourceHistory(source.id), [source.id]);
-  const [tab, setTab] = useState<"dc" | "history">("dc");
+  const [tab, setTab] = useState<DialogTab>(initialTab);
+  const [fileCount, setFileCount] = useState(source.config_files);
+  const [details, setDetailsText] = useState(source.details ?? "");
   const [owner, setOwner] = useState(source.owner);
   const [interval, setIntervalDays] = useState(source.verification_interval_days?.toString() ?? "");
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const dirty = owner !== source.owner || interval !== (source.verification_interval_days?.toString() ?? "");
+  const [savedDetails, setSavedDetails] = useState(source.details ?? "");
+  const dirty =
+    owner !== source.owner ||
+    interval !== (source.verification_interval_days?.toString() ?? "") ||
+    details !== savedDetails;
 
   async function save(e: FormEvent) {
     e.preventDefault();
     setError(null);
     try {
-      await api.logSourceProfile(source.id, { owner, verification_interval_days: interval ? Number(interval) : null });
+      const st = await api.logSourceProfile(source.id, {
+        owner,
+        verification_interval_days: interval ? Number(interval) : null,
+        details,
+      });
+      setSavedDetails(st.details);
       setSaved(true);
       onSaved();
     } catch (err) {
@@ -493,6 +554,26 @@ function LogSourceDialog({
               />
             </label>
           </div>
+          {editor ? (
+            <MarkdownField
+              label={t("Details")}
+              value={details}
+              rows={4}
+              maxLength={20000}
+              placeholder={t("How this log source is onboarded: collectors, network path, contacts, known limitations")}
+              onChange={(v) => {
+                setDetailsText(v);
+                setSaved(false);
+              }}
+            />
+          ) : (
+            details && (
+              <div className="field">
+                <span>{t("Details")}</span>
+                <Markdown text={details} className="md-preview" />
+              </div>
+            )
+          )}
           {editor && (
             <div className="row-actions start ls-profile-actions">
               <button type="submit" className="btn btn-sm" disabled={!dirty}>
@@ -520,6 +601,7 @@ function LogSourceDialog({
           {(
             [
               ["dc", t("Data components")],
+              ["cfg", t("Configuration files ({n})", { n: fileCount })],
               ["history", t("Check history")],
             ] as const
           ).map(([k, label]) => (
@@ -540,6 +622,16 @@ function LogSourceDialog({
         {/* Both panels stay mounted: switching tabs keeps unsaved data component changes. */}
         <div id="ls-panel-dc" role="tabpanel" aria-labelledby="ls-tab-dc" hidden={tab !== "dc"}>
           <DataComponentsEditor source={source} editor={editor} onSaved={onSaved} />
+        </div>
+        <div id="ls-panel-cfg" role="tabpanel" aria-labelledby="ls-tab-cfg" hidden={tab !== "cfg"}>
+          <LogSourceConfigFiles
+            source={source}
+            editor={editor}
+            onChanged={() => {
+              void api.lsFiles(source.id).then((fs) => setFileCount(fs.length));
+              onSaved();
+            }}
+          />
         </div>
         <div id="ls-panel-history" role="tabpanel" aria-labelledby="ls-tab-history" hidden={tab !== "history"} className="stack-sm">
         <ErrorNote error={history.error} />
@@ -565,6 +657,14 @@ function LogSourceDialog({
                   </span>
                 ))}
               </div>
+              {v.config_files?.length > 0 && (
+                <div className="small muted">
+                  {t("Configuration checked: {files}", {
+                    files: v.config_files.map((f) => `${f.name} r${f.rev}`).join(", "),
+                  })}
+                  {v.config_files.some((f) => f.tag) && ` · ${t("tagged {tag}", { tag: v.config_files.find((f) => f.tag)!.tag! })}`}
+                </div>
+              )}
               {v.note && <Markdown text={v.note} className="small" />}
             </li>
           ))}

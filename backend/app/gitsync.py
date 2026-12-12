@@ -14,6 +14,10 @@ that change a config file become new config commits in the app, with the git aut
 message. Each one keeps its git commit id, so it is never exported back. When the same config
 was also changed in the app and that change is not in git yet, the app version wins and is pushed
 on top; the git change stays in the repository history and is listed in the import notes.
+
+Configuration files of log sources (issue #118) go to `logsources/<log source>/<file name>`, in
+both directions the same way. When a file is renamed, archived or restored in the app, or its log
+source is renamed, a "layout" commit (trailer `Vulcan-Layout`) moves or removes it in git.
 """
 
 import base64
@@ -32,14 +36,25 @@ from sqlalchemy.orm import Session, sessionmaker
 from app import audit, configs
 from app.config import Settings
 from app.db import try_job_lock
-from app.models import ConfigCommit, ConfigTag, GitSyncState, L2UseCase, L3UseCase
+from app.models import (
+    ConfigCommit,
+    ConfigTag,
+    GitSyncState,
+    L2UseCase,
+    L3UseCase,
+    LogSourceConfigFile,
+    ReferenceItem,
+    RefKind,
+)
 
 log = logging.getLogger(__name__)
 
 # Trailer name from before the rename to Vulcan UCF. Existing repositories carry it on every
 # exported commit and the sync finds its own commits by it, so it stays.
 TRAILER = "Magma-Commit"
-OUR_TAG = re.compile(r"^[A-Z0-9]{2}-[A-Z0-9]{3}(-[0-9A-Z]+)?/")
+# marks commits that only move or remove log source configuration files (no new content)
+LAYOUT_TRAILER = "Vulcan-Layout"
+OUR_TAG = re.compile(r"^([A-Z0-9]{2}-[A-Z0-9]{3}(-[0-9A-Z]+)?|logsources/.+)/")
 
 
 class GitError(RuntimeError):
@@ -169,7 +184,34 @@ class Repo:
             )
 
 
+def slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "log-source"
+
+
+def ls_dir(db: Session, item: ReferenceItem) -> str:
+    """Folder of a log source: its name as a slug, with the id when two log sources share one."""
+    s = slug(item.name)
+    others = db.scalars(
+        select(ReferenceItem).where(
+            ReferenceItem.kind == RefKind.log_source, ReferenceItem.id != item.id
+        )
+    )
+    return f"{s}-{item.id}" if any(slug(o.name) == s for o in others) else s
+
+
+def ls_path(db: Session, f: LogSourceConfigFile) -> str:
+    return f"logsources/{ls_dir(db, f.item)}/{f.name}"
+
+
+def ls_code(db: Session, f: LogSourceConfigFile) -> str:
+    """Prefix of commit messages and tag names: a valid git ref (no spaces)."""
+    return f"logsources/{ls_dir(db, f.item)}/" + re.sub(r"[^A-Za-z0-9._-]+", "-", f.name)
+
+
 def path_for(db: Session, c: ConfigCommit) -> tuple[str, str]:
+    if c.ls_file_id:
+        f = db.get(LogSourceConfigFile, c.ls_file_id)
+        return ls_code(db, f), ls_path(db, f)
     if c.l3_id:
         l3 = db.get(L3UseCase, c.l3_id)
         l2 = l3.parent
@@ -194,17 +236,30 @@ This repository is written by the Vulcan UCF web application. Every configuratio
 the app appears here as a git commit with the same author, date and message. Tags are named
 `<use case>/<tag>`, for example `AO-CRE-01/verified-2026-11-13`.
 
-Layout: `usecases/<L1>/<L2>/<L3>.json` for an L3 rule. When two-way sync is on in the app,
-commits pushed here that change these files are read back into the app (valid JSON only,
-existing rules only); otherwise changes made directly in this repository are not read back.
+Layout: `usecases/<L1>/<L2>/<L3>.json` for an L3 rule and `logsources/<log source>/<file>` for
+a configuration file of a log source. When two-way sync is on in the app, commits pushed here
+that change these files are read back into the app (valid content only, existing rules and
+files only); otherwise changes made directly in this repository are not read back.
 """
 
 
 PATH_RE = re.compile(r"^usecases/([^/]+)/([^/]+)/([^/]+)\.json$")
+LS_PATH_RE = re.compile(r"^logsources/([^/]+)/([^/]+)$")
 
 
-def owner_for(db: Session, path: str) -> L2UseCase | L3UseCase | None:
-    """The use case a repository path belongs to (the inverse of path_for)."""
+def tracked(path: str) -> bool:
+    return bool(PATH_RE.match(path) or LS_PATH_RE.match(path))
+
+
+def owner_for(db: Session, path: str) -> L2UseCase | L3UseCase | LogSourceConfigFile | None:
+    """The use case or log source file a repository path belongs to (inverse of path_for)."""
+    if LS_PATH_RE.match(path):
+        for f in db.scalars(
+            select(LogSourceConfigFile).where(LogSourceConfigFile.archived.is_(False))
+        ):
+            if ls_path(db, f) == path:
+                return f
+        return None
     m = PATH_RE.match(path)
     if not m:
         return None
@@ -233,12 +288,17 @@ def import_remote(db: Session, repo: Repo, settings: Settings, res: Result, expo
         body = repo.git("show", "-s", "--format=%(trailers:key=" + TRAILER + ",valueonly)", sha)
         # anyone can write the trailer: only one naming a real app commit marks an app commit
         body = " ".join(v for v in body.split() if v in known)
+        layout = repo.git(
+            "show", "-s", "--format=%(trailers:key=" + LAYOUT_TRAILER + ",valueonly)", sha
+        )
+        if layout.strip():
+            body = body or "layout"  # the app moved or removed files: nothing to import
         files = repo.git(
             "diff-tree", "--no-commit-id", "--root", "-r", "--name-status", "--no-renames", sha
         )
         for line in files.splitlines():
             status, _, path = line.partition("\t")
-            if not PATH_RE.match(path):
+            if not tracked(path):
                 continue
             if body.strip():
                 changes.pop(path, None)  # the app wrote this file later: earlier edits are in it
@@ -246,28 +306,36 @@ def import_remote(db: Session, repo: Repo, settings: Settings, res: Result, expo
                 changes.setdefault(path, []).append((sha, status))
 
     unsynced = {
-        (c.l2_id, c.l3_id)
+        (c.l2_id, c.l3_id, c.ls_file_id)
         for c in db.scalars(select(ConfigCommit).where(ConfigCommit.source != "git"))
         if c.sha not in exported
     }
     for path, commits in changes.items():
         obj = owner_for(db, path)
         if obj is None:
-            res.notes.append(f"{path}: no such use case in the app, not imported")
+            what = "configuration file" if LS_PATH_RE.match(path) else "use case"
+            res.notes.append(f"{path}: no such {what} in the app, not imported")
             continue
-        key = (obj.id, None) if isinstance(obj, L2UseCase) else (None, obj.id)
+        if isinstance(obj, LogSourceConfigFile):
+            key, label, fmt, entity = (None, None, obj.id), path, obj.format, "log_source_config"
+        elif isinstance(obj, L2UseCase):
+            key, label, fmt, entity = (obj.id, None, None), obj.code, "json", "l2"
+        else:
+            key, label, fmt, entity = (None, obj.id, None), obj.code, "json", "l3"
         if key in unsynced:
             res.notes.append(
-                f"{obj.code}: changed in the app and in git ({commits[-1][0][:7]}); "
+                f"{label}: changed in the app and in git ({commits[-1][0][:7]}); "
                 "the app version was kept and pushed on top"
             )
             continue
         for sha, status in commits:
             content = "" if status == "D" else repo.git("show", f"{sha}:{path}", raw=True)
-            check = configs.check_json(content)
+            check = configs.check_content(fmt, content)
             if not check.valid:
                 where = f" (line {check.line})" if check.line else ""
-                res.notes.append(f"{obj.code}: git commit {sha[:7]} is not valid JSON{where}")
+                res.notes.append(
+                    f"{label}: git commit {sha[:7]} is not valid {configs.FORMAT_LABEL[fmt]}{where}"
+                )
                 continue
             current = configs.head(db, obj)
             if (current.content if current else "").strip() == content.strip():
@@ -289,8 +357,8 @@ def import_remote(db: Session, repo: Repo, settings: Settings, res: Result, expo
                 db,
                 None,
                 "config_import",
-                "l2" if key[0] else "l3",
-                obj.code,
+                entity,
+                label,
                 {"git_sha": sha, "rev": c.rev, "author": c.author},
             )
             res.imported += 1
@@ -312,8 +380,10 @@ def verified_exports(db: Session, repo: Repo, done: dict[str, str], res: Result)
             continue
         _, rel = path_for(db, c)
         content = ""
-        # commits exported while configurations were YAML are in the .yaml file
-        for path in (rel, legacy_path(rel)):
+        # commits exported while configurations were YAML are in the .yaml file; a log source
+        # file may have been exported under its earlier name
+        f = db.get(LogSourceConfigFile, c.ls_file_id) if c.ls_file_id else None
+        for path in (rel, legacy_path(rel), f.git_path if f else None):
             if path and repo.ok("cat-file", "-e", f"{git_sha}:{path}"):
                 content = repo.git("show", f"{git_sha}:{path}", raw=True)
                 break
@@ -339,7 +409,9 @@ def sync(db: Session, settings: Settings) -> Result:
     todo = [
         c
         for c in db.scalars(select(ConfigCommit).order_by(ConfigCommit.created_at, ConfigCommit.id))
-        if c.sha not in done and c.source != "git" and c.l3_id is not None
+        if c.sha not in done
+        and c.source != "git"
+        and (c.l3_id is not None or c.ls_file_id is not None)
     ]
     readme = repo.dir / "README.md"
     if not readme.exists():
@@ -373,6 +445,7 @@ def sync(db: Session, settings: Settings) -> Result:
             },
         )
         res.exported += 1
+    layout_files(db, repo, settings)
 
     done = verified_exports(db, repo, repo.exported(), res)
     wanted: dict[str, str] = {}
@@ -408,6 +481,31 @@ def sync(db: Session, settings: Settings) -> Result:
             c.git_sha = done.get(c.sha)
     res.head = repo.git("rev-parse", "HEAD")
     return res
+
+
+def layout_files(db: Session, repo: Repo, settings: Settings) -> None:
+    """Put each log source configuration file where it belongs now: moved after a rename,
+    removed when archived, back again when restored. Content only changes through commits."""
+    for f in db.scalars(select(LogSourceConfigFile).order_by(LogSourceConfigFile.id)):
+        h = configs.head(db, f)
+        want = None if f.archived or h is None or not h.content.strip() else ls_path(db, f)
+        if f.git_path and f.git_path != want and (repo.dir / f.git_path).exists():
+            repo.git("rm", "-q", "--", f.git_path)
+        if want and not (repo.dir / want).exists():
+            target = repo.dir / want
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(h.content if h.content.endswith("\n") else h.content + "\n")
+            repo.git("add", "--", want)
+        f.git_path = want if want and (repo.dir / want).exists() else None
+    if not repo.ok("diff", "--cached", "--quiet"):
+        repo.git(
+            "commit",
+            "-q",
+            "-m",
+            "Move or remove log source configuration files\n\n"
+            "Renamed, archived or restored in Vulcan UCF.\n\n"
+            f"{LAYOUT_TRAILER}: true",
+        )
 
 
 def state(db: Session) -> GitSyncState:

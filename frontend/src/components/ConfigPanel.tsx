@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   api,
   ConflictError,
   type ConfigCommit,
   type ConfigDiff,
+  type ConfigFormat,
+  type ConfigState,
   type DiffLine,
   type Level,
   type ConfigCheck,
@@ -111,20 +113,83 @@ const TEMPLATE = `{
 }
 `;
 
+/** Where a versioned configuration lives: an L3 rule, or a log source file (issue #118). */
+export interface ConfigSource {
+  /** changes when the panel shows something else (reloads everything) */
+  key: string;
+  load: () => Promise<ConfigState>;
+  history: () => Promise<ConfigCommit[]>;
+  save: (body: { content: string; message: string; base_sha: string | null }) => Promise<ConfigCommit>;
+  restore: (ref: string) => Promise<ConfigCommit>;
+  tag: (name: string, ref?: string) => Promise<ConfigCommit>;
+  diff: (to: string, from?: string) => Promise<ConfigDiff>;
+  downloadUrl: (ref?: string) => string;
+}
+
+export function ruleSource(level: Level, code: string): ConfigSource {
+  return {
+    key: `${level}/${code}`,
+    load: () => api.config(level, code),
+    history: () => api.configHistory(level, code),
+    save: (body) => api.saveConfig(level, code, body),
+    restore: (ref) => api.restoreConfig(level, code, ref),
+    tag: (name, ref) => api.tagConfig(level, code, name, ref),
+    diff: (to, from) => api.configDiff(level, code, to, from),
+    downloadUrl: (ref) => api.configDownloadUrl(level, code, ref),
+  };
+}
+
+export const FORMAT_LABEL: Record<ConfigFormat, string> = {
+  json: "JSON",
+  yaml: "YAML",
+  xml: "XML",
+  text: t("Plain text"),
+};
+
+/** Something besides a commit that is shown in the history, e.g. a rename (issue #118). */
+export interface HistoryEvent {
+  key: string;
+  at: string;
+  text: string;
+  by: string;
+}
+
 export default function ConfigPanel({
-  level,
+  level = "l3",
   code,
   editor,
   onDirtyChange,
+  source,
+  format = "json",
+  title,
+  subtitle,
+  actions,
+  events,
+  onCommitted,
 }: {
-  level: Level;
+  level?: Level;
+  /** rule code, or a label of the file (used in ids and labels) */
   code: string;
   editor: boolean;
   /** Unsaved text in the editor (the untouched template of a new configuration does not count). */
   onDirtyChange?: (dirty: boolean) => void;
+  /** default: the configuration of the rule `code` */
+  source?: ConfigSource;
+  format?: ConfigFormat;
+  title?: ReactNode;
+  /** shown under the HEAD line */
+  subtitle?: ReactNode;
+  /** more buttons in the header */
+  actions?: ReactNode;
+  events?: HistoryEvent[];
+  onCommitted?: () => void;
 }) {
-  const state = useLoad(() => api.config(level, code), [level, code]);
-  const hist = useLoad(() => api.configHistory(level, code), [level, code]);
+  const isRule = !source;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const src = useMemo(() => source ?? ruleSource(level, code), [source?.key ?? `${level}/${code}`]);
+  const template = isRule ? TEMPLATE : "";
+  const state = useLoad(() => src.load(), [src.key]);
+  const hist = useLoad(() => src.history(), [src.key]);
   const [tab, setTab] = useState<Tab>("editor");
   const [text, setText] = useState("");
   const [base, setBase] = useState<string | null>(null);
@@ -141,7 +206,7 @@ export default function ConfigPanel({
   const original = state.data?.content ?? "";
   const dirty = text !== original;
   // what the editor starts with: the stored content, or the template for a new configuration
-  const initial = state.data ? state.data.content || (editor ? TEMPLATE : "") : text;
+  const initial = state.data ? state.data.content || (editor ? template : "") : text;
   const unsaved = editor && text !== initial;
   const navigate = useNavigate();
   // what "Check in SDC" hands over: the text in the editor, or the stored version for readers
@@ -153,7 +218,7 @@ export default function ConfigPanel({
 
   useEffect(() => {
     if (!state.data) return;
-    setText(state.data.content || (editor ? TEMPLATE : ""));
+    setText(state.data.content || (editor ? template : ""));
     setBase(state.data.head?.sha ?? null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.data]);
@@ -166,16 +231,17 @@ export default function ConfigPanel({
     const n = ++checkSeq.current;
     const tt = setTimeout(() => {
       api
-        .validateConfig(text)
+        .validateConfig(text, format)
         .then((c) => n === checkSeq.current && setCheck(c))
         .catch(() => n === checkSeq.current && setCheck(null));
     }, 350);
     return () => clearTimeout(tt);
-  }, [text, editor]);
+  }, [text, editor, format]);
 
   const reload = () => {
     void state.reload();
     void hist.reload();
+    onCommitted?.();
   };
 
   async function commit() {
@@ -183,7 +249,7 @@ export default function ConfigPanel({
     setError(null);
     setNotice(null);
     try {
-      const c = await api.saveConfig(level, code, {
+      const c = await src.save({
         content: text,
         message: message.trim() || (head ? t("Update configuration") : t("Initial configuration")),
         base_sha: base,
@@ -208,7 +274,7 @@ export default function ConfigPanel({
     if (!ok) return;
     setError(null);
     try {
-      const n = await api.restoreConfig(level, code, c.sha);
+      const n = await src.restore(c.sha);
       setNotice(t("Restored r{rev} as r{new}.", { rev: c.rev, new: n.rev }));
       setTab("editor");
       reload();
@@ -221,9 +287,10 @@ export default function ConfigPanel({
     const name = window.prompt(t("Tag for r{rev} (e.g. prod or reviewed-2026-11)", { rev: c.rev }));
     if (!name) return;
     try {
-      await api.tagConfig(level, code, name.trim(), c.sha);
+      await src.tag(name.trim(), c.sha);
       void hist.reload();
       void state.reload();
+      onCommitted?.();
     } catch (e) {
       setError((e as Error).message);
     }
@@ -246,15 +313,16 @@ export default function ConfigPanel({
     <section className="card config" aria-labelledby={`cfg-${code}`}>
       <div className="config-head">
         <div className="stack-xs">
-          <h2 id={`cfg-${code}`}>{t("Configuration (JSON)")}</h2>
+          <h2 id={`cfg-${code}`}>{title ?? t("Configuration (JSON)")}</h2>
           <span className="small muted">
             {head
               ? `HEAD r${head.rev} · ${head.short} · ${head.author}, ${when(head.created_at)}${tagsLine ? ` · ${t("tag")} ${tagsLine}` : ""}`
               : t("No configuration committed yet")}
           </span>
+          {subtitle}
         </div>
         <div className="row-actions">
-          {hasQuery(checkText) && (
+          {isRule && hasQuery(checkText) && (
             <button
               type="button"
               className="btn btn-sm"
@@ -267,8 +335,8 @@ export default function ConfigPanel({
             </button>
           )}
           {head && (
-            <a className="btn btn-sm" href={api.configDownloadUrl(level, code)} download>
-              {t("Download .json")}
+            <a className="btn btn-sm" href={src.downloadUrl()} download>
+              {isRule ? t("Download .json") : t("Download")}
             </a>
           )}
           {editor && (
@@ -279,7 +347,7 @@ export default function ConfigPanel({
               <input
                 ref={fileInput}
                 type="file"
-                accept=".json,application/json,text/plain"
+                accept={isRule ? ".json,application/json,text/plain" : undefined}
                 hidden
                 onChange={(e) => {
                   const f = e.target.files?.[0];
@@ -289,6 +357,7 @@ export default function ConfigPanel({
               />
             </>
           )}
+          {actions}
         </div>
       </div>
 
@@ -357,14 +426,16 @@ export default function ConfigPanel({
               </div>
             )}
             {!editor && !head ? (
-              <p className="muted">{t("No configuration has been committed for this use case.")}</p>
+              <p className="muted">
+                {isRule ? t("No configuration has been committed for this use case.") : t("No version yet.")}
+              </p>
             ) : (
               <CodeEditor
                 value={text}
                 onChange={setText}
                 readOnly={!editor}
                 errorLine={check && !check.valid ? check.line : null}
-                label={t("JSON configuration of {code}", { code })}
+                label={isRule ? t("JSON configuration of {code}", { code }) : t("Content of {name}", { name: code })}
               />
             )}
             {editor && (
@@ -373,7 +444,7 @@ export default function ConfigPanel({
                   {check === null
                     ? t("Checking…")
                     : check.valid
-                      ? `✓ ${t("Valid JSON")}${head ? ` · ${t("based on r{rev} ({short})", { rev: head.rev, short: head.short })}` : ""}`
+                      ? `✓ ${format === "text" ? t("Plain text, not checked") : t("Valid {format}", { format: FORMAT_LABEL[format] })}${head ? ` · ${t("based on r{rev} ({short})", { rev: head.rev, short: head.short })}` : ""}`
                       : `✗ ${check.line ? `${t("Line {n}", { n: check.line })}: ` : ""}${check.error}`}
                 </span>
                 <label className="sr-only" htmlFor={`msg-${code}`}>
@@ -382,7 +453,13 @@ export default function ConfigPanel({
                 <input
                   id={`msg-${code}`}
                   className="input input-sm grow"
-                  placeholder={head ? t("Commit message, e.g. Lower threshold") : t("Initial configuration")}
+                  placeholder={
+                    head
+                      ? isRule
+                        ? t("Commit message, e.g. Lower threshold")
+                        : t("Commit message, e.g. Drop debug events")
+                      : t("Initial configuration")
+                  }
                   value={message}
                   maxLength={500}
                   onChange={(e) => setMessage(e.target.value)}
@@ -408,7 +485,21 @@ export default function ConfigPanel({
 
         {tab === "history" && (
           <ul className="commits">
-            {hist.data?.map((c) => (
+            {historyRows(hist.data ?? [], events).map((row) =>
+              "text" in row ? (
+                <li key={row.key} className="commit-event">
+                  <span className="mono small ink-2" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="stack-xs grow">
+                    <span className="small">{row.text}</span>
+                    <span className="small muted">
+                      {row.by} · {when(row.at)}
+                    </span>
+                  </span>
+                </li>
+              ) : (
+                ((c) => (
               <li key={c.sha}>
                 <span className="mono small ink-2">r{c.rev}</span>
                 <span className="mono small muted">{c.short}</span>
@@ -452,8 +543,8 @@ export default function ConfigPanel({
                       {t("Diff")}
                     </button>
                   )}
-                  <a className="btn btn-sm" href={api.configDownloadUrl(level, code, c.sha)} download>
-                    {t(".json")}
+                  <a className="btn btn-sm" href={src.downloadUrl(c.sha)} download>
+                    {isRule ? t(".json") : t("Download")}
                   </a>
                   {editor && (
                     <>
@@ -469,13 +560,15 @@ export default function ConfigPanel({
                   )}
                 </span>
               </li>
-            ))}
+                ))(row)
+              ),
+            )}
             {hist.data && !hist.data.length && <li className="muted">{t("No commits yet.")}</li>}
           </ul>
         )}
 
         {tab === "diff" && (
-          <DiffTab level={level} code={code} commits={hist.data ?? []} sel={diffSel} onSel={setDiffSel} />
+          <DiffTab source={src} commits={hist.data ?? []} sel={diffSel} onSel={setDiffSel} />
         )}
       </div>
     </section>
@@ -483,14 +576,12 @@ export default function ConfigPanel({
 }
 
 function DiffTab({
-  level,
-  code,
+  source,
   commits,
   sel,
   onSel,
 }: {
-  level: Level;
-  code: string;
+  source: ConfigSource;
   commits: ConfigCommit[];
   sel: { from: string; to: string } | null;
   onSel: (s: { from: string; to: string }) => void;
@@ -502,15 +593,15 @@ function DiffTab({
 
   useEffect(() => {
     if (!current) return;
-    api
-      .configDiff(level, code, current.to, current.from || undefined)
+    source
+      .diff(current.to, current.from || undefined)
       .then((d) => {
         setDiff(d);
         setError(null);
       })
       .catch((e: Error) => setError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [level, code, current?.from, current?.to]);
+  }, [source.key, current?.from, current?.to]);
 
   if (!current) return <p className="muted">{t("Nothing to compare yet.")}</p>;
   const opt = (c: ConfigCommit) => (
@@ -553,4 +644,11 @@ function DiffTab({
       {diff && <DiffView lines={diff.lines} />}
     </div>
   );
+}
+
+/** Commits and events, newest first. */
+function historyRows(commits: ConfigCommit[], events?: HistoryEvent[]): (ConfigCommit | HistoryEvent)[] {
+  if (!events?.length) return commits;
+  const at = (r: ConfigCommit | HistoryEvent) => ("text" in r ? r.at : r.created_at);
+  return [...commits, ...events].sort((a, b) => (at(a) < at(b) ? 1 : at(a) > at(b) ? -1 : 0));
 }

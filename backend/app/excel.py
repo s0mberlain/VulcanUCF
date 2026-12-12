@@ -30,6 +30,7 @@ from app.models import (
     L2UseCase,
     L3UseCase,
     Lifecycle,
+    LogSourceConfigFile,
     ReferenceItem,
     RefKind,
 )
@@ -313,17 +314,27 @@ def export_workbook(db: Session) -> bytes:
     # ---- References
     ws = wb.create_sheet("References")
     row = 2
+    # log sources: number of configuration files (issue #118; the contents are only in the
+    # JSON backup and the git repository). The import reads name and description only.
+    file_counts: dict[int, int] = {}
+    for item_id in db.scalars(
+        select(LogSourceConfigFile.item_id).where(LogSourceConfigFile.archived.is_(False))
+    ):
+        file_counts[item_id] = file_counts.get(item_id, 0) + 1
     for kind, title, col in REF_SECTIONS:
+        ls = kind == RefKind.log_source
         ws.cell(row, 2, title).font = TITLE_FONT
-        _header(ws, row + 1, ["", col, "Description"])
+        _header(ws, row + 1, ["", col, "Description", *(["Config files"] if ls else [])], 4)
         row += 2
         q = select(ReferenceItem).where(ReferenceItem.kind == kind).order_by(ReferenceItem.name)
         for item in db.scalars(q):
             ws.cell(row, 2, item.name)
             ws.cell(row, 3, item.description)
+            if ls:
+                ws.cell(row, 4, file_counts.get(item.id, 0))
             row += 1
         row += 1
-    _widths(ws, {"B": 34, "C": 80})
+    _widths(ws, {"B": 34, "C": 80, "D": 14})
 
     _neutralise_formulas(wb)
     buf = io.BytesIO()

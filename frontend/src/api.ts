@@ -526,6 +526,37 @@ export interface LogSourceStatus {
   dc_full: number;
   dc_partial: number;
   dc_preset: string | null;
+  /** Markdown (issue #118) */
+  details: string;
+  /** configuration files that are not archived (issue #118) */
+  config_files: number;
+}
+
+/** Configuration files of log sources (issue #118) */
+export type ConfigFormat = "json" | "yaml" | "xml" | "text";
+export type ConfigPlatform = "cribl" | "sentinel" | "splunk" | "agent" | "system" | "other";
+export const CONFIG_FORMATS: ConfigFormat[] = ["json", "yaml", "xml", "text"];
+export const CONFIG_PLATFORMS: ConfigPlatform[] = ["cribl", "sentinel", "splunk", "agent", "system", "other"];
+export interface LogSourceConfigFile {
+  id: number;
+  item_id: number;
+  name: string;
+  platform: ConfigPlatform;
+  format: ConfigFormat;
+  description: string;
+  archived: boolean;
+  created_by: string;
+  created_at: string;
+  git_path: string | null;
+  head: ConfigCommit | null;
+  commits: number;
+}
+export interface LogSourceConfigEvent {
+  id: number;
+  kind: "created" | "renamed" | "details" | "archived" | "restored";
+  changes: Record<string, unknown>;
+  username: string;
+  at: string;
 }
 
 // ---------------------------------------------------------------- ATT&CK data components (use case suggestions)
@@ -678,6 +709,8 @@ export interface LogSourceVerification {
   result: "ok" | "issues";
   note: string;
   checks: Record<LogSourceCheck, { result: CheckResult; note: string }>;
+  /** configuration file versions at the time of the check (issue #118) */
+  config_files: { name: string; rev: number; sha: string; tag: string | null }[];
 }
 export type TaskKind = "review" | "tune" | "update_settings" | "other";
 export interface Task {
@@ -1598,8 +1631,47 @@ export const api = {
   },
   checkAttackOnline: () => request<AttackInfo>("POST", "/api/settings/attack/check"),
   logSourceHistory: (id: number) => request<LogSourceVerification[]>("GET", `/api/log-sources/${id}/verifications`),
-  logSourceProfile: (id: number, body: { owner: string; verification_interval_days: number | null }) =>
-    request<LogSourceStatus>("PUT", `/api/log-sources/${id}/profile`, body),
+  logSourceProfile: (
+    id: number,
+    body: { owner: string; verification_interval_days: number | null; details?: string },
+  ) => request<LogSourceStatus>("PUT", `/api/log-sources/${id}/profile`, body),
+  lsFiles: (id: number, archived = false) =>
+    request<LogSourceConfigFile[]>("GET", `${lsUrl(id)}${archived ? "?archived=true" : ""}`),
+  lsCreateFile: (
+    id: number,
+    body: {
+      name: string;
+      platform: ConfigPlatform;
+      format: ConfigFormat;
+      description: string;
+      content?: string;
+      message?: string;
+    },
+  ) => request<LogSourceConfigFile>("POST", lsUrl(id), body),
+  lsUpdateFile: (
+    id: number,
+    fid: number,
+    body: Partial<{ name: string; platform: ConfigPlatform; format: ConfigFormat; description: string }>,
+  ) => request<LogSourceConfigFile>("PATCH", `${lsUrl(id)}/${fid}`, body),
+  lsArchiveFile: (id: number, fid: number, archive: boolean) =>
+    request<LogSourceConfigFile>("POST", `${lsUrl(id)}/${fid}/${archive ? "archive" : "unarchive"}`),
+  lsFileEvents: (id: number, fid: number) =>
+    request<LogSourceConfigEvent[]>("GET", `${lsUrl(id)}/${fid}/events`),
+  lsFileConfig: (id: number, fid: number) => request<ConfigState>("GET", `${lsUrl(id)}/${fid}/config`),
+  lsFileSave: (id: number, fid: number, body: { content: string; message: string; base_sha: string | null }) =>
+    request<ConfigCommit>("PUT", `${lsUrl(id)}/${fid}/config`, body),
+  lsFileHistory: (id: number, fid: number) => request<ConfigCommit[]>("GET", `${lsUrl(id)}/${fid}/history`),
+  lsFileDiff: (id: number, fid: number, to: string, from?: string) =>
+    request<ConfigDiff>(
+      "GET",
+      `${lsUrl(id)}/${fid}/diff?${new URLSearchParams({ to, ...(from ? { from } : {}) })}`,
+    ),
+  lsFileRestore: (id: number, fid: number, ref: string) =>
+    request<ConfigCommit>("POST", `${lsUrl(id)}/${fid}/restore/${enc(ref)}`, { message: "" }),
+  lsFileTag: (id: number, fid: number, name: string, ref?: string) =>
+    request<ConfigCommit>("POST", `${lsUrl(id)}/${fid}/tags`, { name, ref }),
+  lsFileDownloadUrl: (id: number, fid: number, ref?: string) =>
+    `${lsUrl(id)}/${fid}/download${ref ? `?ref=${enc(ref)}` : ""}`,
   logSourceSettings: () => request<{ default_days: number }>("GET", "/api/log-sources/settings"),
   putLogSourceSettings: (default_days: number) =>
     request<{ default_days: number }>("PUT", "/api/log-sources/settings", { default_days }),
@@ -1687,7 +1759,8 @@ export const api = {
     request<ConfigCommit>("POST", `${cfgUrl(level, code)}/tags`, { name, ref }),
   configDownloadUrl: (level: Level, code: string, ref?: string) =>
     `${cfgUrl(level, code)}/download${ref ? `?ref=${enc(ref)}` : ""}`,
-  validateConfig: (content: string) => request<ConfigCheck>("POST", "/api/config/validate", { content }),
+  validateConfig: (content: string, format: ConfigFormat = "json") =>
+    request<ConfigCheck>("POST", "/api/config/validate", { content, format }),
   recentCommits: (limit = 6) => request<RecentCommit[]>("GET", `/api/config/recent?limit=${limit}`),
   configHeads: (level: Level, prefix = "") =>
     request<Record<string, ConfigCommit>>("GET", `/api/config/heads/${level}?prefix=${enc(prefix)}`),
@@ -1908,6 +1981,7 @@ export const api = {
 const enc = encodeURIComponent;
 export type Level = "l2" | "l3";
 const cfgUrl = (level: Level, code: string) => `/api/${level}/${enc(code)}/config`;
+const lsUrl = (id: number) => `/api/log-sources/${id}/config-files`;
 
 
 // ---------------------------------------------------------------- tests and campaigns (PROJ-3)

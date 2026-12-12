@@ -21,13 +21,15 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 
-from app import audit, interviews
+from app import audit, configs, interviews
 from app.api.deps import DB, SettingsDep
+from app.api.log_source_configs import active_files
 from app.models import (
     LOG_SOURCE_CHECKS,
     AppSetting,
     DataComponentLevel,
     L3UseCase,
+    LogSourceConfigFile,
     LogSourceDataComponent,
     LogSourceProfile,
     LogSourceVerification,
@@ -70,6 +72,13 @@ class VerifyLogSourceIn(BaseModel):
         return v
 
 
+class CheckedFile(BaseModel):
+    name: str
+    rev: int
+    sha: str
+    tag: str | None = None
+
+
 class LogSourceVerificationOut(BaseModel):
     id: int
     verified_at: date
@@ -77,11 +86,15 @@ class LogSourceVerificationOut(BaseModel):
     result: VerificationResult
     note: str
     checks: dict[str, CheckIn]
+    # configuration file versions at the time of the check (issue #118)
+    config_files: list[CheckedFile] = []
 
 
 class ProfileIn(BaseModel):
     owner: Annotated[str, Field(max_length=255)] = ""
     verification_interval_days: Annotated[int, Field(ge=1, le=3650)] | None = None
+    # Markdown (issue #118); None keeps the current text
+    details: Annotated[str, Field(max_length=TEXT_MAX)] | None = None
 
 
 class LogSourceStatusOut(BaseModel):
@@ -103,6 +116,9 @@ class LogSourceStatusOut(BaseModel):
     dc_full: int = 0
     dc_partial: int = 0
     dc_preset: str | None = None
+    # Markdown details and number of (not archived) configuration files (issue #118)
+    details: str = ""
+    config_files: int = 0
 
 
 class LogSourceSettings(BaseModel):
@@ -159,6 +175,11 @@ def statuses(db, fallback_days: int, window: int = 30) -> list[LogSourceStatusOu
     ):
         rules.setdefault(item_id, []).append(code)
     systems = interviews.log_source_users(db)
+    file_counts: dict[int, int] = {}
+    for item_id in db.scalars(
+        select(LogSourceConfigFile.item_id).where(LogSourceConfigFile.archived.is_(False))
+    ):
+        file_counts[item_id] = file_counts.get(item_id, 0) + 1
     dc_counts: dict[int, list[int]] = {}
     for item_id, level in db.execute(
         select(LogSourceDataComponent.item_id, LogSourceDataComponent.level)
@@ -206,6 +227,8 @@ def statuses(db, fallback_days: int, window: int = 30) -> list[LogSourceStatusOu
                 dc_full=dc_counts.get(i.id, [0, 0])[0],
                 dc_partial=dc_counts.get(i.id, [0, 0])[1],
                 dc_preset=p.dc_preset if p else None,
+                details=(p.details or "") if p else "",
+                config_files=file_counts.get(i.id, 0),
             )
         )
     return out
@@ -245,11 +268,22 @@ def put_settings(body: LogSourceSettings, user: Admin, db: DB, settings: Setting
 def put_profile(item_id: int, body: ProfileIn, user: Editor, db: DB, settings: SettingsDep):
     item = _item(db, item_id)
     p = _profile(db, item_id)
-    before = {"owner": p.owner or "", "verification_interval_days": p.verification_interval_days}
+    before = {
+        "owner": p.owner or "",
+        "verification_interval_days": p.verification_interval_days,
+        "details": p.details or "",
+    }
     p.owner = body.owner.strip()
     p.verification_interval_days = body.verification_interval_days
+    if body.details is not None:
+        p.details = body.details
     changes = audit.diff(
-        before, {"owner": p.owner, "verification_interval_days": p.verification_interval_days}
+        before,
+        {
+            "owner": p.owner,
+            "verification_interval_days": p.verification_interval_days,
+            "details": p.details or "",
+        },
     )
     if changes:
         audit.record(db, user, "update", "log_source", item.name, changes)
@@ -269,6 +303,17 @@ def verify(item_id: int, body: VerifyLogSourceIn, user: Editor, db: DB) -> LogSo
         else VerificationResult.ok
     )
     checks = {k: body.checks[k].model_dump() for k in LOG_SOURCE_CHECKS}
+    # the configuration file versions the checker saw; a check without issues tags each of
+    # them verified-<date>, as a rule verification tags the rule configuration (issue #118)
+    files = []
+    for f in active_files(db, item_id):
+        h = configs.head(db, f)
+        if h is None:
+            continue
+        tag = None
+        if result == VerificationResult.ok:
+            tag = configs.tag_verified(db, f, when, user.username)
+        files.append({"name": f.name, "rev": h.rev, "sha": h.sha, "tag": tag})
     v = LogSourceVerification(
         item_id=item_id,
         verified_at=when,
@@ -276,6 +321,7 @@ def verify(item_id: int, body: VerifyLogSourceIn, user: Editor, db: DB) -> LogSo
         result=result,
         note=body.note,
         checks=checks,
+        config_files=files,
     )
     db.add(v)
     # only a check without issues moves the due date (same rule as for use cases and rules)
@@ -289,7 +335,13 @@ def verify(item_id: int, body: VerifyLogSourceIn, user: Editor, db: DB) -> LogSo
         "verify",
         "log_source",
         item.name,
-        {"result": result.value, "verified_at": when, "checks": checks, "note": body.note},
+        {
+            "result": result.value,
+            "verified_at": when,
+            "checks": checks,
+            "note": body.note,
+            "config_files": [f"{f['name']} r{f['rev']}" for f in files],
+        },
     )
     db.commit()
     return v

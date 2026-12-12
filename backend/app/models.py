@@ -337,7 +337,8 @@ class Verification(Base):
 
 class ConfigCommit(Base):
     """One immutable version of the free-form JSON configuration of an L3 rule (older rows may
-    belong to an L2 use case and hold YAML, from before issues #25 and #28).
+    belong to an L2 use case and hold YAML, from before issues #25 and #28), or of a
+    configuration file of a log source (issue #118, `ls_file_id`).
 
     Commits are never changed or deleted (docs/PLAN.md section 4a). `sha` is a SHA-256 over the
     parent, author, time, message and content, like a git commit id.
@@ -348,6 +349,7 @@ class ConfigCommit(Base):
     __table_args__ = (
         UniqueConstraint("l2_id", "rev", name="uq_config_commits_l2_rev"),
         UniqueConstraint("l3_id", "rev", name="uq_config_commits_l3_rev"),
+        UniqueConstraint("ls_file_id", "rev", name="uq_config_commits_ls_file_rev"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -356,6 +358,9 @@ class ConfigCommit(Base):
     )
     l3_id: Mapped[int | None] = mapped_column(
         ForeignKey("l3_use_cases.id", ondelete="CASCADE"), index=True
+    )
+    ls_file_id: Mapped[int | None] = mapped_column(
+        ForeignKey("log_source_config_files.id", ondelete="CASCADE"), index=True
     )
     rev: Mapped[int] = mapped_column(Integer)
     sha: Mapped[str] = mapped_column(String(64), unique=True)
@@ -512,6 +517,8 @@ class LogSourceProfile(Base):
     last_verified_by: Mapped[str | None] = mapped_column(String(64))
     # key of the data component preset last applied (app/datacomponents.py PRESETS)
     dc_preset: Mapped[str | None] = mapped_column(String(32))
+    # free Markdown text: collectors, network path, contacts, known limitations (issue #118)
+    details: Mapped[str] = mapped_column(Text, default="", server_default="")
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
     )
@@ -542,6 +549,53 @@ class LogSourceDataComponent(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
     )
+
+
+# Where a log source configuration file is used (issue #118); free choice in the UI
+CONFIG_FILE_PLATFORMS = ("cribl", "sentinel", "splunk", "agent", "system", "other")
+CONFIG_FILE_FORMATS = ("json", "yaml", "xml", "text")
+
+
+class LogSourceConfigFile(Base):
+    """A configuration file of a log source (Cribl pipeline, Sentinel DCR, agent or system
+    config ...). Its content lives in versioned ConfigCommits like a rule configuration. Files
+    are never deleted, only archived: hidden, read only and removed from the git repository."""
+
+    __tablename__ = "log_source_config_files"
+    __table_args__ = (UniqueConstraint("item_id", "name", name="uq_log_source_config_files_name"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    item_id: Mapped[int] = mapped_column(
+        ForeignKey("reference_items.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(120))
+    platform: Mapped[str] = mapped_column(String(16), default="other")
+    format: Mapped[str] = mapped_column(String(8), default="text")
+    description: Mapped[str] = mapped_column(String(500), default="")
+    archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # optional git sync (app/gitsync.py): where the file currently is in the repository
+    git_path: Mapped[str | None] = mapped_column(String(400))
+
+    item: Mapped["ReferenceItem"] = relationship()
+
+
+class LogSourceConfigEvent(Base):
+    """Something that happened to a configuration file besides a commit: created, renamed,
+    details changed, archived, restored. Shown in the file's history between the commits."""
+
+    __tablename__ = "log_source_config_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    file_id: Mapped[int] = mapped_column(
+        ForeignKey("log_source_config_files.id", ondelete="CASCADE"), index=True
+    )
+    # created | renamed | details | archived | restored
+    kind: Mapped[str] = mapped_column(String(16))
+    changes: Mapped[dict] = mapped_column(JSON, default=dict)
+    username: Mapped[str] = mapped_column(String(64))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class SuggestionSnooze(Base):
@@ -576,6 +630,9 @@ class LogSourceVerification(Base):
     note: Mapped[str] = mapped_column(Text, default="")
     # {check: {"result": "ok" | "issues" | "na", "note": str}} for LOG_SOURCE_CHECKS
     checks: Mapped[dict] = mapped_column(JSON, default=dict)
+    # the configuration file versions shown when the check was recorded (issue #118):
+    # [{"name": str, "rev": int, "sha": str}]
+    config_files: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

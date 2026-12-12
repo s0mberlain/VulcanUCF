@@ -28,6 +28,9 @@ from app.models import (
     L3UseCase,
     Lifecycle,
     LifecycleEvent,
+    LogSourceConfigEvent,
+    LogSourceConfigFile,
+    LogSourceProfile,
     OutputMetric,
     ReferenceItem,
     RefKind,
@@ -122,6 +125,120 @@ def _config_json(rule, cfg: dict) -> str:
         doc["exclusions"] = [{"host": h} for h in cfg["exclusions"]]
     doc["response"] = {"playbook": f"PB-{cfg['playbook']:03d}", "notify": "soc-l1"}
     return json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+
+
+CRIBL_V1 = """{
+  "id": "fw-paloalto",
+  "functions": [
+    {"id": "serde", "conf": {"mode": "extract", "type": "csv", "srcField": "_raw"}},
+    {"id": "drop", "filter": "type == 'TRAFFIC' && action == 'allow' && dport == 53"}
+  ],
+  "output": "sentinel-cef"
+}
+"""
+CRIBL_V2 = CRIBL_V1.replace(
+    '"output"', '"comment": "allowed DNS traffic is kept for the C2 rules",\n  "output"'
+).replace(
+    """,
+    {"id": "drop", "filter": "type == 'TRAFFIC' && action == 'allow' && dport == 53"}""",
+    "",
+)
+DCR = """{
+  "properties": {
+    "dataSources": {
+      "windowsEventLogs": [
+        {
+          "name": "SecurityEvents",
+          "streams": ["Microsoft-SecurityEvent"],
+          "xPathQueries": ["Security!*[System[(EventID=4624 or EventID=4625 or EventID=4688)]]"]
+        }
+      ]
+    },
+    "destinations": {"logAnalytics": [{"name": "soc-law"}]}
+  }
+}
+"""
+WINLOGBEAT = """winlogbeat.event_logs:
+  - name: Security
+    event_id: 4624, 4625, 4688, 4720
+  - name: Microsoft-Windows-Sysmon/Operational
+output.logstash:
+  hosts: ["logstash-01.soc.local:5044"]
+"""
+FIREWALL_DETAILS = """Palo Alto firewall pair, managed by the **network team**.
+
+- Syslog to the log relay, then through Cribl to the SIEM
+- Traffic, threat and URL logs; system logs are not forwarded
+
+> Firmware updates can change the CSV field order: check the Cribl pipeline afterwards."""
+
+
+def _demo_log_source_files(db: Session, today: date) -> int:
+    """Configuration files with a short history on two log sources (issue #118)."""
+    items = {
+        i.name: i
+        for i in db.scalars(select(ReferenceItem).where(ReferenceItem.kind == RefKind.log_source))
+    }
+    plan = [
+        (
+            "Firewall",
+            "cribl-paloalto.json",
+            "cribl",
+            "json",
+            "Cribl Stream pipeline that parses and filters the Palo Alto logs.",
+            [(90, "Initial pipeline", CRIBL_V1), (12, "Keep allowed DNS traffic", CRIBL_V2)],
+        ),
+        (
+            "OS logging",
+            "sentinel-dcr-windows.json",
+            "sentinel",
+            "json",
+            "Data collection rule for Windows security events (Azure Monitor Agent).",
+            [(60, "Initial data collection rule", DCR)],
+        ),
+        (
+            "OS logging",
+            "winlogbeat.yml",
+            "agent",
+            "yaml",
+            "Winlogbeat on the domain controllers.",
+            [(30, "Initial Winlogbeat config", WINLOGBEAT)],
+        ),
+    ]
+    n = 0
+    for ls_name, name, platform, fmt, desc, commits in plan:
+        item = items.get(ls_name)
+        if item is None:
+            continue
+        first = datetime.combine(today - timedelta(days=commits[0][0]), time(9, 30), UTC)
+        f = LogSourceConfigFile(
+            item_id=item.id,
+            name=name,
+            platform=platform,
+            format=fmt,
+            description=desc,
+            archived=False,
+            created_by="admin",
+            created_at=first,
+        )
+        db.add(f)
+        db.flush()
+        db.add(
+            LogSourceConfigEvent(
+                file_id=f.id, kind="created", changes={"name": name}, username="admin", at=first
+            )
+        )
+        for days, msg, content in commits:
+            at = datetime.combine(today - timedelta(days=days), time(10, 15), UTC)
+            configs.make_commit(db, f, content, msg, "admin", at=at)
+        n += 1
+    fw = items.get("Firewall")
+    if fw is not None:
+        p = db.get(LogSourceProfile, fw.id) or LogSourceProfile(item_id=fw.id, owner="")
+        p.details = FIREWALL_DETAILS
+        db.add(p)
+    db.flush()
+    return n
 
 
 def _demo_configs(db: Session, rnd: random.Random, rules, users, today: date) -> int:
@@ -343,6 +460,8 @@ def apply_demo_data(
 
     db.execute(delete(Verification))
     db.execute(delete(ConfigCommit))
+    db.execute(delete(LogSourceConfigEvent))
+    db.execute(delete(LogSourceConfigFile))
     db.execute(delete(LifecycleEvent))
     db.execute(delete(OutputMetric).where(OutputMetric.source == "demo"))
     db.execute(delete(Snapshot).where(Snapshot.kind == "demo"))
@@ -464,6 +583,7 @@ def apply_demo_data(
             l2.last_verified_by = "demo"
 
     counts["config_commits"] = _demo_configs(db, rnd, rules, users, today)
+    counts["log_source_config_files"] = _demo_log_source_files(db, today)
     counts["lifecycle_events"] = _demo_lifecycle(db, rnd, l2s, rules, users, today)
     counts["output_metrics"] = _demo_output(db, rnd, rules, today)
     db.flush()
