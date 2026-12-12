@@ -2509,5 +2509,6 @@
   "Enter {n} or less.": "Geben Sie {n} oder weniger ein.",
   "Use the format shown.": "Verwenden Sie das angezeigte Format.",
   "Enter a valid value.": "Geben Sie einen gültigen Wert ein.",
-  "{n} more: {list}": "{n} weitere: {list}"
+  "{n} more: {list}": "{n} weitere: {list}",
+  "Open my work": "Meine Arbeit öffnen"
 }

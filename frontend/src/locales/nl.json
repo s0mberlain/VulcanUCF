@@ -2509,5 +2509,6 @@
   "Enter {n} or less.": "Voer {n} of minder in.",
   "Use the format shown.": "Gebruik de getoonde notatie.",
   "Enter a valid value.": "Voer een geldige waarde in.",
-  "{n} more: {list}": "{n} meer: {list}"
+  "{n} more: {list}": "{n} meer: {list}",
+  "Open my work": "Mijn werk openen"
 }

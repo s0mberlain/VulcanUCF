@@ -218,6 +218,10 @@ export default function Dashboard() {
           <a className="btn" href="/api/report.pdf" download>
             {t("Download PDF report")}
           </a>
+          {/* the day starts here: the one primary action on Home */}
+          <Link className="btn btn-primary" to="/my-work">
+            {t("Open my work")}
+          </Link>
         </div>
       </header>
 

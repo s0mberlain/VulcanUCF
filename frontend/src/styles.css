@@ -55,7 +55,7 @@
 
   --radius-sm: 4px;
   --radius: 6px;
-  --radius-lg: 8px;
+  --radius-lg: 6px; /* the brief: one radius, 6 px; kept as a name for panels */
 }
 
 * { box-sizing: border-box; }
