@@ -93,7 +93,7 @@ export default function Layout() {
     if (!n) return null;
     const text =
       item.path === "/verification/due"
-        ? t("{n} overdue or never verified", { n })
+        ? t("{n} late: overdue or never verified", { n })
         : item.path === "/my-work"
           ? t("{n} for you", { n })
           : t("{n} open", { n });
@@ -119,7 +119,7 @@ export default function Layout() {
         <span className="nav-label">{item.label}</span>
         {c && (
           <>
-            <span className={"nav-count" + (c.n === "?" ? " is-unknown" : "")} aria-hidden="true" title={c.n === "?" ? c.text : undefined}>
+            <span className={"nav-count" + (c.n === "?" ? " is-unknown" : "")} aria-hidden="true" title={c.text}>
               {c.n}
             </span>
             <span className="sr-only">{c.text}</span>

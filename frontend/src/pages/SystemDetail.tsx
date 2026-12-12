@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, REQUEST_STATUSES, type RequestStatus, type SystemDetail as Detail } from "../api";
 import { useAuth } from "../auth";
-import { confirmDialog, ErrorNote, useLoad } from "../components/ui";
+import { confirmDialog, ErrorNote, LoadFailed, useLoad } from "../components/ui";
 import { RiskCoverage, useCaseHref } from "../components/RiskCoverage";
 import { isTodo, RequestCard, statusLabel } from "../components/RequestStatus";
 import { fmtDate, fmtTime, num, pct } from "../lib/format";
@@ -73,14 +73,7 @@ export default function SystemDetail() {
     }
   }
 
-  if (!s) {
-    return (
-      <>
-        <ErrorNote error={sys.error} />
-        {!sys.error && <p className="muted">{t("Loading…")}</p>}
-      </>
-    );
-  }
+  if (!s) return <LoadFailed load={sys} notFound={t("System not found")} back={{ to: "/systems", label: t("Back to threat modelling") }} />;
 
   const facts: [string, string][] = [
     [t("Business owner"), s.owner_name],

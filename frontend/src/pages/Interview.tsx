@@ -25,6 +25,7 @@ import {
   confirmDialog,
   DraftRestoreBanner,
   ErrorNote,
+  LoadFailed,
   Modal,
   MultiSelect,
   StatusPill,
@@ -473,14 +474,8 @@ export default function Interview() {
     }
   }
 
-  if (!iv || !form) {
-    return (
-      <>
-        <ErrorNote error={loaded.error} />
-        {!loaded.error && <p className="muted">{t("Loading…")}</p>}
-      </>
-    );
-  }
+  if (!iv || !form)
+    return <LoadFailed load={loaded} notFound={t("Interview not found")} back={{ to: "/systems", label: t("Back to threat modelling") }} />;
 
   const pdf = api.interviewPdfUrl(iv.id, getLang());
   const missingNow = incompleteList(form);

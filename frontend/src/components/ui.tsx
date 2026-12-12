@@ -10,7 +10,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Link, useBlocker } from "react-router-dom";
-import { isLeavingSession, type Lifecycle } from "../api";
+import { ApiError, isLeavingSession, type Lifecycle } from "../api";
 import { fmtClock, fmtDate, STATUS_LABEL } from "../lib/format";
 import { t } from "../i18n";
 
@@ -18,6 +18,8 @@ import { t } from "../i18n";
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** HTTP status of the failed load (404 = the thing does not exist), null for a network error */
+  const [status, setStatus] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const load = useCallback(fn, deps);
@@ -32,9 +34,12 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
         if (n !== latest.current) return;
         setData(d);
         setError(null);
+        setStatus(null);
       })
       .catch((e: Error) => {
-        if (n === latest.current) setError(e.message);
+        if (n !== latest.current) return;
+        setError(e.message);
+        setStatus(e instanceof ApiError ? e.status : null);
       })
       .finally(() => {
         if (n === latest.current) setLoading(false);
@@ -43,7 +48,51 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   useEffect(() => {
     void reload();
   }, [reload]);
-  return { data, error, loading, reload, setData };
+  return { data, error, status, loading, reload, setData };
+}
+
+/**
+ * What a detail page shows instead of its content: "Loading…", a not-found page with the way
+ * back, or the error with Try again. Never a lone red line without a next step.
+ */
+export function LoadFailed({
+  load,
+  notFound,
+  back,
+}: {
+  load: { error: string | null; status: number | null; reload: () => unknown };
+  /** page title when the item does not exist, e.g. "Rule not found" */
+  notFound: string;
+  back: { to: string; label: string };
+}) {
+  if (!load.error)
+    return (
+      <p className="muted" role="status">
+        {t("Loading…")}
+      </p>
+    );
+  if (load.status === 404)
+    return (
+      <>
+        <header className="page-header">
+          <h1>{notFound}</h1>
+        </header>
+        <div className="empty">
+          <p>{t("It may have been deleted or renamed, or the link is wrong.")}</p>
+          <Link to={back.to} className="btn btn-primary">
+            {back.label}
+          </Link>
+        </div>
+      </>
+    );
+  return (
+    <div className="stack-sm">
+      <ErrorNote error={load.error} onRetry={() => void load.reload()} />
+      <Link to={back.to} className="small">
+        {back.label}
+      </Link>
+    </div>
+  );
 }
 
 export function StatusPill({ status }: { status: Lifecycle }) {

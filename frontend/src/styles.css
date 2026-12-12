@@ -2251,3 +2251,6 @@ tr.sw-hit { outline-offset: -2px; }
 .ls-check .ls-file-check { grid-column: 1 / -1; margin-top: 0; }
 /* a hidden tab panel stays hidden even when a layout class sets display */
 [role="tabpanel"][hidden] { display: none !important; }
+
+/* Due checks / Log sources: the "Due within" window switch */
+.due-window { display: inline-flex; align-items: center; gap: 8px; }

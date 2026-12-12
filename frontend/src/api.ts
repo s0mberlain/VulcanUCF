@@ -1,5 +1,5 @@
 import type { RuleNameVariable } from "./lib/ruleName";
-import type { Lang } from "./i18n";
+import { t, type Lang } from "./i18n";
 import { translateServer } from "./serverTexts";
 export type Role = "admin" | "analyst" | "auditor" | "red_team";
 
@@ -1460,15 +1460,21 @@ export function changeCount(): number {
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   if (method !== "GET") changes++;
-  const res = await fetch(path, {
-    method,
-    credentials: "same-origin",
-    headers: {
-      Accept: "application/json",
-      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
-    },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method,
+      credentials: "same-origin",
+      headers: {
+        Accept: "application/json",
+        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    // offline, server down, connection reset: fetch itself fails, without a status
+    throw new ApiError(0, t("No connection to the server. Check the network and try again."));
+  }
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => null);
   if (!res.ok) {
@@ -1480,9 +1486,20 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       leavingSession = true;
       onUnauthorized();
     }
-    throw new ApiError(res.status, detailMessage(data) ?? `${res.status} ${res.statusText}`, data);
+    throw new ApiError(res.status, failureMessage(res, data), data);
   }
   return data as T;
+}
+
+/** The message for a failed answer: the server's own text, else a plain sentence for the status. */
+function failureMessage(res: Response, data: unknown): string {
+  const own = detailMessage(data);
+  if (own && res.status < 500) return own;
+  if (res.status >= 500)
+    return t("The server ran into a problem ({status}). Try again; if it keeps happening, an admin can check the server log.", {
+      status: res.status,
+    });
+  return own ?? `${res.status} ${res.statusText}`;
 }
 
 /** POST one file as multipart form data. */
@@ -1492,7 +1509,7 @@ async function upload<T>(path: string, file: File): Promise<T> {
   changes++;
   const res = await fetch(path, { method: "POST", body: fd, credentials: "same-origin" });
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(res.status, detailMessage(data) ?? `${res.status} ${res.statusText}`, data);
+  if (!res.ok) throw new ApiError(res.status, failureMessage(res, data), data);
   return data as T;
 }
 
@@ -1773,7 +1790,7 @@ export const api = {
     changes++;
     const res = await fetch("/api/import/excel", { method: "POST", body: fd, credentials: "same-origin" });
     const data = await res.json().catch(() => null);
-    if (!res.ok) throw new ApiError(res.status, detailMessage(data) ?? `${res.status} ${res.statusText}`, data);
+    if (!res.ok) throw new ApiError(res.status, failureMessage(res, data), data);
     return data as ImportReport;
   },
 
@@ -1832,7 +1849,7 @@ export const api = {
     fd.append("dry_run", String(dryRun));
     const res = await fetch("/api/import/output-metrics", { method: "POST", body: fd, credentials: "same-origin" });
     const data = await res.json().catch(() => null);
-    if (!res.ok) throw new ApiError(res.status, detailMessage(data) ?? `${res.status} ${res.statusText}`, data);
+    if (!res.ok) throw new ApiError(res.status, failureMessage(res, data), data);
     return data as CsvReport;
   },
 
@@ -1842,7 +1859,7 @@ export const api = {
     fd.append("dry_run", String(dryRun));
     const res = await fetch("/api/import/output-metrics/incidents", { method: "POST", body: fd, credentials: "same-origin" });
     const data = await res.json().catch(() => null);
-    if (!res.ok) throw new ApiError(res.status, detailMessage(data) ?? `${res.status} ${res.statusText}`, data);
+    if (!res.ok) throw new ApiError(res.status, failureMessage(res, data), data);
     return data as IncidentReport;
   },
 
@@ -1897,7 +1914,7 @@ export const api = {
       credentials: "same-origin",
     });
     const data = await res.json().catch(() => null);
-    if (!res.ok) throw new ApiError(res.status, detailMessage(data) ?? `${res.status} ${res.statusText}`, data);
+    if (!res.ok) throw new ApiError(res.status, failureMessage(res, data), data);
     return data as InterviewAttachment;
   },
   deleteAttachment: (id: number) => request<void>("DELETE", `/api/interview-attachments/${id}`),
@@ -1969,7 +1986,7 @@ export const api = {
     fd.append("file", file);
     const res = await fetch(`/api/tests/${testId}/attachments${round ? `?round=${round}` : ""}`, { method: "POST", body: fd, credentials: "same-origin" });
     const data = await res.json().catch(() => null);
-    if (!res.ok) throw new ApiError(res.status, detailMessage(data) ?? `${res.status} ${res.statusText}`, data);
+    if (!res.ok) throw new ApiError(res.status, failureMessage(res, data), data);
     return data as TestAttachmentInfo;
   },
   deleteTestAttachment: (id: number) => request<void>("DELETE", `/api/test-attachments/${id}`),

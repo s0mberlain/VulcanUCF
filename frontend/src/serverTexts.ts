@@ -122,8 +122,16 @@ const PATTERNS = SERVER_MESSAGES.filter((m) => m.includes("{")).map((m) => {
 });
 const FIXED = new Set(SERVER_MESSAGES.filter((m) => !m.includes("{")));
 
+/** Terse server messages said in full, with what to do about them. */
+const CLEARER: Record<string, () => string> = {
+  "Cross-site request refused": () =>
+    t("The server refused this change because the page was not opened at its configured address. Open Vulcan at that address (BASE_URL) and try again."),
+  "Not found": () => t("This item no longer exists. It may have been deleted or renamed; reload the page."),
+};
+
 /** The server's (English) message in the user's language, when it is a known one. */
 export function translateServer(message: string): string {
+  if (message in CLEARER) return CLEARER[message]();
   if (FIXED.has(message)) return t(message);
   for (const p of PATTERNS) {
     const m = p.re.exec(message);
