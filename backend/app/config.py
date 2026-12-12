@@ -117,10 +117,19 @@ class Settings(BaseSettings):
     # owner/name of the GitHub repository whose releases are compared with the running version
     update_check_repo: str = "s0mberlain/VulcanUCF"
 
+    # Link to the organisation's own documentation (e.g. a wiki page), shown on the Help page
+    # next to the bundled user guide (#126). Only http(s) URLs are used; anything else is ignored.
+    help_url: str = ""
+
     # Largest request body (uploads are capped at 20 MB on their own).
     max_body_mb: int = 25
     # Total size of all interview evidence files in the database (#47); 0 = no limit.
     evidence_max_total_mb: int = 2048
+
+    @property
+    def help_link(self) -> str | None:
+        url = self.help_url.strip()
+        return url if url.lower().startswith(("https://", "http://")) else None
 
     @property
     def demo_data_allowed(self) -> bool:

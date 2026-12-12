@@ -6,6 +6,7 @@ import OutputChart, { OutputLegend } from "../components/OutputChart";
 import { ErrorNote, useLoad } from "../components/ui";
 import { fmtNum, pct } from "../lib/format";
 import { t } from "../i18n";
+import { PageHelp } from "../components/HelpTip";
 
 export default function OutputPage() {
   const { can } = useAuth();
@@ -21,7 +22,7 @@ export default function OutputPage() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("Output metrics")}</h1>
+          <h1>{t("Output metrics")}<PageHelp /></h1>
           <div className="subtitle">{t("Alerts, incidents and false positives per rule and month")}</div>
         </div>
         <div className="row-actions">

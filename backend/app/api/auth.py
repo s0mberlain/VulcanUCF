@@ -38,6 +38,7 @@ def auth_config(db: DB, settings: SettingsDep) -> AuthConfigOut:
         sso_enabled=cfg.enabled,
         sso_label=cfg.button_label,
         sso_provider=cfg.provider,
+        help_url=settings.help_link,
     )
 
 

@@ -4,6 +4,7 @@ import { useAuth } from "../auth";
 import { ErrorNote } from "../components/ui";
 import { fmtDate } from "../lib/format";
 import { t } from "../i18n";
+import { PageHelp } from "../components/HelpTip";
 
 const ROLE_TEXT = {
   admin: "Admin: manages users and everything else.",
@@ -20,7 +21,7 @@ export default function Account() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("Account")}</h1>
+          <h1>{t("Account")}<PageHelp /></h1>
           <div className="subtitle">
             {user.display_name || user.username} · {local ? t("local account") : t("single sign-on")}
           </div>

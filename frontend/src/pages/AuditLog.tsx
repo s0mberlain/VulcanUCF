@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api, type AuditEntry } from "../api";
 import { t } from "../i18n";
 import { fmtStamp } from "../lib/format";
+import { PageHelp } from "../components/HelpTip";
 
 /** "risk_level" → "Risk level": field and action names read as words, not schema names. */
 function words(key: string): string {
@@ -107,7 +108,7 @@ export default function AuditLog() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("Audit log")}</h1>
+          <h1>{t("Audit log")}<PageHelp /></h1>
           <div className="subtitle">
             {t("Every change and sign-in, newest first (up to {n} entries per view).", { n: LIMIT })}
           </div>

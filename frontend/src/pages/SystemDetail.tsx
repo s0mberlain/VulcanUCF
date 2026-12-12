@@ -9,6 +9,7 @@ import { fmtDate, fmtTime, num, pct } from "../lib/format";
 import { CLASSIFICATION_LABEL, INTERVIEW_STATUS_LABEL, registerCustomThreats, threatLabel } from "../lib/stride";
 import { StatePill, SystemDialog, systemInput } from "./Systems";
 import { t } from "../i18n";
+import { PageHelp, WithHelp } from "../components/HelpTip";
 
 export default function SystemDetail() {
   const { id } = useParams();
@@ -111,6 +112,7 @@ export default function SystemDetail() {
         <div>
           <h1>
             {s.name} {s.archived && <span className="chip chip-neutral">{t("Archived")}</span>}
+            <PageHelp />
           </h1>
           <div className="subtitle">
             <StatePill state={s.state} />{" "}
@@ -152,7 +154,9 @@ export default function SystemDetail() {
         </h2>
         <dl className="stat-grid">
           <div>
-            <dt>{t("Detection coverage")}</dt>
+            <dt>
+              <WithHelp k="system_coverage">{t("Detection coverage")}</WithHelp>
+            </dt>
             <dd>{s.last_interview ? pct(s.coverage) : "–"}</dd>
           </div>
           <div>
@@ -178,9 +182,6 @@ export default function SystemDetail() {
             </dd>
           </div>
         </dl>
-        <p className="muted small" style={{ margin: 0 }}>
-          {t("Coverage = average weight of the linked L2 use cases and L3 rules; use cases without scored rules count as 0.")}
-        </p>
       </section>
 
       <section className="card stack-sm" aria-labelledby="gaph">
@@ -394,8 +395,12 @@ export default function SystemDetail() {
                   <tr>
                     <th>{t("Use case")}</th>
                     <th>{t("From threats")}</th>
-                    <th className="num">{t("Risk score")}</th>
-                    <th className="num">{t("Weight")}</th>
+                    <th className="num">
+                      <WithHelp k="risk_score">{t("Risk score")}</WithHelp>
+                    </th>
+                    <th className="num">
+                      <WithHelp k="weight">{t("Weight")}</WithHelp>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>

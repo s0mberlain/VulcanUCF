@@ -7,6 +7,8 @@ import { fmtDate, pct } from "../lib/format";
 import { CLASSIFICATION_LABEL, SYSTEM_STATE_LABEL } from "../lib/stride";
 import EmptyState from "../components/EmptyState";
 import { t } from "../i18n";
+import { HelpTip, PageHelp } from "../components/HelpTip";
+import type { HelpKey } from "../help";
 
 type SortKey = "name" | "owner_name" | "criticality" | "linked" | "coverage" | "gaps" | "last_interview" | "state";
 
@@ -258,7 +260,7 @@ export default function Systems() {
     });
   }, [list.data, query, sort, dueOnly]);
 
-  const head = (key: SortKey, label: string, num = false) => (
+  const head = (key: SortKey, label: string, num = false, help?: HelpKey) => (
     <th className={num ? "num" : undefined} aria-sort={sort.key === key ? (sort.desc ? "descending" : "ascending") : "none"}>
       <button
         type="button"
@@ -268,6 +270,7 @@ export default function Systems() {
         {label}
         {sort.key === key ? (sort.desc ? " ↓" : " ↑") : ""}
       </button>
+      {help && <HelpTip k={help} />}
     </th>
   );
 
@@ -277,7 +280,7 @@ export default function Systems() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("Threat modelling")}</h1>
+          <h1>{t("Threat modelling")}<PageHelp /></h1>
           <div className="subtitle">
             {t(
               "Business applications and platforms with their owner. Interview the owner to find out which use cases a system needs.",
@@ -334,7 +337,7 @@ export default function Systems() {
                 {head("owner_name", t("Business owner"))}
                 {head("criticality", t("Criticality"), true)}
                 {head("linked", t("Linked L2"), true)}
-                {head("coverage", t("Detection coverage"), true)}
+                {head("coverage", t("Detection coverage"), true, "system_coverage")}
                 {head("gaps", t("Uncovered threats"), true)}
                 {head("last_interview", t("Last interview"))}
                 {head("state", t("Interview status"))}

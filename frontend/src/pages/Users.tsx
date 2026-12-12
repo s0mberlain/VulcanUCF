@@ -4,6 +4,7 @@ import { ROLE_LABEL, useAuth } from "../auth";
 import { confirmDialog, ErrorNote, Modal, DateInput } from "../components/ui";
 import { t } from "../i18n";
 import { fmtTime } from "../lib/format";
+import { PageHelp } from "../components/HelpTip";
 
 const ROLES: Role[] = ["admin", "analyst", "auditor", "red_team"];
 const USERNAME = /^[A-Za-z0-9._@-]{2,64}$/;
@@ -130,7 +131,7 @@ export default function Users() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("Users")}</h1>
+          <h1>{t("Users")}<PageHelp /></h1>
           <div className="subtitle">
             {t(
               "Local accounts and roles. SSO users appear after their first login; their role comes from the IdP groups and is updated at every sign-in.",

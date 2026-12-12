@@ -41,6 +41,7 @@ import { InterviewOverview, InterviewSummary, UseCaseDetails, type UseCaseRef } 
 import { fmtDate, fmtSize, fmtTime, today } from "../lib/format";
 import { INTERVIEW_STATUS_LABEL, registerCustomThreats, riskLevel, STRIDE, STRIDE_HINT, STRIDE_LABEL, threatLabel } from "../lib/stride";
 import { getLang, t } from "../i18n";
+import { HelpTip, PageHelp, WithHelp } from "../components/HelpTip";
 
 type Form = Omit<InterviewSave, "expected_version">;
 type FormComponent = Form["components"][number];
@@ -493,7 +494,7 @@ export default function Interview() {
       </nav>
       <header className="page-header">
         <div>
-          <h1>{t("Interview: {system}", { system: iv.system_name })}</h1>
+          <h1>{t("Interview: {system}", { system: iv.system_name })}<PageHelp /></h1>
           <div className="subtitle">
             <span className={`pill iv-${iv.status}`}>{INTERVIEW_STATUS_LABEL[iv.status]}</span>{" "}
             {t("Analyst {name}", { name: iv.analyst })}
@@ -1313,6 +1314,8 @@ function StepComponents({
           {t("Ask the business owner the six questions below. Only threats that apply need a description and a rating; a rating of {n} or more proposes use cases.", {
             n: threshold,
           })}
+          <HelpTip k="risk_score" />
+          <HelpTip k="threshold" />
         </p>
       </div>
       <div className="iv-threats">
@@ -1750,7 +1753,10 @@ function ProposalCard({ p, children }: { p: Proposal; children?: ReactNode }) {
           <span className="badge-gap">{level === "L3" ? t("Rule not active") : t("No active rule")}</span>
         )}
         <span className="grow" />
-        <span className="small muted">{t("Risk score")}</span> <RiskScore value={p.risk_score} />
+        <span className="small muted">
+          <WithHelp k="risk_score">{t("Risk score")}</WithHelp>
+        </span>{" "}
+        <RiskScore value={p.risk_score} />
         {children}
       </div>
       {p.sources.length > 0 && (
@@ -2683,7 +2689,9 @@ function ThreatTable({ components }: { components: ComponentView[] }) {
                     <th>{t("Threat description")}</th>
                     <th className="num">{t("Likelihood")}</th>
                     <th className="num">{t("Impact")}</th>
-                    <th className="num">{t("Risk score")}</th>
+                    <th className="num">
+                      <WithHelp k="risk_score">{t("Risk score")}</WithHelp>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>

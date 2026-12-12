@@ -10,6 +10,7 @@ import TestTabs from "../components/TestTabs";
 import EmptyState from "../components/EmptyState";
 import { t } from "../i18n";
 import { TagChips, TagFilter, TagInput, useKnownTags } from "../components/Tags";
+import { PageHelp } from "../components/HelpTip";
 
 export default function TestLibrary() {
   const { can } = useAuth();
@@ -35,7 +36,7 @@ export default function TestLibrary() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("Test library")}</h1>
+          <h1>{t("Test library")}<PageHelp /></h1>
           <div className="subtitle">{t("Reusable test scripts. A test made from a template is a copy.")}</div>
         </div>
         {editor && (

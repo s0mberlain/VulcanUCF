@@ -8,4 +8,7 @@
 **/.pytest_cache
 **/.ruff_cache
 backend/static
-docs
+# only the user guide is needed (Help page)
+docs/*
+!docs/user-guide.md
+!docs/screenshots
