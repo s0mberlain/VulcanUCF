@@ -883,7 +883,7 @@ Red team accounts only see the campaigns they are assigned to.
    - **Add from use cases**: choose L2 use cases. The app proposes one test per ATT&CK technique of
      their rules, uses a library template for that technique if there is one, and asks which
      scopes each test covers.
-   - **Add test**: enter title, technique, description, procedure, tools, expected detection,
+   - **Add test**: enter title, technique, description, procedure, expected detection,
      prerequisites, cleanup and tags, or start from a library template. Link the rules and choose
      the covered scopes. After saving, the campaign stays open with the new test selected.
 4. Choose the **collaboration** mode:
@@ -928,6 +928,10 @@ can have up to 20.
   from a test to the library, and from a campaign and its tests to a follow-up. A campaign's tags
   are not added to its tests.
 - Changes to a test's tags appear in its **History**.
+- **Tools**: there is no separate tools field. Name the tools a test uses as tags such as
+  `tool:Mimikatz` or `tool:Atomic Red Team`, so you can filter on them. When updating from a
+  version that still had the field, each tool listed there became such a tag; text that did not
+  fit as tags was added to *Prerequisites and cleanup*.
 
 ![Tags on a campaign and its tests](screenshots/campaign-tags.png)
 
@@ -974,7 +978,7 @@ If the result is a finding, fix the rule and click **Start round n** to test aga
 #### Edit a test and hand a round back
 
 As long as a test is open (also after it was reopened), **Edit test** in the header of the test
-page changes everything about it: title, technique, description, procedure, tools, expected
+page changes everything about it: title, technique, description, procedure, expected
 detection, prerequisites, cleanup, rules and scopes. The change and the old values are kept in the
 **History**. Admins and analysts can always edit an open test; the red team can edit the tests it
 created, also after a result, but not their rule links.
@@ -1025,7 +1029,7 @@ itself (*No rule covers technique …*). Quick tests can be closed like campaign
 #### Test library
 
 **Verify → Campaigns → Test library** holds reusable test scripts: title, technique, procedure,
-tools, expected detection, prerequisites, cleanup and [tags](#tags). Create one with **New
+expected detection, prerequisites, cleanup and [tags](#tags). Create one with **New
 template**, or use **Save to library** on an existing test (a dialog lets you adjust the tags
 first). A test made from a template is a copy, so changing the
 template later does not change existing tests.

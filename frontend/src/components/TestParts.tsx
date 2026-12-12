@@ -159,14 +159,13 @@ interface DefForm {
   technique: string;
   description: string;
   procedure: string;
-  tools: string;
   prerequisites: string;
   expected_detection: string;
   template_id: number | null;
   tags: string[];
 }
 
-const emptyDef = (): DefForm => ({ title: "", technique: "", description: "", procedure: "", tools: "", prerequisites: "", expected_detection: "", template_id: null, tags: [] });
+const emptyDef = (): DefForm => ({ title: "", technique: "", description: "", procedure: "", prerequisites: "", expected_detection: "", template_id: null, tags: [] });
 
 /** Must live at module level: a component defined inside another component's
  *  render is a new type on every render, so React would remount its children
@@ -179,7 +178,7 @@ function MoreDetails({ hasContent, children }: { hasContent: boolean; children: 
   }, [hasContent]);
   return (
     <details className="more-details" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>{t("More details: description, procedure, tools")}</summary>
+      <summary>{t("More details: description, procedure, prerequisites")}</summary>
       <div className="stack-sm">{children}</div>
     </details>
   );
@@ -201,7 +200,7 @@ function DefinitionFields({
   /** keep description, procedure and the rest behind one disclosure */
   compact?: boolean;
 }) {
-  const hasDetails = !!(form.description || form.procedure || form.tools || form.expected_detection || form.prerequisites);
+  const hasDetails = !!(form.description || form.procedure || form.expected_detection || form.prerequisites);
   const More = compact ? MoreDetails : PlainGroup;
   return (
     <>
@@ -220,7 +219,6 @@ function DefinitionFields({
                   technique: tpl.technique,
                   description: tpl.description,
                   procedure: tpl.procedure,
-                  tools: tpl.tools,
                   prerequisites: tpl.prerequisites,
                   expected_detection: tpl.expected_detection,
                   tags: tpl.tags,
@@ -262,16 +260,10 @@ function DefinitionFields({
         {t("Procedure")}
         <textarea className="input textarea mono" rows={5} maxLength={10000} value={form.procedure} placeholder={t("Steps or commands to run")} onChange={(e) => set({ procedure: e.target.value })} />
       </label>
-      <div className="form-grid">
-        <label className="field">
-          {t("Tools")}
-          <input className="input" maxLength={500} value={form.tools} onChange={(e) => set({ tools: e.target.value })} />
-        </label>
-        <label className="field">
-          {t("Expected detection (optional)")}
-          <input className="input" maxLength={10000} value={form.expected_detection} placeholder={t("What should alert")} onChange={(e) => set({ expected_detection: e.target.value })} />
-        </label>
-      </div>
+      <label className="field">
+        {t("Expected detection (optional)")}
+        <input className="input" maxLength={10000} value={form.expected_detection} placeholder={t("What should alert")} onChange={(e) => set({ expected_detection: e.target.value })} />
+      </label>
       <label className="field">
         {t("Prerequisites and cleanup (optional)")}
         <textarea className="input textarea" rows={2} maxLength={10000} value={form.prerequisites} onChange={(e) => set({ prerequisites: e.target.value })} />
@@ -299,7 +291,7 @@ export function TestDialog({
   const templates = useLoad<TestTemplate[]>(() => (red ? Promise.resolve([]) : api.library()), [red]);
   const [form, setForm] = useState<DefForm>(
     test
-      ? { title: test.title, technique: test.technique, description: test.description, procedure: test.procedure, tools: test.tools, prerequisites: test.prerequisites, expected_detection: test.expected_detection, template_id: null, tags: test.tags }
+      ? { title: test.title, technique: test.technique, description: test.description, procedure: test.procedure, prerequisites: test.prerequisites, expected_detection: test.expected_detection, template_id: null, tags: test.tags }
       : emptyDef(),
   );
   const [links, setLinks] = useState<LinkState[]>(linkStates(test));
@@ -712,12 +704,6 @@ export function TestCard({
           {test.description && <Markdown text={test.description} className="test-description" />}
           {test.procedure && <pre className="code-block test-procedure">{test.procedure}</pre>}
           <dl className="facts">
-            {test.tools && (
-              <>
-                <dt>{t("Tools")}</dt>
-                <dd>{test.tools}</dd>
-              </>
-            )}
             {test.prerequisites && (
               <>
                 <dt>{t("Prerequisites and cleanup")}</dt>

@@ -1038,7 +1038,6 @@ class TestTemplate(Base):
     # Markdown
     description: Mapped[str] = mapped_column(Text, default="")
     procedure: Mapped[str] = mapped_column(Text, default="")
-    tools: Mapped[str] = mapped_column(String(500), default="")
     prerequisites: Mapped[str] = mapped_column(Text, default="")
     expected_detection: Mapped[str] = mapped_column(Text, default="")
     # issue #114: free labels, see app/tags.py
@@ -1100,7 +1099,6 @@ class TestCase(Base):
     # Markdown
     description: Mapped[str] = mapped_column(Text, default="")
     procedure: Mapped[str] = mapped_column(Text, default="")
-    tools: Mapped[str] = mapped_column(String(500), default="")
     prerequisites: Mapped[str] = mapped_column(Text, default="")
     expected_detection: Mapped[str] = mapped_column(Text, default="")
     template_id: Mapped[int | None] = mapped_column(Integer)

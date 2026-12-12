@@ -366,7 +366,6 @@ function ProposalsDialog({ campaignId, onClose, onAdded }: { campaignId: number;
           technique: p.technique,
           description: tp?.description ?? "",
           procedure: tp?.procedure ?? "",
-          tools: tp?.tools ?? "",
           prerequisites: tp?.prerequisites ?? "",
           expected_detection: tp?.expected_detection ?? "",
           template_id: tp?.id ?? null,
