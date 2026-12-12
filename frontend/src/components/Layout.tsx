@@ -227,14 +227,19 @@ export default function Layout() {
                     {ROLE_LABEL[user.role]} · {user.auth_source === "sso" ? "SSO" : t("Local")}
                   </span>
                 </Link>
-                <LanguageSelect save className="lang-dark" />
                 <button type="button" className="signout" title={t("Sign out")} onClick={() => void logout()}>
                   <NavIcon name="signout" />
-                  <span className="nav-label">{t("Sign out")}</span>
+                  <span className="sr-only">{t("Sign out")}</span>
                 </button>
               </div>
             )}
-            {user && <VersionLine update={update.status} setUpdate={update.setStatus} />}
+            {user && (
+              // version and language share the last line, so the menu fits a 800 px high window
+              <div className="nav-meta">
+                <VersionLine update={update.status} setUpdate={update.setStatus} />
+                <LanguageSelect save className="lang-dark" />
+              </div>
+            )}
           </div>
         </div>
       </nav>

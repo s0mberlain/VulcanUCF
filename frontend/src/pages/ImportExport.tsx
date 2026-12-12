@@ -5,7 +5,7 @@ import { useAuth } from "../auth";
 import { DettectImportDialog } from "../components/DettectImport";
 import IncidentImportCard from "../components/IncidentImport";
 import { CsvCard } from "../components/OutputCsv";
-import { confirmDialog, ErrorNote, useLoad } from "../components/ui";
+import { confirmDialog, ErrorNote, FileField, useLoad } from "../components/ui";
 import { fmtTime } from "../lib/format";
 import { t } from "../i18n";
 
@@ -153,12 +153,11 @@ export default function ImportExport() {
           <div className="form-grid">
             <label className="field">
               {t("Workbook (.xlsx)")}
-              <input
-                className="input"
-                type="file"
+              <FileField
                 accept=".xlsx,.xlsm"
-                onChange={(e) => {
-                  setFile(e.target.files?.[0] ?? null);
+                file={file}
+                onChange={(f) => {
+                  setFile(f);
                   setReport(null);
                 }}
               />

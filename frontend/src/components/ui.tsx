@@ -7,6 +7,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type InputHTMLAttributes,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
 import { Link, useBlocker } from "react-router-dom";
@@ -561,6 +562,37 @@ export function SelectSearch({
         </div>
       )}
     </details>
+  );
+}
+
+/**
+ * A file picker in the app's own look and language. The browser's control shows its button and
+ * "no file chosen" in the operating system's language, whatever language the app is in. Put it
+ * inside a <label className="field">: the label then names the button and opens the picker.
+ */
+export function FileField({
+  accept,
+  file,
+  onChange,
+  inputRef,
+}: {
+  accept?: string;
+  /** the chosen file, shown by name */
+  file: File | null;
+  onChange: (file: File | null) => void;
+  /** to clear the picker after an import (ref.current.value = "") */
+  inputRef?: RefObject<HTMLInputElement>;
+}) {
+  const own = useRef<HTMLInputElement>(null);
+  const ref = inputRef ?? own;
+  return (
+    <span className="file-field">
+      <button type="button" className="btn btn-sm" onClick={() => ref.current?.click()}>
+        {file ? t("Choose another file") : t("Choose file")}
+      </button>
+      <span className={"file-name" + (file ? "" : " muted")}>{file ? file.name : t("No file chosen")}</span>
+      <input ref={ref} type="file" hidden accept={accept} onChange={(e) => onChange(e.target.files?.[0] ?? null)} />
+    </span>
   );
 }
 

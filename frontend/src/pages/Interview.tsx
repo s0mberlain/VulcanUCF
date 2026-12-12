@@ -25,6 +25,7 @@ import {
   confirmDialog,
   DraftRestoreBanner,
   ErrorNote,
+  FileField,
   LoadFailed,
   Modal,
   MultiSelect,
@@ -3044,7 +3045,7 @@ function ConfirmDialog({
         {!hasSignoff && (
           <label className="field">
             {t("Sign-off file (optional)")}
-            <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+            <FileField accept=".pdf,.png,.jpg,.jpeg" file={file} onChange={setFile} />
             <span className="small muted">{t("The owner's signed PDF or e-mail as PDF or image. It is kept with the interview.")}</span>
           </label>
         )}

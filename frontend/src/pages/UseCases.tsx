@@ -498,7 +498,7 @@ export default function UseCases() {
                   >
                     <span className="code-tag">{l1.code}</span>
                     <span className="grow">{l1.name}</span>
-                    <span className="small muted">{l1.applicable ? l1.l2_count : t("n/a")}</span>
+                    <span className="small muted tree-count">{l1.applicable ? l1.l2_count : t("n/a")}</span>
                   </button>
                   {editor && (
                     <button
