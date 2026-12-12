@@ -1030,10 +1030,10 @@ function UseCaseTable({
                     </button>
                   </td>
                   <td title={t("Inherited from its L2 use cases")}>
-                    <BusinessChips codes={l1.business_drivers} drivers={cat.drivers} />
+                    <BusinessChips codes={l1.business_drivers} drivers={cat.drivers} max={2} />
                   </td>
                   <td title={t("Inherited from its L2 use cases")}>
-                    <ComplianceChips items={l1.compliance_drivers} />
+                    <ComplianceChips items={l1.compliance_drivers} max={1} />
                   </td>
                   {editor && <td />}
                 </tr>,
@@ -1055,13 +1055,13 @@ function UseCaseTable({
                         {sc?.weight != null ? num(sc.weight) : <GapBadge>{t("gap")}</GapBadge>}
                       </td>
                       <td>
-                        <BusinessChips codes={l2.business_drivers} drivers={cat.drivers} />
+                        <BusinessChips codes={l2.business_drivers} drivers={cat.drivers} max={2} />
                       </td>
                       <td>
-                        <ComplianceChips items={l2.compliance_drivers} />
+                        <ComplianceChips items={l2.compliance_drivers} max={1} />
                       </td>
                       {editor && (
-                        <td className="num">
+                        <td className="num cell-action">
                           <button type="button" className="btn btn-sm" onClick={() => onEditDrivers(l2)}>
                             {t("Edit drivers")}
                           </button>

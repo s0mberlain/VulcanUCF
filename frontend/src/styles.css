@@ -377,6 +377,7 @@ section.split-side { display: flex; flex-direction: column; gap: 12px; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
 .chip { font-size: 12px; border-radius: 4px; padding: 2px 7px; white-space: nowrap; }
 .chip-info { background: var(--c-info-soft); color: var(--c-info-ink); }
+.chip-more { background: var(--c-subtle); color: var(--c-muted); cursor: default; }
 .chip-link { text-decoration: none; }
 .chip-link:hover { text-decoration: underline; }
 .chip-link:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 1px; }
@@ -2277,3 +2278,27 @@ tr.sw-hit { outline-offset: -2px; }
 /* FileField: the app's own file picker (button + chosen name), in the app's language */
 .file-field { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 40px; }
 .file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+
+/* Row actions in long lists (Record check, Open, Edit drivers): quiet until the row is pointed at
+   or the button is focused, so each row's state leads, not 100 identical buttons. Still visible
+   and labelled; touch screens and the stacked phone layout keep the full button. */
+@media (hover: hover) and (min-width: 801px) {
+  .table tbody td.cell-action .btn:not(.btn-primary):not(.btn-danger) { border-color: transparent; background: transparent; color: var(--c-ink-2); }
+  .table tbody tr:hover td.cell-action .btn:not(.btn-primary):not(.btn-danger),
+  .table tbody td.cell-action .btn:focus-visible { border-color: var(--c-border-strong); background: var(--c-surface); color: var(--c-ink); }
+}
+
+/* ATT&CK: the summary figures as one strip with hairline seams, instead of four tall cards */
+.kpi-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border: 1px solid var(--c-border); border-radius: var(--radius); background: var(--c-surface); }
+.kpi-strip > div { min-width: 0; padding: 10px 16px; }
+.kpi-strip > div + div { border-left: 1px solid var(--c-border); }
+.kpi-strip dt { font-size: 12px; color: var(--c-muted); }
+.kpi-strip dd { margin: 2px 0 0; display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.kpi-strip strong { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--c-ink); }
+.kpi-strip dd span { font-size: 12px; color: var(--c-ink-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 900px) {
+  .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi-strip > div:nth-child(3) { border-left: 0; }
+  .kpi-strip > div:nth-child(n + 3) { border-top: 1px solid var(--c-border); }
+}
+.notice-bar.notice-compact { padding: 8px 12px; }

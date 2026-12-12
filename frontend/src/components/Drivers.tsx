@@ -12,32 +12,47 @@ import { pct } from "../lib/format";
 import { t } from "../i18n";
 import { ErrorNote, Modal, MultiSelect, useLoad } from "./ui";
 
-/** Business driver codes as chips; the name shows on hover when the list is known. */
-export function BusinessChips({ codes, drivers }: { codes: string[]; drivers?: BusinessDriver[] }) {
+/** "+3" for the chips past `max`; its tooltip names them. */
+function MoreChip({ rest }: { rest: string[] }) {
+  if (!rest.length) return null;
+  return (
+    <span className="chip chip-more" title={rest.join(", ")} aria-label={t("{n} more: {list}", { n: rest.length, list: rest.join(", ") })}>
+      +{rest.length}
+    </span>
+  );
+}
+
+/** Business driver codes as chips; the name shows on hover when the list is known. With `max`,
+ * the first few and a "+n" chip (dense tables). */
+export function BusinessChips({ codes, drivers, max }: { codes: string[]; drivers?: BusinessDriver[]; max?: number }) {
   if (!codes.length) return <span className="muted small">{t("None")}</span>;
   const name = new Map(drivers?.map((d) => [d.code, d.name]) ?? []);
+  const shown = max ? codes.slice(0, max) : codes;
   return (
     <span className="chips">
-      {codes.map((c) => (
+      {shown.map((c) => (
         <span key={c} className="chip chip-info" title={name.get(c)}>
           {c}
         </span>
       ))}
+      <MoreChip rest={codes.slice(shown.length).map((c) => (name.get(c) ? `${c} ${name.get(c)}` : c))} />
     </span>
   );
 }
 
 /** Compliance drivers as chips, grouped by source. */
-export function ComplianceChips({ items }: { items: ComplianceRef[] }) {
+export function ComplianceChips({ items, max }: { items: ComplianceRef[]; max?: number }) {
   if (!items.length) return <span className="muted small">{t("None")}</span>;
+  const shown = max ? items.slice(0, max) : items;
   return (
     <span className="chips">
-      {items.map((c) => (
+      {shown.map((c) => (
         <span key={c.id} className="chip chip-info" title={c.name || undefined}>
           <span className="chip-src">{c.source}</span>
           {c.ref}
         </span>
       ))}
+      <MoreChip rest={items.slice(shown.length).map((c) => `${c.source} ${c.ref}`)} />
     </span>
   );
 }

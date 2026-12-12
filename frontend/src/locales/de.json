@@ -2508,5 +2508,6 @@
   "Choose {date} or earlier.": "Wählen Sie den {date} oder früher.",
   "Enter {n} or less.": "Geben Sie {n} oder weniger ein.",
   "Use the format shown.": "Verwenden Sie das angezeigte Format.",
-  "Enter a valid value.": "Geben Sie einen gültigen Wert ein."
+  "Enter a valid value.": "Geben Sie einen gültigen Wert ein.",
+  "{n} more: {list}": "{n} weitere: {list}"
 }
