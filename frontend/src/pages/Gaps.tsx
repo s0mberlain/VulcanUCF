@@ -8,6 +8,7 @@ import { fmtTime } from "../lib/format";
 import { OUTCOME_LABEL, OUTCOME_PILL } from "../lib/tests";
 import EmptyState from "../components/EmptyState";
 import { t } from "../i18n";
+import { PageHelp } from "../components/HelpTip";
 
 const QUICK = "quick";
 
@@ -40,7 +41,7 @@ export default function Gaps() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("Findings")}</h1>
+          <h1>{t("Findings")}<PageHelp /></h1>
           <div className="subtitle">{t("Tests where the attack was only logged or not detected. A later successful test closes the finding.")}</div>
         </div>
       </header>

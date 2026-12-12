@@ -56,6 +56,15 @@ export const SETTINGS_ITEM: NavItem = {
   roles: ["admin", "analyst", "auditor"],
 };
 
+/** Help and the user guide, at the foot of the menu for every role (#126). */
+export const HELP_ITEM: NavItem = {
+  label: t("Help"),
+  path: "/help",
+  icon: "help",
+  group: "start",
+  roles: ["admin", "analyst", "auditor", "red_team"],
+};
+
 export interface SettingsSection {
   key: string;
   label: string;

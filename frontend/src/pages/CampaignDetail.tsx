@@ -14,6 +14,7 @@ import { CAMPAIGN_LABEL, CAMPAIGN_PILL, eventText } from "../lib/tests";
 import { CampaignDialog } from "./Campaigns";
 import { hasTags, TagChips, TagFilter } from "../components/Tags";
 import { t } from "../i18n";
+import { PageHelp } from "../components/HelpTip";
 
 type Filter = "all" | "red" | "blue" | "ready" | "link" | "gaps";
 type Tab = "tests" | "matrix" | "team" | "activity";
@@ -139,6 +140,7 @@ export default function CampaignDetail() {
         <div>
           <h1>
             {c.name} <span className={`pill ${CAMPAIGN_PILL[c.status]}`}>{CAMPAIGN_LABEL[c.status]}</span>
+            <PageHelp />
           </h1>
           <div className="subtitle">
             {fmtDate(c.planned_start)} – {fmtDate(c.planned_end)}

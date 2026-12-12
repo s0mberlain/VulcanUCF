@@ -6,6 +6,8 @@ import { ErrorNote, GapBadge, MetricBars, MetricLegend, useLoad } from "../compo
 import { fmtDate, num, pct, today } from "../lib/format";
 import { matchesDue } from "../lib/verification";
 import { t } from "../i18n";
+import { HelpTip, PageHelp, WithHelp } from "../components/HelpTip";
+import type { HelpKey } from "../help";
 
 interface Tile {
   label: string;
@@ -15,30 +17,35 @@ interface Tile {
   to: string;
   /** growth potential shrinks as the detection score grows */
   lower?: boolean;
+  /** the ⓘ that explains the figure */
+  help: HelpKey;
 }
 
 /** The four figures that answer "how well are we covered"; the rest sits under "More figures". */
 function kpiTiles(k: Kpis): { main: Tile[]; more: Tile[] } {
   return {
     main: [
-      { label: t("SOC detection score"), value: k.soc_detection_score, sub: t("Average weight of applicable L1"), to: "/usecases" },
+      { label: t("SOC detection score"), value: k.soc_detection_score, sub: t("Average weight of applicable L1"), to: "/usecases", help: "soc_score" },
       {
         label: t("Catalogue coverage"),
         value: k.catalogue_coverage,
         sub: t("Same average, L2 without scored rules count as 0"),
         to: "/usecases?view=table",
+        help: "catalogue_coverage",
       },
       {
         label: t("Framework completeness"),
         value: k.framework_completeness,
         sub: t("{a} of {b} L2 have scored rules", { a: k.l2_with_scored_rules, b: k.applicable_l2 }),
         to: "/usecases?view=table",
+        help: "framework_completeness",
       },
       {
         label: t("Verification health"),
         value: k.verification_health,
         sub: t("{a} of {b} rules verified in time", { a: k.verified_in_time, b: k.operational_rules }),
         to: "/verification/due",
+        help: "verification_health",
       },
     ],
     more: [
@@ -47,8 +54,16 @@ function kpiTiles(k: Kpis): { main: Tile[]; more: Tile[] } {
         value: k.assessment_coverage,
         sub: t("{a} of {b} active rules assessed", { a: k.assessed_rules, b: k.active_rules }),
         to: "/usecases?view=table",
+        help: "assessment_coverage",
       },
-      { label: t("Growth potential"), value: k.growth_potential, sub: t("Average effectiveness − weight"), to: "/priorities", lower: true },
+      {
+        label: t("Growth potential"),
+        value: k.growth_potential,
+        sub: t("Average effectiveness − weight"),
+        to: "/priorities",
+        lower: true,
+        help: "growth_potential",
+      },
     ],
   };
 }
@@ -95,9 +110,12 @@ function KpiTile({ k, ready }: { k: Tile; ready: boolean }) {
   const rating = ready ? rateKpi(k.value, !!k.lower) : null;
   return (
     <div className="card kpi">
-      <Link to={k.to} className="kpi-label">
-        {k.label}
-      </Link>
+      <span className="kpi-label-row">
+        <Link to={k.to} className="kpi-label">
+          {k.label}
+        </Link>
+        <HelpTip k={k.help} />
+      </span>
       <div className="kpi-head">
         <span className="kpi-value">{ready ? pct(k.value) : "–"}</span>
         {rating && <span className={`kpi-rating rating-${rating}`}>{RATING_LABEL[rating]}</span>}
@@ -201,7 +219,7 @@ export default function Dashboard() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("Home")}</h1>
+          <h1>{t("Home")}<PageHelp /></h1>
           <div className="subtitle">
             {t("Workspace: Default SOC")}
             {s &&
@@ -236,7 +254,7 @@ export default function Dashboard() {
 
       <section className="stack-sm" aria-labelledby="kpih">
         <h2 id="kpih">
-          {t("Key figures")}
+          <WithHelp k="rating">{t("Key figures")}</WithHelp>
         </h2>
         <div className="kpi-grid kpi-grid-4">
           {tiles.main.map((k) => (
@@ -244,8 +262,7 @@ export default function Dashboard() {
           ))}
         </div>
         <p className="muted small">
-          {t("Figures as of {date}.", { date: fmtDate(today()) })}{" "}
-          {t("Rating: Good from 70 %, Fair from 40 %, Poor below. For figures where lower is better, the scale is mirrored.")}
+          {t("Figures as of {date}.", { date: fmtDate(today()) })}
         </p>
         <details className="kpi-more">
           <summary>{t("More figures")}</summary>
@@ -270,8 +287,12 @@ export default function Dashboard() {
                   <th className="num">L2</th>
                   <th className="num">L3</th>
                   <th style={{ width: "34%" }}>{t("Eff / Impl / Cov")}</th>
-                  <th className="num">{t("Weight")}</th>
-                  <th className="num">{t("Potential")}</th>
+                  <th className="num">
+                    <WithHelp k="weight">{t("Weight")}</WithHelp>
+                  </th>
+                  <th className="num">
+                    <WithHelp k="potential">{t("Potential")}</WithHelp>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -374,7 +395,9 @@ function DriverCoverageCards({ data, error }: { data: DriverCoverageReport | nul
     <div className="two-col even">
       <section className="card table-card" aria-labelledby="bdc">
         <div className="table-title section-head">
-          <h2 id="bdc">{t("Coverage per business driver")}</h2>
+          <h2 id="bdc">
+            <WithHelp k="driver_coverage">{t("Coverage per business driver")}</WithHelp>
+          </h2>
           <Link to="/settings/drivers" className="small">
             {t("Drivers")}
           </Link>
@@ -410,7 +433,9 @@ function DriverCoverageCards({ data, error }: { data: DriverCoverageReport | nul
       </section>
       <section className="card table-card" aria-labelledby="csc">
         <div className="table-title section-head">
-          <h2 id="csc">{t("Coverage per compliance source")}</h2>
+          <h2 id="csc">
+            <WithHelp k="driver_coverage">{t("Coverage per compliance source")}</WithHelp>
+          </h2>
         </div>
         <div className="scroll-x">
         <table className="table table-compact">

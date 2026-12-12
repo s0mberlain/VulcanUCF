@@ -12,6 +12,7 @@ import { ROLE_LABEL, useAuth } from "../auth";
 import { confirmDialog, ErrorNote, StatusPill, useLoad } from "../components/ui";
 import { t } from "../i18n";
 import { fmtDate, fmtTime } from "../lib/format";
+import { PageHelp } from "../components/HelpTip";
 
 const BASE = typeof window !== "undefined" ? window.location.origin : "";
 
@@ -356,7 +357,7 @@ export default function Integrations() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("Integrations")}</h1>
+          <h1>{t("Integrations")}<PageHelp /></h1>
           <div className="subtitle">
             {t("SIEMs push their rule inventory and alert counts here; the app compares them with the use cases.")}
           </div>

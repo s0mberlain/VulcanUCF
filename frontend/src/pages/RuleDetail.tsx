@@ -28,6 +28,7 @@ import { VerifiedCell, VerifyDialog } from "./UseCases";
 import { RuleTestsSection } from "../components/RuleTests";
 import { MoreMenu } from "../components/MoreMenu";
 import { t } from "../i18n";
+import { HelpTip, PageHelp, WithHelp } from "../components/HelpTip";
 
 type Metric = "effectiveness" | "implementation" | "coverage";
 const METRICS: { key: Metric; label: string; hint: string }[] = [
@@ -451,7 +452,7 @@ export default function RuleDetail() {
                 />
               </>
             ) : (
-              <h1>{r.name}</h1>
+              <h1>{r.name}<PageHelp /></h1>
             )}
             {siemName !== null && (
               // the name to use in the SIEM, built from the format in the settings (issue #29)
@@ -473,7 +474,7 @@ export default function RuleDetail() {
         <div className="rule-summary" role="region" aria-label={t("Rule summary")}>
           <StatusPill status={r.lifecycle_status} />
           <span className="rule-fact">
-            <span className="muted">{t("Weight")}</span> <strong className="tabular">{num(weight)}</strong>
+            <WithHelp k="weight"><span className="muted">{t("Weight")}</span></WithHelp> <strong className="tabular">{num(weight)}</strong>
           </span>
           <span className="rule-fact">
             <span className="muted">{t("Next check")}</span> <strong className="tabular">{fmtDate(r.verification_due)}</strong>
@@ -543,7 +544,10 @@ export default function RuleDetail() {
                 return (
                   <div key={m.key} className="slider">
                     <div className="slider-head">
-                      <label htmlFor={m.key}>{m.label}</label>
+                      <span className="help-lbl">
+                        <label htmlFor={m.key}>{m.label}</label>
+                        <HelpTip k={m.key} />
+                      </span>
                       <span className="strong">{v === null ? t("not set") : `${Math.round(v * 100)} %`}</span>
                     </div>
                     <input
@@ -577,11 +581,17 @@ export default function RuleDetail() {
               })}
               <div className="metric-results">
                 <div>
-                  <span className="small muted">{t("Weight (eff × impl × cov)")}</span>
+                  <span className="small muted">
+                    {t("Weight (eff × impl × cov)")}
+                    <HelpTip k="weight" />
+                  </span>
                   <span className="big">{num(weight)}</span>
                 </div>
                 <div>
-                  <span className="small muted">{t("Potential (eff − weight)")}</span>
+                  <span className="small muted">
+                    {t("Potential (eff − weight)")}
+                    <HelpTip k="potential" />
+                  </span>
                   <span className="big">{num(potential)}</span>
                 </div>
               </div>
@@ -600,6 +610,7 @@ export default function RuleDetail() {
                     <span className="muted">
                       {" "}
                       {t("· priority")} {num(r.priority)}
+                      <HelpTip k="priority" />
                     </span>
                   )}
                 </p>
@@ -706,7 +717,7 @@ export default function RuleDetail() {
                   />
                 </label>
                 <label className="field">
-                  {t("Risk level")}
+                  <WithHelp k="risk_level">{t("Risk level")}</WithHelp>
                   <select
                     className="input"
                     disabled={!editor}
@@ -743,7 +754,7 @@ export default function RuleDetail() {
                   )}
                 </label>
                 <label className="field">
-                  {t("Target implementation (%)")}
+                  <WithHelp k="target">{t("Target implementation (%)")}</WithHelp>
                   <input
                     className="input"
                     type="number"

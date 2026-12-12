@@ -52,6 +52,8 @@ import { STRIDE, STRIDE_HINT, STRIDE_LABEL } from "../lib/stride";
 import { NewL3Dialog } from "../components/NewRuleDialog";
 import { useMenu } from "../components/MoreMenu";
 import { t } from "../i18n";
+import { PageHelp, WithHelp } from "../components/HelpTip";
+import type { HelpKey } from "../help";
 
 /** STRIDE categories an L2 use case is mapped to. */
 function strideOf(m: StrideMapping | undefined, l2Id: number): Stride[] {
@@ -271,7 +273,7 @@ export default function UseCases() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("Use cases")}</h1>
+          <h1>{t("Use cases")}<PageHelp /></h1>
           <div className="subtitle">{total}</div>
         </div>
         {editor && (
@@ -727,13 +729,13 @@ function L1Sheet({
   const stakeholders = l1.stakeholders.trim();
   const description = l1.description.trim();
   const noDetails = !l1.threat_category.trim() && !purpose && !stakeholders && !description;
-  const stats = [
+  const stats: { label: string; value: string; help?: HelpKey }[] = [
     { label: t("L2 use cases (scored)"), value: `${l1.l2_count} (${score?.scored_l2 ?? 0})` },
     { label: t("Rules (scored)"), value: `${score?.rules ?? l1.l3_count} (${score?.scored_rules ?? 0})` },
-    { label: t("Weight"), value: num(score?.weight ?? null) },
-    { label: t("Potential"), value: num(score?.potential ?? null) },
-    { label: t("Coverage"), value: pct(score?.coverage ?? null) },
-    { label: t("Implementation"), value: pct(score?.implementation ?? null) },
+    { label: t("Weight"), value: num(score?.weight ?? null), help: "weight" },
+    { label: t("Potential"), value: num(score?.potential ?? null), help: "potential" },
+    { label: t("Coverage"), value: pct(score?.coverage ?? null), help: "coverage" },
+    { label: t("Implementation"), value: pct(score?.implementation ?? null), help: "implementation" },
   ];
   return (
     <>
@@ -797,7 +799,7 @@ function L1Sheet({
         <dl className="mini-stats">
           {stats.map((s) => (
             <div key={s.label}>
-              <dt>{s.label}</dt>
+              <dt>{s.help ? <WithHelp k={s.help}>{s.label}</WithHelp> : s.label}</dt>
               <dd>{s.value}</dd>
             </div>
           ))}
@@ -810,9 +812,13 @@ function L1Sheet({
               <thead>
                 <tr>
                   <th>{t("L2 use case")}</th>
-                  <th>{t("Status")}</th>
+                  <th>
+                    <WithHelp k="lifecycle">{t("Status")}</WithHelp>
+                  </th>
                   <th className="num">{t("Rules")}</th>
-                  <th className="num">{t("Weight")}</th>
+                  <th className="num">
+                    <WithHelp k="weight">{t("Weight")}</WithHelp>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -878,11 +884,11 @@ function L2Header({
   onOpenL1: (code: string) => void;
   refLink: RefLink;
 }) {
-  const stats = [
-    { label: t("Status"), value: STATUS_LABEL[l2.lifecycle_status] },
+  const stats: { label: string; value: string; help?: HelpKey }[] = [
+    { label: t("Status"), value: STATUS_LABEL[l2.lifecycle_status], help: "lifecycle" },
     { label: t("Rules (scored)"), value: `${score?.rules ?? l2.l3_count} (${score?.scored_rules ?? 0})` },
-    { label: t("Weight"), value: num(score?.weight ?? null) },
-    { label: t("Potential"), value: num(score?.potential ?? null) },
+    { label: t("Weight"), value: num(score?.weight ?? null), help: "weight" },
+    { label: t("Potential"), value: num(score?.potential ?? null), help: "potential" },
     { label: t("Onboarded"), value: fmtDate(l2.onboarded_at) },
     { label: t("Last verified"), value: fmtDate(l2.last_verified_at) },
   ];
@@ -972,7 +978,7 @@ function L2Header({
       <dl className="mini-stats">
         {stats.map((s) => (
           <div key={s.label}>
-            <dt>{s.label}</dt>
+            <dt>{s.help ? <WithHelp k={s.help}>{s.label}</WithHelp> : s.label}</dt>
             <dd>{s.value}</dd>
           </div>
         ))}
@@ -1010,9 +1016,13 @@ function UseCaseTable({
           <thead>
             <tr>
               <th>{t("L2 use case")}</th>
-              <th>{t("Status")}</th>
+              <th>
+                <WithHelp k="lifecycle">{t("Status")}</WithHelp>
+              </th>
               <th className="num">{t("Rules")}</th>
-              <th className="num">{t("Weight")}</th>
+              <th className="num">
+                <WithHelp k="weight">{t("Weight")}</WithHelp>
+              </th>
               <th>{t("Business drivers")}</th>
               <th>{t("Compliance drivers")}</th>
               {editor && <th className="num">{t("Actions")}</th>}
@@ -1101,8 +1111,8 @@ function RuleTable({
           <tr>
             <th>{t("Rule")}</th>
             <th>{t("Status")}</th>
-            <th className="num" title={t("Effectiveness × implementation × coverage; the bars show the three values")}>
-              {t("Weight")}
+            <th className="num">
+              <WithHelp k="weight">{t("Weight")}</WithHelp>
             </th>
             <th className="col-narrow-hide">{t("Data sources")}</th>
             <th>{t("Last verified")}</th>

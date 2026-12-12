@@ -15,6 +15,7 @@ import { ErrorNote, Modal, useLoad } from "../components/ui";
 import { pct } from "../lib/format";
 import { RowActions } from "../components/MoreMenu";
 import { t } from "../i18n";
+import { PageHelp, WithHelp } from "../components/HelpTip";
 
 type Deleting = { title: string; load: () => Promise<LinkedUseCase[]>; run: () => Promise<unknown> };
 
@@ -134,7 +135,7 @@ export default function Drivers() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("Business drivers")}</h1>
+          <h1>{t("Business drivers")}<PageHelp /></h1>
           <div className="subtitle">
             {t("Why the SOC monitors a threat: business and compliance drivers linked to L2 use cases.")}{" "}
             {data.data &&
@@ -172,7 +173,9 @@ export default function Drivers() {
               <th>{t("Description")}</th>
               <th className="num">L2</th>
               <th className="num">L3</th>
-              <th style={{ width: 200 }}>{t("Coverage")}</th>
+              <th style={{ width: 200 }}>
+                <WithHelp k="driver_coverage">{t("Coverage")}</WithHelp>
+              </th>
               {editor && <th className="num">{t("Actions")}</th>}
             </tr>
           </thead>
@@ -276,7 +279,9 @@ export default function Drivers() {
                 <th>{t("Description")}</th>
                 <th className="num">L2</th>
                 <th className="num">L3</th>
-                <th style={{ width: 200 }}>{t("Coverage")}</th>
+                <th style={{ width: 200 }}>
+                <WithHelp k="driver_coverage">{t("Coverage")}</WithHelp>
+              </th>
                 {editor && <th className="num">{t("Actions")}</th>}
               </tr>
             </thead>

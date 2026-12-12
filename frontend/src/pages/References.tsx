@@ -7,6 +7,7 @@ import { deleteRefConfirmed } from "../components/RefEditor";
 import { RowActions } from "../components/MoreMenu";
 import { codeList, REF_KINDS, refHref } from "../lib/format";
 import { t } from "../i18n";
+import { PageHelp } from "../components/HelpTip";
 
 /** Log sources have their own page under Build; the other lists stay here. */
 const KINDS = REF_KINDS.filter((k) => k.kind !== "log_source");
@@ -22,7 +23,7 @@ export default function References() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("Reference lists")}</h1>
+          <h1>{t("Reference lists")}<PageHelp /></h1>
           <div className="subtitle">
             {t("Pick lists used by use cases and rules. Renaming an entry updates every rule.")}
           </div>

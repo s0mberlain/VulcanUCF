@@ -18,6 +18,7 @@ import { ErrorNote, Modal, ShowMore, useLoad, useShowMore, DateInput } from "../
 import { fmtDate } from "../lib/format";
 import { CHECK_HINT, CHECK_LABEL, STATE_CLASS, STATE_LABEL } from "../lib/logSources";
 import { t } from "../i18n";
+import { PageHelp } from "../components/HelpTip";
 
 type Filter = "all" | "overdue" | "issues" | "due";
 type DialogTab = "dc" | "cfg" | "history";
@@ -40,7 +41,7 @@ export default function LogSources() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("Log sources")}</h1>
+          <h1>{t("Log sources")}<PageHelp /></h1>
           <div className="subtitle">{t("What each log source delivers to the SIEM, who owns it and whether its last check is in time.")}</div>
         </div>
         {editor && (

@@ -125,6 +125,8 @@ class AuthConfigOut(BaseModel):
     # empty: the login page shows "Sign in with Microsoft" / "Sign in with SSO" in its language
     sso_label: str = ""
     sso_provider: Literal["entra", "oidc"] = "oidc"
+    # the organisation's own documentation, shown on the Help page (HELP_URL)
+    help_url: str | None = None
 
 
 # ---------------------------------------------------------------- business layer & references

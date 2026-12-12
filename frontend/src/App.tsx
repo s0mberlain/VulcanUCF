@@ -10,6 +10,7 @@ import NotFound from "./pages/NotFound";
 
 // Every other screen is its own file, loaded when it is first opened.
 const Account = lazyPage(() => import("./pages/Account"));
+const Help = lazyPage(() => import("./pages/Help"));
 const AttackPage = lazyPage(() => import("./pages/AttackPage"));
 const AuditLog = lazyPage(() => import("./pages/AuditLog"));
 const CampaignDetail = lazyPage(() => import("./pages/CampaignDetail"));
@@ -112,6 +113,7 @@ export default function App() {
           <Route path="attack" element={<AttackPage />} />
           <Route path="output" element={<OutputPage />} />
           <Route path="account" element={<Account />} />
+          <Route path="help" element={<Help />} />
           <Route path="settings" element={<SettingsLayout />}>
             <Route index element={<SettingsIndex />} />
             <Route path="general" element={<RequireAuth roles={["admin"]}><Settings /></RequireAuth>} />

@@ -8,6 +8,7 @@ import { CsvCard } from "../components/OutputCsv";
 import { confirmDialog, ErrorNote, useLoad } from "../components/ui";
 import { fmtTime } from "../lib/format";
 import { t } from "../i18n";
+import { PageHelp } from "../components/HelpTip";
 
 const ENTITY_LABEL: Record<string, string> = {
   l1: t("L1 use cases"),
@@ -132,7 +133,7 @@ export default function ImportExport() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("Import / Export")}</h1>
+          <h1>{t("Import / Export")}<PageHelp /></h1>
           <div className="subtitle">{t("Exchange the catalogue with the classic MaGMa UCF Excel tool.")}</div>
         </div>
       </header>

@@ -10,6 +10,7 @@ import { DueBadge } from "./Dashboard";
 import { VerifyDialog } from "./UseCases";
 import { LogSourceList } from "./LogSources";
 import { t } from "../i18n";
+import { PageHelp } from "../components/HelpTip";
 
 /** The window chips of both tabs: what counts as "due soon". */
 export const WINDOWS = [
@@ -34,7 +35,7 @@ export default function DueChecks() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("Due checks")}</h1>
+          <h1>{t("Due checks")}<PageHelp /></h1>
           <div className="subtitle">
             {t("Rules and log sources are checked again at regular intervals: does the rule still detect, does the log source still deliver?")}
           </div>

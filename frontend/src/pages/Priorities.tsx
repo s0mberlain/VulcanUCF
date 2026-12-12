@@ -5,6 +5,7 @@ import { CoverageCell } from "../components/Drivers";
 import { ErrorNote, StatusPill, useLoad } from "../components/ui";
 import { num, pct } from "../lib/format";
 import { t } from "../i18n";
+import { HelpTip, PageHelp, WithHelp } from "../components/HelpTip";
 
 const SOURCE_LABEL: Record<string, string> = {
   rule: t("own value"),
@@ -56,11 +57,10 @@ export default function Priorities() {
     <>
       <header className="page-header">
         <div>
-          <h1>{t("Priorities")}</h1>
+          <h1>{t("Priorities")}<PageHelp /></h1>
           <div className="subtitle">
-            {t(
-              "Gap to target per rule, highest priority first. Priority = gap to target × risk level ÷ 5, raised by 10 % per driver linked to the L2 use case (at most 50 %). A rule without an implementation score counts its whole target as gap.",
-            )}
+            {t("Gap to target per rule, highest priority first.")}
+            <HelpTip k="priority" />
           </div>
         </div>
       </header>
@@ -68,22 +68,30 @@ export default function Priorities() {
 
       <section className="kpi-grid" aria-label={t("Summary")}>
         <div className="card kpi">
-          <span className="kpi-label">{t("Below target")}</span>
+          <span className="kpi-label">
+            <WithHelp k="below_target">{t("Below target")}</WithHelp>
+          </span>
           <span className="kpi-value">{s ? s.below_target : "–"}</span>
           <span className="kpi-sub">{s ? t("of {n} active rules with a target", { n: s.with_target }) : "…"}</span>
         </div>
         <div className="card kpi">
-          <span className="kpi-label">{t("Average gap")}</span>
+          <span className="kpi-label">
+            <WithHelp k="avg_gap">{t("Average gap")}</WithHelp>
+          </span>
           <span className="kpi-value">{s ? pct(s.avg_gap) : "–"}</span>
           <span className="kpi-sub">{t("Implementation missing to reach the target")}</span>
         </div>
         <div className="card kpi">
-          <span className="kpi-label">{t("No risk level")}</span>
+          <span className="kpi-label">
+            <WithHelp k="no_risk">{t("No risk level")}</WithHelp>
+          </span>
           <span className="kpi-value">{s ? s.no_risk : "–"}</span>
           <span className="kpi-sub">{t("Set a risk level on the L2 use case or the rule")}</span>
         </div>
         <div className="card kpi">
-          <span className="kpi-label">{t("Driver gaps")}</span>
+          <span className="kpi-label">
+            <WithHelp k="driver_gaps">{t("Driver gaps")}</WithHelp>
+          </span>
           <span className="kpi-value">{g ? g.driver_gaps.length : "–"}</span>
           <span className="kpi-sub">
             {g
@@ -95,7 +103,9 @@ export default function Priorities() {
           </span>
         </div>
         <div className="card kpi risk-kpi">
-          <span className="kpi-label">{t("Below target per risk level")}</span>
+          <span className="kpi-label">
+            <WithHelp k="target">{t("Below target per risk level")}</WithHelp>
+          </span>
           <div className="risk-rows">
             {s &&
               [5, 4, 3, 2, 1].map((lvl) => {
@@ -124,7 +134,9 @@ export default function Priorities() {
 
       <section className="card table-card" aria-labelledby="dch">
         <div className="table-title filters">
-          <h2 id="dch">{t("Driver coverage")}</h2>
+          <h2 id="dch">
+            <WithHelp k="driver_coverage">{t("Driver coverage")}</WithHelp>
+          </h2>
           <label className="check small">
             <input type="checkbox" checked={!allDrivers} onChange={(e) => setAllDrivers(!e.target.checked)} />
             {t("Only gaps and low coverage")}
@@ -224,12 +236,20 @@ export default function Priorities() {
                 </th>
                 <th>{t("Rule")}</th>
                 <th>{t("Status")}</th>
-                <th className="num">{t("Risk")}</th>
-                <th style={{ width: "22%" }}>{t("Implementation vs target")}</th>
+                <th className="num">
+                  <WithHelp k="risk_level">{t("Risk")}</WithHelp>
+                </th>
+                <th style={{ width: "22%" }}>
+                  <WithHelp k="target">{t("Implementation vs target")}</WithHelp>
+                </th>
                 <th className="num">{t("Gap")}</th>
-                <th className="num">{t("Potential")}</th>
+                <th className="num">
+                  <WithHelp k="potential">{t("Potential")}</WithHelp>
+                </th>
                 <th>{t("Drivers")}</th>
-                <th className="num">{t("Priority")}</th>
+                <th className="num">
+                  <WithHelp k="priority">{t("Priority")}</WithHelp>
+                </th>
               </tr>
             </thead>
             <tbody>

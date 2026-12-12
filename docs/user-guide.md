@@ -19,6 +19,7 @@ screenshots use generated demo data with made-up names.
    - [My work](#my-work)
    - [I want to …](#i-want-to-)
    - [Your account and language](#your-account-and-language)
+   - [Help and explanations](#help-and-explanations)
 2. [Concepts](#2-concepts)
    - [Use cases on three levels: L1, L2 and L3](#use-cases-on-three-levels-l1-l2-and-l3)
    - [Metrics and scores](#metrics-and-scores)
@@ -66,7 +67,7 @@ works and **measure** the result.
 | **Build** | **Use cases**, **Detection requests**, **Log sources** | Maintain the catalogue, rules and log sources |
 | **Verify** | **Due checks**, **Campaigns**, **Findings** | Prove that rules and log sources still work |
 | **Measure** | **Output metrics**, **History & trends**, **Reports & exports** | Report on the SOC and download data |
-| *(bottom)* | **Settings** | Set up the app; each role sees only the sections it may open |
+| *(bottom)* | **Settings**, **Help** | Set up the app (each role sees only the sections it may open); read this guide |
 
 A number next to an entry counts what needs work there, for example overdue checks or open
 detection requests. When the window is lower than the menu, the menu scrolls and keeps the current
@@ -118,6 +119,7 @@ work is done. The number next to *My work* in the menu counts the items under *F
 | check a log source | Verify → Due checks → *Log sources* ([how](#check-a-log-source)) |
 | set a rule to *Operational* | Rule page → **Change status** ([how](#change-the-status)) |
 | find out what to improve next | Plan → Priorities ([how](#priorities)) |
+| understand a score or rating | the **ⓘ** next to it, or **Help** ([how](#help-and-explanations)) |
 | interview a business owner about a system | Plan → Threat modelling ([how](#threat-modelling-with-business-owners)) |
 | see which ATT&CK techniques we cover | Plan → ATT&CK coverage ([how](#attck-coverage)) |
 | plan a purple team exercise | Verify → Campaigns → **New campaign** ([how](#plan-a-campaign)) |
@@ -154,6 +156,27 @@ Click your name at the bottom of the menu to open **Account**.
 on the sign-in page. The choice is saved on your account and follows you to other browsers.
 Without a choice, the browser language is used. Your data (use case names, descriptions, the
 ATT&CK catalogue) stays as it was entered.
+
+### Help and explanations
+
+Help is at hand without getting in the way:
+
+- **ⓘ next to a score, rating or term** (weight, potential, the key figures on Home, risk score,
+  priority and more): hover over it, tab to it or tap it for a short explanation with its formula.
+  **Learn more in the guide** opens the matching section of this guide. Escape or a click elsewhere
+  closes it.
+- **?** next to a page title opens the section of this guide about that page. Pressing the **?**
+  key does the same anywhere outside a text field.
+- **Help** at the bottom of the menu shows this guide inside the app, for every role. It matches
+  the version you run and works without internet access. The contents list on the left has a
+  search over the guide and the terms; **Scores and ratings at a glance** collects all the short
+  explanations in one place.
+
+The short explanations are translated; the guide itself is in English. If your organisation keeps
+its own documentation, an admin can link it on the Help page with `HELP_URL` (see the
+[README](../README.md#configuration)).
+
+![A score explained on Home](screenshots/help.png)
 
 ---
 

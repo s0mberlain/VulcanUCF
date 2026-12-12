@@ -44,6 +44,7 @@ measure the result.
 | **Verify** | **Due checks** for rules and log sources. **Campaigns**: purple team tests in rounds with red and blue team, editable and deletable while open, rounds handed back to red or blue, tags with filters, quick tests, a test library and limited red team accounts. **Findings**: attacks that were only logged or missed | [Verify](docs/user-guide.md#5-verify) |
 | **Measure** | **Output metrics**: alerts, incidents and false positives per rule and month, from CSV, Microsoft Sentinel / Defender XDR incident exports or a SIEM push. **History & trends** from snapshots. **Reports & exports**: PDF management report, classic MaGMa Excel, JSON, Navigator layer | [Measure](docs/user-guide.md#6-measure) |
 | **Settings** | Business and compliance drivers, STRIDE mapping, reference lists, Excel and DeTT&CT import, SIEM API tokens and rule inventory, two-way git sync, users, single sign-on (OIDC, Entra ID), audit log | [Settings](docs/user-guide.md#7-settings) |
+| **Help** | The user guide inside the app, with search; an ⓘ next to every score and rating with a short explanation and formula; a **?** next to each page title (or the **?** key) opens the matching section | [Help and explanations](docs/user-guide.md#help-and-explanations) |
 
 ## Screenshots
 
@@ -103,6 +104,7 @@ important ones:
 | `RISK_TARGETS` | `1=0.4,2=0.5,3=0.6,4=0.75,5=0.9` | Target implementation per risk level |
 | `DRIVER_LOW_COVERAGE` | `0.3` | Threshold for "low coverage" of a driver |
 | `UPDATE_CHECK` / `UPDATE_CHECK_REPO` | `true` / `s0mberlain/VulcanUCF` | Daily check for a newer release, see [Versions and updates](#versions-and-updates) |
+| `HELP_URL` | – | Link to your own documentation (for example a wiki page), shown on the *Help* page next to the built-in user guide; only `http(s)://` links |
 | `SNAPSHOT_SCHEDULE` | `monthly` | Automatic snapshots: `off`, `daily`, `weekly`, `monthly` |
 | `DEMO_DATA` / `ALLOW_DEMO_DATA` / `DEMO_SEED` | `false` / `false` / `42` | Demo data on first start / offer it under *Settings → Import / Export* |
 | `MAX_BODY_MB` | `25` | Largest request body |
@@ -545,7 +547,7 @@ The frontend uses a JSON API under `/api`, which can also be used directly:
 backend/      FastAPI app (API under /api, serves the built SPA), migrations, tests
 frontend/     React single-page app, locales in src/locales/
 deploy/       Keycloak realm and Gitea init for local testing, SIEM push client and searches
-docs/         user guide, screenshots, original plan with milestones M0 to M7 (historical)
+docs/         user guide and screenshots (also built into the Help page), original plan M0 to M7 (historical)
 features/     feature specifications (PROJ-1 to PROJ-4)
 Dockerfile    multi-stage build: frontend → Python runtime, one container on port 8080
 ```
