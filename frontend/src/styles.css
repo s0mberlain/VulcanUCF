@@ -25,8 +25,8 @@
   --c-on-accent: #1a110a;
   /* Selected state (active filter, chosen segment, selected tree row): raised graphite, not ember.
      Ember is kept for the primary action and the current page, so it keeps meaning "act here". */
-  --c-selected: #2c2925;
-  --c-selected-edge: #5a554c;
+  --c-selected: #332f2a;
+  --c-selected-edge: #6a645a;
 
   /* The three rule metrics are told apart by position and label, not by meaning-colours:
      slate, warm stone and deep slate. Ochre, moss and clay stay reserved for ratings. */
