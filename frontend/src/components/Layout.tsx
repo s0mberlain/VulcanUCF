@@ -79,7 +79,7 @@ export default function Layout() {
   const jump = useRuleJump();
   // admins: is a newer release out? (banner above the page, details under the version line)
   const update = useUpdateStatus(user?.role === "admin");
-  const countOf = (item: NavItem): { n: number; text: string } | null => {
+  const countOf = (item: NavItem): { n: number | string; text: string } | null => {
     const n =
       item.path === "/requests"
         ? counts.requests
@@ -88,10 +88,12 @@ export default function Layout() {
           : item.path === "/my-work"
             ? counts.mine
             : 0;
+    // the list behind the count failed to load: say so instead of showing no work
+    if (n === null) return { n: "?", text: t("Count could not be loaded") };
     if (!n) return null;
     const text =
       item.path === "/verification/due"
-        ? t("{n} overdue or never verified", { n })
+        ? t("{n} late: overdue or never verified", { n })
         : item.path === "/my-work"
           ? t("{n} for you", { n })
           : t("{n} open", { n });
@@ -117,7 +119,7 @@ export default function Layout() {
         <span className="nav-label">{item.label}</span>
         {c && (
           <>
-            <span className="nav-count" aria-hidden="true">
+            <span className={"nav-count" + (c.n === "?" ? " is-unknown" : "")} aria-hidden="true" title={c.text}>
               {c.n}
             </span>
             <span className="sr-only">{c.text}</span>
@@ -225,14 +227,19 @@ export default function Layout() {
                     {ROLE_LABEL[user.role]} · {user.auth_source === "sso" ? "SSO" : t("Local")}
                   </span>
                 </Link>
-                <LanguageSelect save className="lang-dark" />
                 <button type="button" className="signout" title={t("Sign out")} onClick={() => void logout()}>
                   <NavIcon name="signout" />
-                  <span className="nav-label">{t("Sign out")}</span>
+                  <span className="sr-only">{t("Sign out")}</span>
                 </button>
               </div>
             )}
-            {user && <VersionLine update={update.status} setUpdate={update.setStatus} />}
+            {user && (
+              // version and language share the last line, so the menu fits a 800 px high window
+              <div className="nav-meta">
+                <VersionLine update={update.status} setUpdate={update.setStatus} />
+                <LanguageSelect save className="lang-dark" />
+              </div>
+            )}
           </div>
         </div>
       </nav>

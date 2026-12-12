@@ -146,8 +146,14 @@ function Attention({
   const items = [
     // ranked: a failed check is a detection gap now; overdue and never verified are next; due soon last
     { n: failed, label: t("rules whose last check found issues"), to: "/verification/due?f=failed", action: t("Show failed checks"), tone: "poor" },
-    { n: overdue, label: t("rules past their check date"), to: "/verification/due?f=overdue", action: t("Show overdue checks"), tone: "fair" },
-    { n: never, label: t("rules never verified"), to: "/verification/due?f=never", action: t("Show unverified rules"), tone: "fair" },
+    // one row for "late", the same number and word as the Due checks menu entry and chip
+    {
+      n: overdue === null || never === null ? null : overdue + never,
+      label: t("rules late: {overdue} past their check date, {never} never verified", { overdue: overdue ?? 0, never: never ?? 0 }),
+      to: "/verification/due?f=late",
+      action: t("Show late checks"),
+      tone: "fair",
+    },
     { n: requests, label: t("open or in-progress detection requests"), to: "/requests", action: t("Show requests") },
     { n: gaps, label: t("uncovered threats in systems"), to: "/systems", action: t("Show systems") },
     { n: interviews, label: t("interviews due"), to: "/systems?due=1", action: t("Show systems") },
@@ -212,6 +218,10 @@ export default function Dashboard() {
           <a className="btn" href="/api/report.pdf" download>
             {t("Download PDF report")}
           </a>
+          {/* the day starts here: the one primary action on Home */}
+          <Link className="btn btn-primary" to="/my-work">
+            {t("Open my work")}
+          </Link>
         </div>
       </header>
 
@@ -312,58 +322,27 @@ export default function Dashboard() {
           </p>
       </section>
 
-      <div className="two-col even">
-          <section className="card stack-sm" aria-labelledby="vh">
-            <div className="section-head">
-              <h2 id="vh">{t("Verification due")}</h2>
-              <Link to="/verification/due" className="small">
-                {t("All")} {due.data?.length ?? ""}
+      <section className="card stack-sm" aria-labelledby="ch">
+        <h2 id="ch">{t("Recent config commits")}</h2>
+        {commits.data && !commits.data.length && <p className="muted small">{t("No configurations yet.")}</p>}
+        <ul className="link-list">
+          {commits.data?.map((c) => (
+            <li key={c.sha}>
+              <Link to={c.level === "l3" ? `/usecases/l3/${c.code}` : `/usecases?l2=${c.code}`}>
+                <span className="mono small ink-2" style={{ paddingTop: 1 }}>
+                  {c.short}
+                </span>
+                <span className="stack grow">
+                  <span className="strong-500">{c.message}</span>
+                  <span className="small muted">
+                    {c.code} r{c.rev} · {c.author} · {fmtDate(c.created_at)}
+                  </span>
+                </span>
               </Link>
-            </div>
-            <ErrorNote error={due.error} />
-            {due.data && !due.data.length && <p className="muted">{t("Nothing is due in the next 30 days.")}</p>}
-            <ul className="link-list">
-              {due.data?.slice(0, 7).map((d) => (
-                <li key={d.code}>
-                  <Link to={`/usecases/l3/${d.code}`}>
-                    <span className="stack">
-                      <span className="mono small muted">{d.code}</span>
-                      <span className="strong-500">{d.name}</span>
-                      {d.last_verified_at && (
-                        <span className="small muted">
-                          {t("Last verified")} {fmtDate(d.last_verified_at)}
-                        </span>
-                      )}
-                    </span>
-                    <DueBadge d={d} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section className="card stack-sm" aria-labelledby="ch">
-            <h2 id="ch">{t("Recent config commits")}</h2>
-            {commits.data && !commits.data.length && <p className="muted small">{t("No configurations yet.")}</p>}
-            <ul className="link-list">
-              {commits.data?.map((c) => (
-                <li key={c.sha}>
-                  <Link to={c.level === "l3" ? `/usecases/l3/${c.code}` : `/usecases?l2=${c.code}`}>
-                    <span className="mono small ink-2" style={{ paddingTop: 1 }}>
-                      {c.short}
-                    </span>
-                    <span className="stack grow">
-                      <span className="strong-500">{c.message}</span>
-                      <span className="small muted">
-                        {c.code} r{c.rev} · {c.author} · {fmtDate(c.created_at)}
-                      </span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-      </div>
+            </li>
+          ))}
+        </ul>
+      </section>
       <DriverCoverageCards data={drivers.data} error={drivers.error} />
     </>
   );

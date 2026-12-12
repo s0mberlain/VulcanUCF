@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, changeCount, type User } from "../api";
+import { api, ApiError, changeCount, type User } from "../api";
 import { taskOwnerLink } from "../components/Tasks";
 import { isOverdue } from "./verification";
 import { t } from "../i18n";
@@ -27,8 +27,11 @@ export interface WorkItem {
 
 export interface Work {
   items: WorkItem[];
-  /** sources that could not be loaded (for example not allowed for the role) */
-  failed: number;
+  /**
+   * Kinds whose list could not be loaded (server or network error). A list the role may not
+   * read (403) is not counted: it is not missing, it is simply not this person's work.
+   */
+  failed: WorkItem["kind"][];
 }
 
 const MAX_AGE = 5 * 60 * 1000;
@@ -143,14 +146,28 @@ export function loadWork(user: Pick<User, "username">, force = false): Promise<W
         });
       }
     items.sort((a, b) => a.urgency - b.urgency || (a.due ?? "9999").localeCompare(b.due ?? "9999") || a.title.localeCompare(b.title));
-    const failed = [due, ls, tasks, reqs, gaps].filter((x) => x.status === "rejected").length;
+    const sources: [PromiseSettledResult<unknown>, WorkItem["kind"]][] = [
+      [due, "rule"],
+      [ls, "log_source"],
+      [tasks, "task"],
+      [reqs, "request"],
+      [gaps, "finding"],
+    ];
+    const failed = sources
+      .filter(([r]) => r.status === "rejected" && !(r.reason instanceof ApiError && r.reason.status === 403))
+      .map(([, kind]) => kind);
     return { items, failed };
   });
   cache = { user: me, changes: changeCount(), at: Date.now(), work };
-  // a failed load is not kept
-  work.catch(() => {
-    if (cache?.work === work) cache = null;
-  });
+  // a failed load is not kept, so the next look tries again
+  work.then(
+    (w) => {
+      if (w.failed.length && cache?.work === work) cache = null;
+    },
+    () => {
+      if (cache?.work === work) cache = null;
+    },
+  );
   return work;
 }
 
@@ -168,12 +185,16 @@ export function useWork(user: Pick<User, "username" | "role"> | null, key?: unkn
   return work;
 }
 
-/** Menu badges: open work under Mine, open requests and overdue rule checks. */
-export function workCounts(work: Work | null): { mine: number; requests: number; overdue: number } {
+/**
+ * Menu badges: open work under Mine, open requests and overdue rule checks. A count is null when
+ * the list behind it could not be loaded, so the menu never shows "nothing" for a failed load.
+ */
+export function workCounts(work: Work | null): { mine: number | null; requests: number | null; overdue: number | null } {
   const items = work?.items ?? [];
+  const failed = work?.failed ?? [];
   return {
-    mine: items.filter((x) => x.mine).length,
-    requests: items.filter((x) => x.kind === "request").length,
-    overdue: items.filter((x) => x.kind === "rule" && x.late).length,
+    mine: failed.length ? null : items.filter((x) => x.mine).length,
+    requests: failed.includes("request") ? null : items.filter((x) => x.kind === "request").length,
+    overdue: failed.includes("rule") ? null : items.filter((x) => x.kind === "rule" && x.late).length,
   };
 }
