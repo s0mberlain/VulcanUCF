@@ -9,14 +9,9 @@ import { matchesDue, urgency, type DueFilter } from "../lib/verification";
 import { DueBadge } from "./Dashboard";
 import { VerifyDialog } from "./UseCases";
 import { LogSourceList } from "./LogSources";
+import { DueWindow } from "../components/DueWindow";
 import { t } from "../i18n";
 import { PageHelp } from "../components/HelpTip";
-
-/** The window chips of both tabs: what counts as "due soon". */
-export const WINDOWS = [
-  { days: 30, label: t("Next 30 days") },
-  { days: 90, label: t("Next 90 days") },
-];
 
 type Tab = "rules" | "log-sources";
 
@@ -99,7 +94,7 @@ function RuleChecks() {
     { key: "failed", label: t("Failed last check"), title: t("Issues found; not verified until a check is OK") },
     { key: "overdue", label: t("Overdue"), title: t("Past the due date") },
     { key: "never", label: t("Never verified"), title: t("No check recorded yet") },
-    { key: "soon", label: t("Due in {n} days", { n: days }), title: t("Verified, due in the chosen window") },
+    { key: "soon", label: t("Due soon"), title: t("Verified, due in the chosen window") },
   ];
   const visible = page.shown.map((d) => d.code);
   const allPicked = visible.length > 0 && visible.every((c) => picked.has(c));
@@ -162,19 +157,7 @@ function RuleChecks() {
           ))}
         </div>
         <div className="filter-bar">
-          <div role="group" aria-label={t("Window")} className="chips">
-            {WINDOWS.map((w) => (
-              <button
-                key={w.days}
-                type="button"
-                className={"filter-chip tap" + (days === w.days ? " active" : "")}
-                aria-pressed={days === w.days}
-                onClick={() => setDays(w.days)}
-              >
-                {w.label}
-              </button>
-            ))}
-          </div>
+          <DueWindow days={days} onChange={setDays} />
           <input
             className="input filter-search tap"
             type="search"

@@ -15,6 +15,7 @@ import {
   confirmDialog,
   DraftRestoreBanner,
   ErrorNote,
+  LoadFailed,
   MultiSelect,
   StatusPill,
   useDraftBackup,
@@ -203,8 +204,8 @@ export default function RuleDetail() {
   useUnsavedGuard(isDirty || configDirty);
   const backup = useDraftBackup(`vulcan-draft:l3:${code}`, form, isDirty, rule.data?.updated_at ?? null);
 
-  if (rule.error) return <ErrorNote error={rule.error} />;
-  if (!rule.data || !form) return <p className="muted">{t("Loading…")}</p>;
+  if (rule.error || !rule.data || !form)
+    return <LoadFailed load={rule} notFound={t("Rule not found")} back={{ to: "/usecases", label: t("Back to use cases") }} />;
   const r = rule.data;
   const set = (patch: Partial<Form>) => {
     setUndoTo(null);

@@ -17,7 +17,7 @@ const KINDS: { key: "checks" | Kind; label: string; kinds: Kind[] }[] = [
 
 const URGENCY: Record<WorkItem["urgency"], { label: string; cls: string }> = {
   0: { label: t("Failed"), cls: "pill pill-bad" },
-  1: { label: t("Overdue"), cls: "pill pill-poor" },
+  1: { label: t("Overdue"), cls: "pill pill-warn" },
   2: { label: t("Open"), cls: "pill pill-muted" },
 };
 
@@ -34,16 +34,22 @@ export default function MyWork() {
   const [q, setQ] = useState("");
   const [work, setWork] = useState<Work | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!user) return;
     let live = true;
+    setError(null);
     loadWork(user, true)
       .then((w) => live && setWork(w))
       .catch((e: Error) => live && setError(e.message));
     return () => {
       live = false;
     };
-  }, [user?.username]);
+  }, [user?.username, attempt]);
+  const retry = () => {
+    setWork(null);
+    setAttempt((n) => n + 1);
+  };
   const set = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
     for (const [k, v] of Object.entries(patch)) {
@@ -63,7 +69,21 @@ export default function MyWork() {
     );
   }, [scoped, kind, needle]);
   const page = useShowMore(rows, 50);
-  const countOf = (kinds: Kind[]) => scoped.filter((x) => kinds.includes(x.kind)).length;
+  const failed = work?.failed ?? [];
+  // a list that failed to load has no count: "?" rather than a reassuring 0
+  const countOf = (kinds: Kind[]) =>
+    kinds.some((k) => failed.includes(k)) ? "?" : scoped.filter((x) => kinds.includes(x.kind)).length;
+  const failedLabels = KINDS.filter((k) => k.kinds.some((x) => failed.includes(x))).map((k) => k.label);
+  // never "nothing to do" while a list is missing: a failed load is not an empty one
+  const emptyText = scoped.length
+    ? t("Nothing matches the filter.")
+    : failedLabels.length === KINDS.length
+      ? t("Nothing could be loaded.")
+      : failed.length
+        ? t("Nothing open in the lists that loaded.")
+        : team
+          ? t("Nothing is open. Well done.")
+          : t("Nothing is assigned to you. Switch to Team to see all open work.");
 
   return (
     <>
@@ -78,8 +98,11 @@ export default function MyWork() {
           </Link>
         </div>
       </header>
-      <ErrorNote error={error} />
-      {work && work.failed > 0 && <div className="note-box">{t("Some lists could not be loaded and are missing here.")}</div>}
+      <ErrorNote error={error && t("Your work could not be loaded: {error}", { error })} onRetry={retry} />
+      <ErrorNote
+        error={failedLabels.length ? t("Not loaded, so missing below: {lists}.", { lists: failedLabels.join(", ") }) : null}
+        onRetry={retry}
+      />
 
       <section className="toolbar uc-filters" aria-label={t("Filter work")}>
         <div className="segmented" role="radiogroup" aria-label={t("Show")}>
@@ -120,7 +143,7 @@ export default function MyWork() {
         />
       </section>
 
-      <section className="card table-card" aria-label={t("Open work")}>
+      <section className="card table-card" aria-label={t("Open work")} aria-busy={!work && !error}>
         <table className="table table-stack">
           <thead>
             <tr>
@@ -161,11 +184,7 @@ export default function MyWork() {
             {work && !rows.length && (
               <tr className="row-empty">
                 <td colSpan={5} className="muted">
-                  {scoped.length
-                    ? t("Nothing matches the filter.")
-                    : team
-                      ? t("Nothing is open. Well done.")
-                      : t("Nothing is assigned to you. Switch to Team to see all open work.")}
+                  {emptyText}
                 </td>
               </tr>
             )}

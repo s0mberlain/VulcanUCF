@@ -17,16 +17,13 @@ import { deleteRefConfirmed, RefFormDialog } from "../components/RefEditor";
 import { ErrorNote, Modal, ShowMore, useLoad, useShowMore, DateInput } from "../components/ui";
 import { fmtDate } from "../lib/format";
 import { CHECK_HINT, CHECK_LABEL, STATE_CLASS, STATE_LABEL } from "../lib/logSources";
+import { DueWindow } from "../components/DueWindow";
 import { t } from "../i18n";
 import { PageHelp } from "../components/HelpTip";
 
 type Filter = "all" | "overdue" | "issues" | "due";
 type DialogTab = "dc" | "cfg" | "history";
 
-const WINDOWS = [
-  { days: 30, label: t("Next 30 days") },
-  { days: 90, label: t("Next 90 days") },
-];
 
 const FILTER_PARAM: Record<string, Filter> = { overdue: "overdue", failed: "issues", soon: "due" };
 
@@ -128,7 +125,7 @@ export function LogSourceList({ mode }: { mode: "checks" | "catalogue" }) {
     },
     { key: "overdue", label: t("Overdue"), value: ready ? String(counts.overdue) : "–", sub: t("Never verified or past the due date") },
     { key: "issues", label: t("Failed last check"), value: ready ? String(counts.issues) : "–", sub: t("Issues found; not verified until a check is OK") },
-    { key: "due", label: t("Due in {n} days", { n: days }), value: ready ? String(counts.due) : "–", sub: t("Verified, due in the chosen window") },
+    { key: "due", label: t("Due soon"), value: ready ? String(counts.due) : "–", sub: t("Verified, due in the chosen window") },
   ];
 
   return (
@@ -161,19 +158,7 @@ export function LogSourceList({ mode }: { mode: "checks" | "catalogue" }) {
 
       <div className="filter-bar">
         {checks ? (
-        <div role="group" aria-label={t("Window")} className="chips">
-          {WINDOWS.map((w) => (
-            <button
-              key={w.days}
-              type="button"
-              className={"filter-chip tap" + (days === w.days ? " active" : "")}
-              aria-pressed={days === w.days}
-              onClick={() => setDays(w.days)}
-            >
-              {w.label}
-            </button>
-          ))}
-        </div>
+        <DueWindow days={days} onChange={setDays} />
         ) : <span />}
         <input
           className="input filter-search tap"

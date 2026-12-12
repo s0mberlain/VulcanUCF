@@ -11,7 +11,7 @@ import {
   type TestStatus,
 } from "../api";
 import { useAuth } from "../auth";
-import { confirmDialog, ErrorNote, MultiSelect, useLoad } from "../components/ui";
+import { confirmDialog, ErrorNote, LoadFailed, MultiSelect, useLoad } from "../components/ui";
 import { Markdown, MarkdownField } from "../components/Markdown";
 import { EndpointList } from "../components/campaign/SourcesTargets";
 import { RuleHitList } from "../components/campaign/RuleHitList";
@@ -80,7 +80,8 @@ export default function TestDetail() {
     }
   }
 
-  if (!d) return <><ErrorNote error={load.error} />{!load.error && <p className="muted">{t("Loading…")}</p>}</>;
+  if (!d)
+    return <LoadFailed load={load} notFound={t("Test not found")} back={{ to: "/verification/campaigns", label: t("Back to campaigns") }} />;
   const latest = d.rounds[d.rounds.length - 1];
   const older = d.rounds.slice(0, -1).reverse();
   const tactic = d.tactics[0];

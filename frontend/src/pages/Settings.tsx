@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, type AttackInfo, type RuleNameSettings } from "../api";
 import { useAuth } from "../auth";
-import { ErrorNote, useLoad, useUnsavedGuard } from "../components/ui";
+import { ErrorNote, FileField, useLoad, useUnsavedGuard } from "../components/ui";
 import { fmtDate, fmtSize } from "../lib/format";
 import { renderRuleName, RULE_NAME_BUILTINS, ruleNameValues, unknownNames, type RuleNameVariable } from "../lib/ruleName";
 import { t } from "../i18n";
@@ -437,12 +437,7 @@ function AttackDataCard() {
           <div className="row-actions start">
             <label className="field">
               {t("Import ATT&CK data (enterprise-attack.json, STIX 2.1)")}
-              <input
-                className="input"
-                type="file"
-                accept=".json,.gz,application/json"
-                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              />
+              <FileField accept=".json,.gz,application/json" file={file} onChange={setFile} />
             </label>
             <button
               type="button"

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api, type CampaignActivity, type CampaignDetail as Detail, type L2, type TestCaseOut, type TestProposal, type TestProposals } from "../api";
 import { useAuth } from "../auth";
-import { confirmDialog, ErrorNote, Modal, useLoad } from "../components/ui";
+import { confirmDialog, ErrorNote, LoadFailed, Modal, useLoad } from "../components/ui";
 import { DeleteTestButton, TestDialog, Technique } from "../components/TestParts";
 import { Markdown } from "../components/Markdown";
 import { KpiStrip } from "../components/campaign/KpiStrip";
@@ -111,7 +111,8 @@ export default function CampaignDetail() {
     }
   }
 
-  if (!c) return <><ErrorNote error={data.error} />{!data.error && <p className="muted">{t("Loading…")}</p>}</>;
+  if (!c)
+    return <LoadFailed load={data} notFound={t("Campaign not found")} back={{ to: "/verification/campaigns", label: t("Back to campaigns") }} />;
 
   const running = c.status === "running";
   const closed = c.status === "closed";

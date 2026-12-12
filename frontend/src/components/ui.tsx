@@ -7,10 +7,11 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type InputHTMLAttributes,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
 import { Link, useBlocker } from "react-router-dom";
-import { isLeavingSession, type Lifecycle } from "../api";
+import { ApiError, isLeavingSession, type Lifecycle } from "../api";
 import { fmtClock, fmtDate, STATUS_LABEL } from "../lib/format";
 import { t } from "../i18n";
 
@@ -18,6 +19,8 @@ import { t } from "../i18n";
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** HTTP status of the failed load (404 = the thing does not exist), null for a network error */
+  const [status, setStatus] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const load = useCallback(fn, deps);
@@ -32,9 +35,12 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
         if (n !== latest.current) return;
         setData(d);
         setError(null);
+        setStatus(null);
       })
       .catch((e: Error) => {
-        if (n === latest.current) setError(e.message);
+        if (n !== latest.current) return;
+        setError(e.message);
+        setStatus(e instanceof ApiError ? e.status : null);
       })
       .finally(() => {
         if (n === latest.current) setLoading(false);
@@ -43,7 +49,51 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   useEffect(() => {
     void reload();
   }, [reload]);
-  return { data, error, loading, reload, setData };
+  return { data, error, status, loading, reload, setData };
+}
+
+/**
+ * What a detail page shows instead of its content: "Loading…", a not-found page with the way
+ * back, or the error with Try again. Never a lone red line without a next step.
+ */
+export function LoadFailed({
+  load,
+  notFound,
+  back,
+}: {
+  load: { error: string | null; status: number | null; reload: () => unknown };
+  /** page title when the item does not exist, e.g. "Rule not found" */
+  notFound: string;
+  back: { to: string; label: string };
+}) {
+  if (!load.error)
+    return (
+      <p className="muted" role="status">
+        {t("Loading…")}
+      </p>
+    );
+  if (load.status === 404)
+    return (
+      <>
+        <header className="page-header">
+          <h1>{notFound}</h1>
+        </header>
+        <div className="empty">
+          <p>{t("It may have been deleted or renamed, or the link is wrong.")}</p>
+          <Link to={back.to} className="btn btn-primary">
+            {back.label}
+          </Link>
+        </div>
+      </>
+    );
+  return (
+    <div className="stack-sm">
+      <ErrorNote error={load.error} onRetry={() => void load.reload()} />
+      <Link to={back.to} className="small">
+        {back.label}
+      </Link>
+    </div>
+  );
 }
 
 export function StatusPill({ status }: { status: Lifecycle }) {
@@ -515,12 +565,54 @@ export function SelectSearch({
   );
 }
 
-export function ErrorNote({ error }: { error: string | null }) {
-  return error ? (
-    <p className="form-error" role="alert">
-      {error}
-    </p>
-  ) : null;
+/**
+ * A file picker in the app's own look and language. The browser's control shows its button and
+ * "no file chosen" in the operating system's language, whatever language the app is in. Put it
+ * inside a <label className="field">: the label then names the button and opens the picker.
+ */
+export function FileField({
+  accept,
+  file,
+  onChange,
+  inputRef,
+}: {
+  accept?: string;
+  /** the chosen file, shown by name */
+  file: File | null;
+  onChange: (file: File | null) => void;
+  /** to clear the picker after an import (ref.current.value = "") */
+  inputRef?: RefObject<HTMLInputElement>;
+}) {
+  const own = useRef<HTMLInputElement>(null);
+  const ref = inputRef ?? own;
+  return (
+    <span className="file-field">
+      <button type="button" className="btn btn-sm" onClick={() => ref.current?.click()}>
+        {file ? t("Choose another file") : t("Choose file")}
+      </button>
+      <span className={"file-name" + (file ? "" : " muted")}>{file ? file.name : t("No file chosen")}</span>
+      <input ref={ref} type="file" hidden accept={accept} onChange={(e) => onChange(e.target.files?.[0] ?? null)} />
+    </span>
+  );
+}
+
+/** An error line; with onRetry it also offers to load again (for failed loads, not saves). */
+export function ErrorNote({ error, onRetry }: { error: string | null; onRetry?: () => void }) {
+  if (!error) return null;
+  if (!onRetry)
+    return (
+      <p className="form-error" role="alert">
+        {error}
+      </p>
+    );
+  return (
+    <div className="form-error-box" role="alert">
+      <span>{error}</span>
+      <button type="button" className="btn btn-sm" onClick={onRetry}>
+        {t("Try again")}
+      </button>
+    </div>
+  );
 }
 
 /* ------------------------------------------------------------------ confirm dialog */

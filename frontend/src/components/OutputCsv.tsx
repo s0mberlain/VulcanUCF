@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { api, type CsvReport } from "../api";
-import { ErrorNote } from "./ui";
+import { ErrorNote, FileField } from "./ui";
 import { t } from "../i18n";
 
 /** Import monthly output metrics (alerts, incidents, false positives) per rule from a CSV file. */
@@ -44,13 +44,12 @@ export function CsvCard({ editor, onImported }: { editor: boolean; onImported?: 
         <>
           <label className="field">
             {t("File to import")}
-            <input
-              ref={input}
-              className="input"
-              type="file"
+            <FileField
+              inputRef={input}
               accept=".csv,text/csv,text/plain"
-              onChange={(e) => {
-                setFile(e.target.files?.[0] ?? null);
+              file={file}
+              onChange={(f) => {
+                setFile(f);
                 setReport(null);
               }}
             />

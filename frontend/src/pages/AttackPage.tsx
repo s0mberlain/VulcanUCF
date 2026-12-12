@@ -166,6 +166,7 @@ function AttackMatrix() {
 
   const outdatedRules = useMemo(() => new Set(c?.outdated.map((o) => o.code)).size, [c]);
   const replaceable = c?.outdated.filter((o) => o.status === "revoked").length ?? 0;
+  const uncovered = c?.tactics.filter((tt) => !tt.covered) ?? [];
 
   return (
     <>
@@ -181,19 +182,21 @@ function AttackMatrix() {
       <ErrorNote error={cov.error} />
 
       {c && c.outdated.length > 0 && (
-        <div className="notice-bar" role="status">
+        <div className="notice-bar notice-compact" role="status">
           <div>
             <strong>
               {c.outdated.length === outdatedRules
                 ? t("{n} rules use an outdated technique ID.", { n: outdatedRules })
                 : t("{rules} rules use {ids} outdated technique IDs.", { rules: outdatedRules, ids: c.outdated.length })}
             </strong>{" "}
+            <span className="small">
             {replaceable > 0
               ? t(
                   "{n} were replaced by newer techniques in ATT&CK and can be updated automatically; they count under their replacement here.",
                   { n: replaceable },
                 )
               : t("They have no successor in ATT&CK; edit the rules to map them to current techniques.")}
+            </span>
           </div>
           {can("admin") && replaceable > 0 ? (
             <button type="button" className="btn btn-dark" onClick={() => setRemapOpen(true)}>
@@ -205,42 +208,40 @@ function AttackMatrix() {
         </div>
       )}
 
-      <section className="kpi-grid" aria-label={t("Summary")}>
-        <div className="card kpi">
-          <span className="kpi-label">{t("Techniques with a rule")}</span>
-          <span className="kpi-value">{c ? c.techniques_with_rules : "–"}</span>
-          <span className="kpi-sub">
-            {c
-              ? t("{p} of {n} techniques", {
-                  p: pct(c.techniques_with_rules / c.techniques_total),
-                  n: c.techniques_total,
-                })
-              : "…"}
-          </span>
+      {/* the four figures as one line with seams: the matrix, the page's point, starts higher */}
+      <dl className="kpi-strip" aria-label={t("Summary")}>
+        <div>
+          <dt>{t("Techniques with a rule")}</dt>
+          <dd>
+            <strong>{c ? c.techniques_with_rules : "–"}</strong>
+            {c && <span>{t("{p} of {n} techniques", { p: pct(c.techniques_with_rules / c.techniques_total), n: c.techniques_total })}</span>}
+          </dd>
         </div>
-        <div className="card kpi">
-          <span className="kpi-label">{t("With a scored rule")}</span>
-          <span className="kpi-value">{c ? c.techniques_scored : "–"}</span>
-          <span className="kpi-sub">{t("Operational or maintenance, all metrics set")}</span>
+        <div>
+          <dt title={t("Operational or maintenance, all metrics set")}>{t("With a scored rule")}</dt>
+          <dd>
+            <strong>{c ? c.techniques_scored : "–"}</strong>
+          </dd>
         </div>
-        <div className="card kpi">
-          <span className="kpi-label">{t("Rules mapped to ATT&CK")}</span>
-          <span className="kpi-value">{c ? c.rules_mapped : "–"}</span>
-          <span className="kpi-sub">{c ? t("of {n} active rules", { n: c.rules_total }) : "…"}</span>
+        <div>
+          <dt>{t("Rules mapped to ATT&CK")}</dt>
+          <dd>
+            <strong>{c ? c.rules_mapped : "–"}</strong>
+            {c && <span>{t("of {n} active rules", { n: c.rules_total })}</span>}
+          </dd>
         </div>
-        <div className="card kpi">
-          <span className="kpi-label">{t("Tactics without coverage")}</span>
-          <span className="kpi-value">{c ? c.tactics.filter((tt) => !tt.covered).length : "–"}</span>
-          <span className="kpi-sub">
-            {c
-              ? c.tactics
-                  .filter((tt) => !tt.covered)
-                  .map((tt) => tt.name)
-                  .join(", ") || t("Every tactic has at least one rule")
-              : "…"}
-          </span>
+        <div>
+          <dt>{t("Tactics without coverage")}</dt>
+          <dd>
+            <strong>{c ? uncovered.length : "–"}</strong>
+            {c && (
+              <span className="kpi-strip-list" title={uncovered.map((tt) => tt.name).join(", ")}>
+                {uncovered.map((tt) => tt.name).join(", ") || t("Every tactic has at least one rule")}
+              </span>
+            )}
+          </dd>
         </div>
-      </section>
+      </dl>
 
       <div className="split">
         <section className="card attack-card split-main" aria-label={t("Coverage matrix")}>

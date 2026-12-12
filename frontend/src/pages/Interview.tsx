@@ -25,6 +25,8 @@ import {
   confirmDialog,
   DraftRestoreBanner,
   ErrorNote,
+  FileField,
+  LoadFailed,
   Modal,
   MultiSelect,
   StatusPill,
@@ -474,14 +476,8 @@ export default function Interview() {
     }
   }
 
-  if (!iv || !form) {
-    return (
-      <>
-        <ErrorNote error={loaded.error} />
-        {!loaded.error && <p className="muted">{t("Loading…")}</p>}
-      </>
-    );
-  }
+  if (!iv || !form)
+    return <LoadFailed load={loaded} notFound={t("Interview not found")} back={{ to: "/systems", label: t("Back to threat modelling") }} />;
 
   const pdf = api.interviewPdfUrl(iv.id, getLang());
   const missingNow = incompleteList(form);
@@ -3057,7 +3053,7 @@ function ConfirmDialog({
         {!hasSignoff && (
           <label className="field">
             {t("Sign-off file (optional)")}
-            <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+            <FileField accept=".pdf,.png,.jpg,.jpeg" file={file} onChange={setFile} />
             <span className="small muted">{t("The owner's signed PDF or e-mail as PDF or image. It is kept with the interview.")}</span>
           </label>
         )}

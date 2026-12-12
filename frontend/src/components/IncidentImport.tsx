@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { api, type IncidentReport, type MetricCounts } from "../api";
 import { t } from "../i18n";
-import { ErrorNote, Modal } from "./ui";
+import { ErrorNote, FileField, Modal } from "./ui";
 
 /** Where a month's output metrics came from before the import. */
 const SOURCE_LABEL: Record<string, string> = {
@@ -49,13 +49,12 @@ export default function IncidentImportCard({ onImported }: { onImported?: () => 
       </p>
       <label className="field">
         {t("Incident export (CSV)")}
-        <input
-          ref={input}
-          className="input"
-          type="file"
+        <FileField
+          inputRef={input}
           accept=".csv,text/csv,text/plain"
-          onChange={(e) => {
-            setFile(e.target.files?.[0] ?? null);
+          file={file}
+          onChange={(f) => {
+            setFile(f);
             setError(null);
           }}
         />

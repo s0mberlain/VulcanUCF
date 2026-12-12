@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { api, type DettectChoice, type DettectPlan, type DettectPlanRow, type DettectPreview } from "../api";
 import { LEVEL_LABEL } from "./DataComponents";
-import { ErrorNote, Modal, useLoad, useUnsavedGuard } from "./ui";
+import { ErrorNote, FileField, Modal, useLoad, useUnsavedGuard } from "./ui";
 import { t } from "../i18n";
 
 type Step = "upload" | "assign" | "merge" | "done";
@@ -99,12 +99,7 @@ export function DettectImportDialog({ onClose, onDone }: { onClose: () => void; 
             </p>
             <label className="field">
               {t("File")}
-              <input
-                className="input"
-                type="file"
-                accept=".yaml,.yml,text/yaml"
-                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              />
+              <FileField accept=".yaml,.yml,text/yaml" file={file} onChange={setFile} />
             </label>
             <div className="row-actions">
               <button type="button" className="btn" onClick={onClose}>
