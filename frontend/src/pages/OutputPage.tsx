@@ -6,7 +6,7 @@ import OutputChart, { OutputLegend } from "../components/OutputChart";
 import { ErrorNote, useLoad } from "../components/ui";
 import { fmtNum, pct } from "../lib/format";
 import { t } from "../i18n";
-import { PageHelp } from "../components/HelpTip";
+import { HelpTip, PageHelp, WithHelp } from "../components/HelpTip";
 
 export default function OutputPage() {
   const { can } = useAuth();
@@ -51,19 +51,28 @@ export default function OutputPage() {
 
       <section className="kpi-grid" aria-label={t("Totals")}>
         <div className="card kpi">
-          <span className="kpi-label">{t("Alerts")}</span>
+          <span className="kpi-label-row">
+            <span className="kpi-label">{t("Alerts")}</span>
+            <HelpTip k="alerts" />
+          </span>
           <span className="kpi-value">{tt ? fmtNum(tt.alerts) : "–"}</span>
           <span className="kpi-sub">{s ? t("{n} rules reporting", { n: s.rules_reporting }) : "…"}</span>
         </div>
         <div className="card kpi">
-          <span className="kpi-label">{t("Incidents")}</span>
+          <span className="kpi-label-row">
+            <span className="kpi-label">{t("Incidents")}</span>
+            <HelpTip k="incidents" />
+          </span>
           <span className="kpi-value">{tt ? fmtNum(tt.incidents) : "–"}</span>
           <span className="kpi-sub">
             {tt && tt.alerts ? t("{p} of alerts", { p: pct(tt.incidents / tt.alerts, 1) }) : "…"}
           </span>
         </div>
         <div className="card kpi">
-          <span className="kpi-label">{t("False positive rate")}</span>
+          <span className="kpi-label-row">
+            <span className="kpi-label">{t("False positive rate")}</span>
+            <HelpTip k="fp_rate" />
+          </span>
           <span className="kpi-value">{tt ? pct(tt.fp_rate) : "–"}</span>
           <span className="kpi-sub">
             {last && prev && last.fp_rate !== null && prev.fp_rate !== null
@@ -72,7 +81,10 @@ export default function OutputPage() {
           </span>
         </div>
         <div className="card kpi">
-          <span className="kpi-label">{t("False negatives")}</span>
+          <span className="kpi-label-row">
+            <span className="kpi-label">{t("False negatives")}</span>
+            <HelpTip k="false_negatives" />
+          </span>
           <span className="kpi-value">{tt ? tt.false_negatives : "–"}</span>
           <span className="kpi-sub">{t("Missed attacks found later (pentest, incident review)")}</span>
         </div>
@@ -102,7 +114,9 @@ export default function OutputPage() {
                   <th className="num">{t("Alerts")}</th>
                   <th className="num">{t("Incidents")}</th>
                   <th className="num">{t("False pos.")}</th>
-                  <th style={{ width: "18%" }}>{t("FP rate")}</th>
+                  <th style={{ width: "18%" }}>
+                    <WithHelp k="fp_rate">{t("FP rate")}</WithHelp>
+                  </th>
                 </tr>
               </thead>
               <tbody>

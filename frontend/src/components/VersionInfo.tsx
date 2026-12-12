@@ -78,7 +78,7 @@ export function VersionLine({
         className="version-line"
         aria-expanded={open}
         aria-controls="version-panel"
-        title={t("Version details")}
+        title={`${label(info.version)}${info.kind === "release" && short ? ` · ${short}` : ""} – ${t("Version details")}`}
         onClick={() => setOpen((x) => !x)}
       >
         <span className="mono">{label(info.version)}</span>

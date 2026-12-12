@@ -7,7 +7,8 @@ import TrendChart from "../components/TrendChart";
 import { confirmDialog, ErrorNote, Modal, StatusPill, useLoad } from "../components/ui";
 import { fmtDate, pct, STATUS_LABEL } from "../lib/format";
 import { t } from "../i18n";
-import { PageHelp } from "../components/HelpTip";
+import { HelpTip, PageHelp } from "../components/HelpTip";
+import type { HelpKey } from "../help";
 
 const SCHEDULE_LABEL: Record<string, string> = {
   off: t("Automatic snapshots are off"),
@@ -29,6 +30,16 @@ function fmtMetric(v: number | null | undefined, unit: string) {
 }
 
 // Figures where a fall is the good direction: the delta colour follows the meaning, not the sign
+// the key figures that have an explanation (the same as the (i) on Home)
+const METRIC_HELP: Record<string, HelpKey> = {
+  soc_detection_score: "soc_score",
+  catalogue_coverage: "catalogue_coverage",
+  growth_potential: "growth_potential",
+  framework_completeness: "framework_completeness",
+  assessment_coverage: "assessment_coverage",
+  verification_health: "verification_health",
+};
+
 const LOWER_IS_BETTER = new Set(["growth_potential"]);
 
 function Delta({
@@ -143,7 +154,10 @@ export default function History() {
           <div className="trend-rows" role="list">
             {tt.metrics.map((m) => (
               <div className="trend-row" role="listitem" key={m.key}>
-                <span className="trend-name">{t(m.label)}</span>
+                <span className="trend-name">
+                  {t(m.label)}
+                  {METRIC_HELP[m.key] && <HelpTip k={METRIC_HELP[m.key]} />}
+                </span>
                 <span className="trend-value">{fmtMetric(last?.kpis[m.key], m.unit)}</span>
                 <span className="trend-delta">
                   <Delta a={first?.kpis[m.key]} b={last?.kpis[m.key]} unit={m.unit} lower={LOWER_IS_BETTER.has(m.key)} />
@@ -211,6 +225,7 @@ export default function History() {
                   {tt.metrics.map((m) => (
                     <th key={m.key} className="num">
                       {t(m.label)}
+                      {METRIC_HELP[m.key] && <HelpTip k={METRIC_HELP[m.key]} />}
                     </th>
                   ))}
                   <th className="num">{t("Status changes")}</th>

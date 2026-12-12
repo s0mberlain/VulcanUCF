@@ -78,15 +78,21 @@ and lead to the new place.
 
 **Home** is the start page. It answers "how are we doing, and what needs attention?":
 
-- **Needs attention**: one line per kind of open work, each with a link. For example rules that
-  are overdue for a check, open detection requests, uncovered threats in systems, interviews that
+- **Needs attention**: one line per kind of open work, each with a link. For example rules whose
+  last check found issues, rules that are *late* (past their check date or never verified, one
+  number with both parts), open detection requests, uncovered threats in systems, interviews that
   are due, open findings from tests, log sources with failed checks and overdue tasks.
 - **Key figures**: the SOC detection score and the other figures explained in
   [Metrics and scores](#metrics-and-scores). Click a figure to open the page behind it.
-- Detection per L1 use case, upcoming checks, recent configuration commits and the coverage per
-  business driver and compliance source.
+- Detection per L1 use case, recent configuration commits and the coverage per business driver and
+  compliance source.
 
-**Download PDF report** creates the management report (see [Reports & exports](#reports--exports)).
+**Open my work** goes to [My work](#my-work), where the day's work starts. **Download PDF report**
+creates the management report (see [Reports & exports](#reports--exports)).
+
+When part of Home cannot be loaded, it says so with **Try again**; a figure that did not load shows
+**–** instead of a value, and *Needs attention* says that it may be incomplete rather than
+"nothing needs attention".
 
 ![Home](screenshots/home.png)
 
@@ -105,6 +111,10 @@ and findings have no responsible person yet, so they are only listed under *Team
 
 Filter by type with the chips, or search. Each row has one button that leads to the page where the
 work is done. The number next to *My work* in the menu counts the items under *For me*.
+
+If one of the lists cannot be loaded, the page names it and offers **Try again**. Its chip and the
+menu number show **–** (hover for the reason) instead of a count, so a failed load never looks like
+"nothing to do".
 **All tasks** opens the full [task list](#track-work-with-tasks).
 
 ![My work](screenshots/my-work.png)
@@ -163,20 +173,25 @@ Help is at hand without getting in the way:
 
 - **ⓘ next to a score, rating or term** (weight, potential, the key figures on Home, risk score,
   priority and more): hover over it, tab to it or tap it for a short explanation with its formula.
-  **Learn more in the guide** opens the matching section of this guide. Escape or a click elsewhere
-  closes it.
-- **?** next to a page title opens the section of this guide about that page. Pressing the **?**
-  key does the same anywhere outside a text field.
-- **Help** at the bottom of the menu shows this guide inside the app, for every role. It matches
-  the version you run and works without internet access. The contents list on the left has a
-  search over the guide and the terms; **Scores and ratings at a glance** collects all the short
-  explanations in one place.
+  **Learn more in the guide** opens the matching section in the help panel. Escape, a click
+  elsewhere or moving on with Tab closes it.
+- **?** next to a page title opens the section of this guide about that page in a **help panel**
+  on the right, so the page stays in view. Pressing the **?** key does the same anywhere outside a
+  text field. Links in the panel open other sections there (**Back** returns), **Open full guide**
+  shows the whole guide, and Escape or the × closes the panel.
+- **Help** at the bottom of the menu shows the whole guide inside the app, for every role. It
+  matches the version you run and works without internet access. The contents list on the left has
+  a search over the guide and the terms; **Scores and ratings at a glance** collects all the short
+  explanations in one place (click it to unfold).
 
-The short explanations are translated; the guide itself is in English. If your organisation keeps
+The short explanations, the contents and the headings are translated; the text of the guide is in
+English. If your organisation keeps
 its own documentation, an admin can link it on the Help page with `HELP_URL` (see the
 [README](../README.md#configuration)).
 
 ![A score explained on Home](screenshots/help.png)
+
+![The help panel beside Due checks](screenshots/help-panel.png)
 
 ---
 
@@ -835,11 +850,12 @@ Data quality 3 or more counts as *Full*, 1 to 2.9 as *Partial*. The same import 
 
 **Verify → Due checks** lists what has to be checked again. It has two tabs, **Rules** and **Log
 sources**. The line at the top shows the verification health. The filter chips sort every rule into
-exactly one state, with its count: *Failed last check*, *Overdue* (past the due date), *Never
-verified* and *Due in 30 days* (or 90, with the window chips). A rule whose last check failed counts
-only as failed, also when it is past its date, so the figures add up across Home and this page.
-The chip *Late* shows *Overdue* and *Never verified* together: that is the number on the *Due checks*
-entry of the menu.
+exactly one state, with its count: *Issues found* (the last check found issues), *Overdue* (past
+the due date), *Never verified* and *Due soon*. **Due within** sets how far ahead *Due soon* looks:
+30 or 90 days. A rule whose last check found issues counts only there, also when it is past its
+date, so the figures add up across Home and this page.
+*Late* is *Overdue* and *Never verified* together, and the chips show it that way: *Late = Overdue +
+Never verified*. It is the number on the *Due checks* entry of the menu.
 
 ![Due checks](screenshots/due-checks.png)
 
@@ -866,7 +882,7 @@ Only a check without issues moves the due date. The default interval of 180 days
 #### Check a log source
 
 Rules only work when their logs arrive complete and unfiltered. Open the **Log sources** tab, or
-**Record check** in the details of a log source, and set each of the four items to *OK*, *Issues* or
+**Record check** in the details of a log source, and set each of the four items to *OK*, *Issues found* or
 *Not applicable*, with a note where needed:
 
 | Check | What to look at |
@@ -1194,7 +1210,7 @@ audit log also for auditors. Auditors can read the other sections but not change
    also removes everything that is not in the file.
 2. Click **Preview** to see what would be new, changed, unchanged or removed, with notes per row.
    Nothing is saved yet.
-3. Click **Import**.
+3. Click **Import** (**Import and replace** in *Replace* mode).
 
 The import follows the same rules as the app:
 

@@ -32,14 +32,10 @@ import { t } from "../i18n";
 import { HelpTip, PageHelp, WithHelp } from "../components/HelpTip";
 
 type Metric = "effectiveness" | "implementation" | "coverage";
-const METRICS: { key: Metric; label: string; hint: string }[] = [
-  {
-    key: "effectiveness",
-    label: t("Effectiveness"),
-    hint: t("How well the rule detects the threat if it runs everywhere."),
-  },
-  { key: "implementation", label: t("Implementation"), hint: t("How far the rule is built, tuned and running.") },
-  { key: "coverage", label: t("Coverage"), hint: t("Share of the in-scope estate whose logs the rule sees.") },
+const METRICS: { key: Metric; label: string }[] = [
+  { key: "effectiveness", label: t("Effectiveness") },
+  { key: "implementation", label: t("Implementation") },
+  { key: "coverage", label: t("Coverage") },
 ];
 
 interface Form {
@@ -427,7 +423,7 @@ export default function RuleDetail() {
               </div>
             )}
             {editor ? (
-              <>
+              <div className="title-edit">
                 <label className="sr-only" htmlFor="rule-name">
                   {t("Rule name")}
                 </label>
@@ -451,7 +447,8 @@ export default function RuleDetail() {
                     }
                   }}
                 />
-              </>
+                <PageHelp />
+              </div>
             ) : (
               <h1>{r.name}<PageHelp /></h1>
             )}
@@ -480,7 +477,7 @@ export default function RuleDetail() {
           <span className="rule-fact">
             <span className="muted">{t("Next check")}</span> <strong className="tabular">{fmtDate(r.verification_due)}</strong>
             {r.issues_at ? (
-              <span className="badge-gap">{t("Last check found issues")}</span>
+              <span className="badge-gap">{t("Issues found")}</span>
             ) : !r.last_verified_at ? (
               <span className="pill pill-warn pill-mark">{t("Never verified")}</span>
             ) : r.verification_overdue ? (
@@ -562,36 +559,32 @@ export default function RuleDetail() {
                       className={`m-${m.key}${v === null ? " unset" : ""}`}
                       onChange={(ev) => set({ [m.key]: Number(ev.target.value) / 100 } as Partial<Form>)}
                     />
-                    <span className="small muted">
-                      {m.hint}
-                      {editor && v !== null && (
-                        <>
-                          {" "}
-                          <button
-                            type="button"
-                            className="link-btn"
-                            onClick={() => set({ [m.key]: null } as Partial<Form>)}
-                          >
-                            {t("Clear")}
-                          </button>
-                        </>
-                      )}
-                    </span>
+                    {/* the explanation is in the (i); only the way to unset the value stays here */}
+                    {editor && v !== null && (
+                      <span className="small muted">
+                        <button
+                          type="button"
+                          className="link-btn"
+                          onClick={() => set({ [m.key]: null } as Partial<Form>)}
+                        >
+                          {t("Clear")}
+                        </button>
+                      </span>
+                    )}
                   </div>
                 );
               })}
               <div className="metric-results">
                 <div>
+                  {/* the formula is in the (i), so the label stays on one line */}
                   <span className="small muted">
-                    {t("Weight (eff × impl × cov)")}
-                    <HelpTip k="weight" />
+                    <WithHelp k="weight">{t("Weight")}</WithHelp>
                   </span>
                   <span className="big">{num(weight)}</span>
                 </div>
                 <div>
                   <span className="small muted">
-                    {t("Potential (eff − weight)")}
-                    <HelpTip k="potential" />
+                    <WithHelp k="potential">{t("Potential")}</WithHelp>
                   </span>
                   <span className="big">{num(potential)}</span>
                 </div>
@@ -657,7 +650,7 @@ export default function RuleDetail() {
                 {history.data?.map((v) => (
                   <li key={v.id}>
                     <span className={v.result === "ok" ? "pill pill-ok" : "badge-gap"}>
-                      {v.result === "ok" ? "OK" : t("Issues")}
+                      {v.result === "ok" ? "OK" : t("Issues found")}
                     </span>
                     <span className="stack-xs">
                       <span className="strong-500">

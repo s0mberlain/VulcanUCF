@@ -68,7 +68,16 @@ export default function Gaps() {
         )}
       </div>
       {gaps.data && !groups.length && (
-        <EmptyState title={t("No open findings")}>{t("Tests that log or miss an attack show up here.")}</EmptyState>
+        <EmptyState
+          title={t("No open findings")}
+          action={
+            <Link to="/verification/campaigns" className="btn">
+              {t("Open campaigns")}
+            </Link>
+          }
+        >
+          {t("Tests that log or miss an attack show up here.")}
+        </EmptyState>
       )}
       <div className="test-list">
         {groups.map((list) => {

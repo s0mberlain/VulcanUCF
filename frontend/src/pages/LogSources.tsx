@@ -90,6 +90,8 @@ export function LogSourceList({ mode }: { mode: "checks" | "catalogue" }) {
   const dcTotal = catalogue.data?.groups.reduce((n, g) => n + g.components.length, 0) ?? 0;
   const all = rows.data ?? [];
   const ready = !!rows.data;
+  // when every log source is in the same state, one line says so instead of a pill on every row
+  const sameState = all.length > 1 && all.every((x) => x.status === all[0].status) ? all[0].status : null;
   // never verified counts as overdue, like rules
   const isOverdue = (x: LogSourceStatus) => x.status === "overdue" || x.status === "never";
   const counts = {
@@ -123,8 +125,8 @@ export function LogSourceList({ mode }: { mode: "checks" | "catalogue" }) {
       value: ready && all.length ? `${Math.round((counts.verified / all.length) * 100)} %` : "–",
       sub: t("{a} of {b} log sources verified in time", { a: counts.verified, b: all.length }),
     },
-    { key: "overdue", label: t("Overdue"), value: ready ? String(counts.overdue) : "–", sub: t("Never verified or past the due date") },
-    { key: "issues", label: t("Failed last check"), value: ready ? String(counts.issues) : "–", sub: t("Issues found; not verified until a check is OK") },
+    { key: "overdue", label: t("Late"), value: ready ? String(counts.overdue) : "–", sub: t("Overdue or never verified, as for rules") },
+    { key: "issues", label: t("Issues found"), value: ready ? String(counts.issues) : "–", sub: t("Last check found issues; not verified until a check is OK") },
     { key: "due", label: t("Due soon"), value: ready ? String(counts.due) : "–", sub: t("Verified, due in the chosen window") },
   ];
 
@@ -170,7 +172,13 @@ export function LogSourceList({ mode }: { mode: "checks" | "catalogue" }) {
         />
       </div>
 
-      <ErrorNote error={rows.error} />
+      <ErrorNote error={rows.error} onRetry={() => void rows.reload()} />
+      {sameState && sameState !== "ok" && (
+        <p className="form-notice small">
+          {t("All {n} log sources: {state}.", { n: all.length, state: STATE_LABEL[sameState] })}{" "}
+          {sameState === "never" && t("Record a check on Due checks to start the verification history.")}
+        </p>
+      )}
       <div className="card table-card">
         <table className="table table-stack">
           <thead>
@@ -183,9 +191,12 @@ export function LogSourceList({ mode }: { mode: "checks" | "catalogue" }) {
               {checks && <th>{t("Last verified")}</th>}
               {checks && <th>{t("Due")}</th>}
               <th>{t("State")}</th>
-              <th>
-                <span className="sr-only">{t("Actions")}</span>
-              </th>
+              {/* the name opens the details on the catalogue; only Due checks needs a button */}
+              {checks && (
+                <th>
+                  <span className="sr-only">{t("Actions")}</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -262,7 +273,9 @@ export function LogSourceList({ mode }: { mode: "checks" | "catalogue" }) {
                 </>
                 )}
                 <td data-label={t("State")}>
-                  {checks ? (
+                  {sameState ? (
+                    <span className="muted small">{STATE_LABEL[x.status]}</span>
+                  ) : checks ? (
                     <span className={STATE_CLASS[x.status]}>{STATE_LABEL[x.status]}</span>
                   ) : (
                     <Link to="/verification/due?tab=log-sources" className={STATE_CLASS[x.status] + " chip-link"} title={t("Open due checks")}>
@@ -270,26 +283,24 @@ export function LogSourceList({ mode }: { mode: "checks" | "catalogue" }) {
                     </Link>
                   )}
                 </td>
-                <td className="num cell-action">
-                  {editor && checks ? (
-                    <button type="button" className="btn btn-sm tap" onClick={() => setVerifying(x)}>
-                      {t("Record check")}
-                    </button>
-                  ) : !checks ? (
-                    <button type="button" className="btn btn-sm tap" onClick={() => open(x)} aria-label={t("Details of {name}", { name: x.name })}>
-                      {t("Details")}
-                    </button>
-                  ) : (
-                    <button type="button" className="btn btn-sm tap" onClick={() => open(x)}>
-                      {t("History")}
-                    </button>
-                  )}
-                </td>
+                {checks && (
+                  <td className="num cell-action">
+                    {editor ? (
+                      <button type="button" className="btn btn-sm tap" onClick={() => setVerifying(x)}>
+                        {t("Record check")}
+                      </button>
+                    ) : (
+                      <button type="button" className="btn btn-sm tap" onClick={() => open(x)}>
+                        {t("History")}
+                      </button>
+                    )}
+                  </td>
+                )}
               </tr>
             ))}
             {ready && !shown.length && (
               <tr className="row-empty">
-                <td colSpan={checks ? 6 : 7} className="muted">
+                <td colSpan={6} className="muted">
                   {all.length ? t("No log source matches the filter.") : t("No log sources yet. Add one with New log source.")}
                 </td>
               </tr>
@@ -366,7 +377,7 @@ export function VerifyLogSourceDialog({
 
   const results: [CheckResult, string][] = [
     ["ok", t("OK")],
-    ["issues", t("Issues")],
+    ["issues", t("Issues found")],
     ["na", t("Not applicable")],
   ];
   return (
@@ -498,7 +509,7 @@ function LogSourceDialog({
     }
   }
 
-  const resultLabel: Record<CheckResult, string> = { ok: t("OK"), issues: t("Issues"), na: t("n/a") };
+  const resultLabel: Record<CheckResult, string> = { ok: t("OK"), issues: t("Issues found"), na: t("n/a") };
   return (
     <Modal title={source.name} open onClose={onClose} xl>
       <div className="stack">
@@ -627,7 +638,7 @@ function LogSourceDialog({
             <li key={v.id}>
               <div className="small">
                 <span className={v.result === "ok" ? "pill pill-ok" : "pill pill-bad"}>
-                  {v.result === "ok" ? t("OK") : t("Issues")}
+                  {v.result === "ok" ? t("OK") : t("Issues found")}
                 </span>{" "}
                 {fmtDate(v.verified_at)} · {v.username}
               </div>

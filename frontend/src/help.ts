@@ -179,6 +179,27 @@ export const GLOSSARY = {
     ),
     anchor: "matrix",
   },
+  alerts: {
+    term: t("Alerts"),
+    text: t("How often the rule fired in the SIEM, per month, entered by hand, imported or read from the SIEM."),
+    anchor: "output-metrics",
+  },
+  incidents: {
+    term: t("Incidents"),
+    text: t("Alerts that turned out to be a real security incident."),
+    anchor: "output-metrics",
+  },
+  fp_rate: {
+    term: t("False positive rate"),
+    text: t("Share of alerts that were not a threat. Lower is better; tune the rules with the most false positives first."),
+    formula: t("false positives ÷ alerts"),
+    anchor: "output-metrics",
+  },
+  false_negatives: {
+    term: t("False negatives"),
+    text: t("Attacks the rules missed and that were found later, for example in a pentest or an incident review."),
+    anchor: "output-metrics",
+  },
 } satisfies Record<string, HelpTerm>;
 
 export type HelpKey = keyof typeof GLOSSARY;

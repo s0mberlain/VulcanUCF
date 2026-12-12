@@ -15,8 +15,9 @@ const KINDS: { key: "checks" | Kind; label: string; kinds: Kind[] }[] = [
   { key: "finding", label: t("Findings"), kinds: ["finding"] },
 ];
 
+// the most urgent state has the same word as on Due checks; a finding is a detection gap
 const URGENCY: Record<WorkItem["urgency"], { label: string; cls: string }> = {
-  0: { label: t("Failed"), cls: "pill pill-bad" },
+  0: { label: t("Issues found"), cls: "pill pill-bad" },
   1: { label: t("Overdue"), cls: "pill pill-warn" },
   2: { label: t("Open"), cls: "pill pill-muted" },
 };
@@ -70,9 +71,15 @@ export default function MyWork() {
   }, [scoped, kind, needle]);
   const page = useShowMore(rows, 50);
   const failed = work?.failed ?? [];
-  // a list that failed to load has no count: "?" rather than a reassuring 0
+  // a list that failed to load has no count: "–" (explained) rather than a reassuring 0
   const countOf = (kinds: Kind[]) =>
-    kinds.some((k) => failed.includes(k)) ? "?" : scoped.filter((x) => kinds.includes(x.kind)).length;
+    kinds.some((k) => failed.includes(k)) ? (
+      <span title={t("Count could not be loaded")}>
+        –<span className="sr-only">{t("Count could not be loaded")}</span>
+      </span>
+    ) : (
+      scoped.filter((x) => kinds.includes(x.kind)).length
+    );
   const failedLabels = KINDS.filter((k) => k.kinds.some((x) => failed.includes(x))).map((k) => k.label);
   // never "nothing to do" while a list is missing: a failed load is not an empty one
   const emptyText = scoped.length
@@ -172,7 +179,7 @@ export default function MyWork() {
                   {x.due ? fmtDate(x.due) : <span className="muted">–</span>}
                 </td>
                 <td data-label={t("State")}>
-                  <span className={URGENCY[x.urgency].cls}>{URGENCY[x.urgency].label}</span>
+                  <span className={URGENCY[x.urgency].cls}>{x.kind === "finding" ? t("Detection gap") : URGENCY[x.urgency].label}</span>
                 </td>
                 <td className="num cell-action">
                   <Link className="btn btn-sm tap" to={x.to}>

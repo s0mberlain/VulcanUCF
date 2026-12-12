@@ -1174,7 +1174,7 @@ export function VerifiedCell({ rule }: { rule: L3 }) {
   const scoredState = rule.lifecycle_status === "operational" || rule.lifecycle_status === "maintenance";
   const issues = rule.issues_at ? (
     <span className="badge-gap" title={t("The last check on {date} found issues", { date: fmtDate(rule.issues_at) })}>
-      {t("Issues")}
+      {t("Issues found")}
     </span>
   ) : null;
   if (!rule.last_verified_at)

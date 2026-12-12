@@ -13,7 +13,7 @@ import { createPortal } from "react-dom";
 import { Link, useBlocker } from "react-router-dom";
 import { ApiError, isLeavingSession, type Lifecycle } from "../api";
 import { fmtClock, fmtDate, STATUS_LABEL } from "../lib/format";
-import { t } from "../i18n";
+import { locale, t } from "../i18n";
 
 /** Load data on mount and when deps change; `reload` refetches. */
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
@@ -800,12 +800,30 @@ export function DraftRestoreBanner({ at, onRestore, onDiscard }: { at: number; o
  * so the chosen date is repeated underneath in the app's own format: no one has to guess whether
  * 09/02 is September or February.
  */
+/**
+ * The browser draws a date field in its own language. When that writes dates differently from the
+ * app's language (an English app in a German browser), the date is repeated below in the app's
+ * format; otherwise once is enough.
+ */
+const DATE_SAMPLE = new Date(2025, 4, 17);
+function browserWritesDatesLikeApp(): boolean {
+  try {
+    const opts: Intl.DateTimeFormatOptions = { year: "numeric", month: "2-digit", day: "2-digit" };
+    return (
+      new Intl.DateTimeFormat(navigator.language, opts).format(DATE_SAMPLE) ===
+      new Intl.DateTimeFormat(locale(), opts).format(DATE_SAMPLE)
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function DateInput(props: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
   const v = typeof props.value === "string" ? props.value : "";
   return (
     <>
       <input {...props} type="date" />
-      {v && (
+      {v && !browserWritesDatesLikeApp() && (
         <span className="date-echo" aria-hidden="true">
           {fmtDate(v)}
         </span>

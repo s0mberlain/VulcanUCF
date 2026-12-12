@@ -11,7 +11,7 @@ import { VerifyDialog } from "./UseCases";
 import { LogSourceList } from "./LogSources";
 import { DueWindow } from "../components/DueWindow";
 import { t } from "../i18n";
-import { PageHelp } from "../components/HelpTip";
+import { PageHelp, WithHelp } from "../components/HelpTip";
 
 type Tab = "rules" | "log-sources";
 
@@ -88,14 +88,41 @@ function RuleChecks() {
   const ready = !!due.data;
   const count = (f: DueFilter) => rows.filter((d) => matchesDue(d, f)).length;
   // the four states as filter chips with their counts; each rule is in exactly one of them
-  const chips: { key: DueFilter; label: string; title: string }[] = [
-    { key: "all", label: t("All"), title: t("Every rule that is due in the chosen window") },
-    { key: "late", label: t("Late"), title: t("Overdue or never verified: the number shown in the menu") },
-    { key: "failed", label: t("Failed last check"), title: t("Issues found; not verified until a check is OK") },
-    { key: "overdue", label: t("Overdue"), title: t("Past the due date") },
-    { key: "never", label: t("Never verified"), title: t("No check recorded yet") },
-    { key: "soon", label: t("Due soon"), title: t("Verified, due in the chosen window") },
-  ];
+  // "Late" is the sum of "Overdue" and "Never verified": they are shown as one family
+  const chipDefs: Record<DueFilter, { label: string; title: string }> = {
+    all: { label: t("All"), title: t("Every rule that is due in the chosen window") },
+    failed: { label: t("Issues found"), title: t("Last check found issues; not verified until a check is OK") },
+    late: { label: t("Late"), title: t("Overdue or never verified: the number shown in the menu") },
+    overdue: { label: t("Overdue"), title: t("Past the due date") },
+    never: { label: t("Never verified"), title: t("No check recorded yet") },
+    soon: { label: t("Due soon"), title: t("Verified, due in the chosen window") },
+  };
+  const chip = (key: DueFilter, part = false) => (
+    <button
+      key={key}
+      type="button"
+      title={chipDefs[key].title}
+      className={"filter-chip tap" + (part ? " is-part" : "") + (filter === key ? " active" : "")}
+      aria-pressed={filter === key}
+      onClick={() => {
+        setFilter(key);
+        setPicked(new Set());
+      }}
+    >
+      {chipDefs[key].label}{" "}
+      <span className="chip-count">
+        {ready ? (
+          count(key)
+        ) : due.error ? (
+          <span title={t("Could not be loaded")}>
+            –<span className="sr-only">{t("Could not be loaded")}</span>
+          </span>
+        ) : (
+          <span aria-hidden="true">…</span>
+        )}
+      </span>
+    </button>
+  );
   const visible = page.shown.map((d) => d.code);
   const allPicked = visible.length > 0 && visible.every((c) => picked.has(c));
   // select-all ticks the loaded rows; when the filter matches more, the bar offers the rest
@@ -128,7 +155,9 @@ function RuleChecks() {
       {k && (
         <p className="muted small" style={{ margin: 0 }}>
           <strong className="ink">
-            {t("Verification health")} {k.verification_health == null ? "–" : `${Math.round(k.verification_health * 100)} %`}
+            <WithHelp k="verification_health">
+              {t("Verification health")} {k.verification_health == null ? "–" : `${Math.round(k.verification_health * 100)} %`}
+            </WithHelp>
           </strong>
           {" · "}
           {t("{a} of {b} rules verified in time", { a: k.verified_in_time, b: k.operational_rules })}
@@ -140,21 +169,20 @@ function RuleChecks() {
 
       <div className="toolbar stack-sm">
         <div role="group" aria-label={t("Show")} className="chips">
-          {chips.map((c) => (
-            <button
-              key={c.key}
-              type="button"
-              title={c.title}
-              className={"filter-chip tap" + (filter === c.key ? " active" : "")}
-              aria-pressed={filter === c.key}
-              onClick={() => {
-                setFilter(c.key);
-                setPicked(new Set());
-              }}
-            >
-              {c.label} <span className="chip-count">{ready ? count(c.key) : "–"}</span>
-            </button>
-          ))}
+          {chip("all")}
+          {chip("failed")}
+          <span className="chip-family" role="group" aria-label={t("Late = overdue + never verified")}>
+            {chip("late")}
+            <span className="chip-family-eq" aria-hidden="true">
+              =
+            </span>
+            {chip("overdue", true)}
+            <span className="chip-family-eq" aria-hidden="true">
+              +
+            </span>
+            {chip("never", true)}
+          </span>
+          {chip("soon")}
         </div>
         <div className="filter-bar">
           <DueWindow days={days} onChange={setDays} />
@@ -191,7 +219,7 @@ function RuleChecks() {
         </div>
       )}
 
-      <ErrorNote error={due.error} />
+      <ErrorNote error={due.error} onRetry={reload} />
       <div className="card table-card">
         <table className="table table-stack">
           <thead>

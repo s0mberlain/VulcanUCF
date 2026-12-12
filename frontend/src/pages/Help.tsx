@@ -1,86 +1,15 @@
-import DOMPurify from "dompurify";
-import { marked, type Tokens } from "marked";
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-// The user guide ships with the app, so help works offline and matches the running version.
-import guide from "@docs/user-guide.md?raw";
 import { api, type BuildInfo } from "../api";
-import { GLOSSARY, slugify } from "../help";
+import { GLOSSARY } from "../help";
 import { getLang, t } from "../i18n";
-
-const SHOT_URLS = import.meta.glob("@docs/screenshots/*.png", {
-  eager: true,
-  query: "?url",
-  import: "default",
-}) as Record<string, string>;
-const SHOTS = new Map(Object.entries(SHOT_URLS).map(([k, url]) => [k.split("/").pop()!, url]));
-
-interface Heading {
-  id: string;
-  text: string;
-  depth: number;
-}
-
-/** The guide without its own table of contents (the page has one beside it). */
-function guideSource(): string {
-  return guide.replace(/^## Contents\n[\s\S]*?(?=^---$|^## )/m, "");
-}
-
-/**
- * Screenshots come from the bundle; links to other files of the repository (../README.md) go to
- * GitHub at the running version, or become plain text when the repository is not known.
- */
-function render(md: string, build: BuildInfo | null): { html: string; headings: Heading[] } {
-  const headings: Heading[] = [];
-  const seen = new Map<string, number>();
-  const renderer = new marked.Renderer();
-  renderer.heading = function ({ tokens, depth, text }: Tokens.Heading) {
-    let id = slugify(text.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&"));
-    const n = seen.get(id);
-    seen.set(id, (n ?? -1) + 1);
-    if (n !== undefined) id += "-" + (n + 1);
-    const inline = this.parser.parseInline(tokens);
-    if (depth >= 2 && depth <= 3) headings.push({ id, text: inline.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&"), depth });
-    return `<h${depth} id="${id}">${inline}</h${depth}>\n`;
-  };
-  renderer.image = ({ href, text }: Tokens.Image) => {
-    const url = SHOTS.get(href.split("/").pop() ?? "");
-    return url ? `<img src="${url}" alt="${escapeAttr(text)}" loading="lazy" decoding="async">` : "";
-  };
-  const ref = build?.release ?? (build?.commit && build.commit !== "unknown" ? build.commit : "main");
-  renderer.link = function ({ href, tokens }: Tokens.Link) {
-    const inner = this.parser.parseInline(tokens);
-    if (href.startsWith("#")) return `<a href="${escapeAttr(href)}">${inner}</a>`;
-    if (/^[a-z]+:/i.test(href)) return `<a href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer">${inner}</a>`;
-    if (!build?.repo_url) return inner;
-    const path = new URL(href, "https://x/docs/").pathname.slice(1);
-    return `<a href="${escapeAttr(`${build.repo_url}/blob/${ref}/${path}`)}" target="_blank" rel="noopener noreferrer">${inner}</a>`;
-  };
-  const raw = marked.parse(md, { async: false, gfm: true, breaks: false, renderer }) as string;
-  const html = DOMPurify.sanitize(raw, { FORBID_TAGS: ["style", "form", "input", "button", "iframe"], FORBID_ATTR: ["style"] });
-  return { html, headings };
-}
-
-/** Plain text of each section, for the search. */
-function escapeAttr(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-}
-
-function sectionTexts(root: HTMLElement): Map<string, string> {
-  const out = new Map<string, string>();
-  let id = "";
-  for (const el of Array.from(root.children)) {
-    if (/^H[23]$/.test(el.tagName)) id = el.id;
-    if (id) out.set(id, (out.get(id) ?? "") + " " + (el.textContent ?? "").toLowerCase());
-  }
-  return out;
-}
+import { renderGuide, sectionTexts } from "../lib/guide";
 
 export default function Help() {
   const { hash } = useLocation();
   const navigate = useNavigate();
   const [build, setBuild] = useState<BuildInfo | null>(null);
-  const { html, headings } = useMemo(() => render(guideSource(), build), [build]);
+  const { html, headings } = useMemo(() => renderGuide(build), [build]);
   const article = useRef<HTMLElement>(null);
   const [query, setQuery] = useState("");
   const [texts, setTexts] = useState<Map<string, string>>(new Map());
@@ -144,7 +73,7 @@ export default function Help() {
       </header>
       {getLang() !== "en" && (
         <p className="help-note">
-          {t("The user guide is only available in English for now. The short explanations (i) in the app are translated.")}
+          {t("The guide's text is in English for now. Its contents, headings and the short explanations (i) are translated.")}
         </p>
       )}
       {helpUrl && (
@@ -184,10 +113,16 @@ export default function Help() {
         </nav>
         <div className="stack-lg">
           {terms.length > 0 && (
-            <section className="card stack-sm" aria-labelledby="scores-at-a-glance">
-              <h2 id="scores-at-a-glance">
-                {t("Scores and ratings at a glance")}
-              </h2>
+            // folded by default, so the guide is not pushed below 26 cards; open while searching
+            <details
+              key={q ? "search" : "browse"}
+              className="card stack-sm help-gloss-box"
+              open={!!q || anchor === "scores-at-a-glance"}
+              aria-labelledby="scores-at-a-glance"
+            >
+              <summary>
+                <h2 id="scores-at-a-glance">{t("Scores and ratings at a glance")}</h2>
+              </summary>
               <p className="muted small">
                 {t("The same short explanations as the (i) next to each figure. Open one for the full section.")}
               </p>
@@ -197,10 +132,13 @@ export default function Help() {
                     <b>{g.term}</b>
                     {g.text}
                     {"formula" in g && <code>{g.formula}</code>}
+                    <span className="help-gloss-go" aria-hidden="true">
+                      {t("Read the section")} →
+                    </span>
                   </a>
                 ))}
               </div>
-            </section>
+            </details>
           )}
           <article
             ref={article}
