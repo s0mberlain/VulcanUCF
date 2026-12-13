@@ -663,7 +663,7 @@
   "The identity provider is not reachable. Try again later.": "De identity provider is niet bereikbaar. Probeer het later opnieuw.",
   "The identity provider's answer could not be verified. Ask an admin.": "Het antwoord van de identity provider kon niet worden gecontroleerd. Vraag een beheerder.",
   "Your user name belongs to a local account. Ask an admin.": "Uw gebruikersnaam hoort bij een lokaal account. Vraag een beheerder.",
-  "Another SSO account already uses your user name. Ask an admin.": "Een ander SSO-account gebruikt uw gebruikersnaam al. Vraag een beheerder.",
+  "Your user name is taken by another account or belonged to a deleted one. Ask an admin.": "Uw gebruikersnaam is al in gebruik of was van een verwijderd account. Neem contact op met een beheerder.",
   "Your account is disabled": "Uw account is uitgeschakeld",
   "Your account has no access to this app (no matching group)": "Uw account heeft geen toegang tot deze app (geen passende groep)",
   "Sign-in was cancelled or refused by the identity provider": "Het aanmelden is geannuleerd of door de identity provider geweigerd",
@@ -2575,5 +2575,6 @@
   "Use cases and rules": "Use cases en regels",
   "Use cases on three levels: L1, L2 and L3": "Use cases op drie niveaus: L1, L2 en L3",
   "What is where": "Wat staat waar",
-  "Your account and language": "Uw account en taal"
+  "Your account and language": "Uw account en taal",
+  "This user name belonged to a deleted account and cannot be used again": "Deze gebruikersnaam was van een verwijderd account en kan niet opnieuw worden gebruikt"
 }

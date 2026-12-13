@@ -5,7 +5,13 @@ from app import audit, purple
 from app.api.deps import DB
 from app.models import AuthSource, Role, TestAttachment, TestCase, User, UserSession
 from app.schemas import UserCreate, UserOut, UserUpdate
-from app.security import Admin, check_password_policy, hash_password
+from app.security import (
+    Admin,
+    check_password_policy,
+    hash_password,
+    retire_username,
+    username_taken,
+)
 from app.totp import clear_totp
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -39,6 +45,11 @@ def list_users(_: Admin, db: DB) -> list[User]:
 def create_user(body: UserCreate, admin: Admin, db: DB) -> User:
     if db.scalar(select(User).where(User.username == body.username)):
         raise HTTPException(status.HTTP_409_CONFLICT, "Username already exists")
+    if username_taken(db, body.username):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "This user name belonged to a deleted account and cannot be used again",
+        )
     check_password_policy(body.password)
     if body.role == Role.red_team and body.expires_at is None and not body.expiry_follows_campaign:
         raise HTTPException(422, "A red team account needs an expiry date")
@@ -147,6 +158,7 @@ def delete_user(user_id: int, admin: Admin, db: DB) -> None:
             "This red team account has entries in campaigns; lock it instead of deleting it",
         )
     audit.record(db, admin, "delete", "user", user.username)
+    retire_username(db, user.username)
     db.delete(user)
     db.commit()
 

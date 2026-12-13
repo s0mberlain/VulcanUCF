@@ -405,6 +405,11 @@ The database is migrated on start. Read the release notes and the upgrade notes 
 
 ### Upgrade notes
 
+- **Security fixes (migration 0034).** Names of deleted accounts are kept in a new table
+  `retired_usernames` and cannot be used for new accounts; the migration fills it with the
+  authors of tests, files, rounds and tasks that have no account any more. An SSO sign-in
+  whose user name is retired is refused with "name taken". Git sync with `GIT_TOKEN` needs git
+  2.31 or newer (the image has it).
 - **Rename to Vulcan UCF (December 2026).** The app was called MaGMa UCF / MagmaGUI before. What changes
   for an existing installation:
   - **Image**: release images are now published as `ghcr.io/s0mberlain/vulcanucf`. The old
@@ -480,6 +485,15 @@ this. Set `BASE_URL` to the public `https://` URL.
   `EVIDENCE_MAX_TOTAL_MB` (2048).
 - The API docs load their assets from the app itself, not from a CDN.
 - The SSO login page shows fixed texts only; IdP error details go to the log.
+- The name of a deleted account is never given to a new account (local, SSO or API token).
+  Tests, files, rounds and tasks record their author by user name, so a new account with that
+  name would otherwise be able to change or remove them.
+- The DeTT&CT import refuses YAML aliases and files with more than 20,000 entries.
+- The git token (`GIT_TOKEN`) reaches git through the environment of each call, never through
+  the command line or `.git/config`.
+- Python dependencies are installed from `backend/requirements.lock` with hash checks, and the
+  base images and GitHub Actions are pinned to digests and commit SHAs; Dependabot proposes
+  updates.
 
 ## Development
 
@@ -488,7 +502,7 @@ Backend (Python 3.12+, FastAPI, SQLAlchemy, Alembic):
 ```bash
 cd backend
 python -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev]"
+pip install --require-hashes -r requirements-dev.lock && pip install --no-deps -e .
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -523,6 +537,11 @@ SQLite and on PostgreSQL 16 (including a check that the migrations match the mod
 (`v*`) push the image to GHCR.
 
 Database changes need an Alembic migration in `backend/app/migrations/`.
+
+Python dependencies are locked with hashes in `backend/requirements.lock` (what the image
+installs) and `backend/requirements-dev.lock` (with the test tools). After a change to
+`pyproject.toml`, regenerate both with the command in their second line (needs
+[uv](https://docs.astral.sh/uv/)); CI fails while they are out of date.
 
 ### Screenshots of the user guide
 

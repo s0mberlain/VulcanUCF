@@ -18,7 +18,7 @@ function ssoErrorText(code: string): string {
     case "local_account":
       return t("Your user name belongs to a local account. Ask an admin.");
     case "name_taken":
-      return t("Another SSO account already uses your user name. Ask an admin.");
+      return t("Your user name is taken by another account or belonged to a deleted one. Ask an admin.");
     case "disabled":
       return t("Your account is disabled");
     case "no_access":

@@ -95,21 +95,27 @@ class Repo:
             )
         return env
 
-    def _auth(self) -> list[str]:
+    def _auth(self) -> dict[str, str]:
+        """The token as git configuration in the environment of one call: never written to
+        .git/config, and not on the command line, where every process could read it from
+        /proc/<pid>/cmdline (security audit 2026-12-13, L-5). Needs git 2.31 or newer."""
         if not self.s.git_token:
-            return []
+            return {}
         cred = base64.b64encode(f"{self.s.git_username}:{self.s.git_token}".encode()).decode()
-        # passed per call, never written to .git/config
-        return ["-c", f"http.extraHeader=Authorization: Basic {cred}"]
+        return {
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": "http.extraHeader",
+            "GIT_CONFIG_VALUE_0": f"Authorization: Basic {cred}",
+        }
 
     def git(
         self, *args: str, env: dict | None = None, remote: bool = False, check=True, raw=False
     ) -> str:
-        cmd = ["git", *(self._auth() if remote else []), *args]
+        cmd = ["git", *args]
         p = subprocess.run(
             cmd,
             cwd=self.dir,
-            env={**self._env(), **(env or {})},
+            env={**self._env(), **(self._auth() if remote else {}), **(env or {})},
             capture_output=True,
             text=True,
             timeout=120,
@@ -122,9 +128,9 @@ class Repo:
     def ok(self, *args: str, remote: bool = False) -> bool:
         return (
             subprocess.run(
-                ["git", *(self._auth() if remote else []), *args],
+                ["git", *args],
                 cwd=self.dir,
-                env=self._env(),
+                env={**self._env(), **(self._auth() if remote else {})},
                 capture_output=True,
                 timeout=120,
             ).returncode

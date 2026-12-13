@@ -663,7 +663,7 @@
   "The identity provider is not reachable. Try again later.": "Der Identity Provider ist nicht erreichbar. Versuchen Sie es später erneut.",
   "The identity provider's answer could not be verified. Ask an admin.": "Die Antwort des Identity Providers konnte nicht geprüft werden. Wenden Sie sich an einen Admin.",
   "Your user name belongs to a local account. Ask an admin.": "Ihr Benutzername gehört zu einem lokalen Konto. Wenden Sie sich an einen Admin.",
-  "Another SSO account already uses your user name. Ask an admin.": "Ein anderes SSO-Konto verwendet Ihren Benutzernamen bereits. Wenden Sie sich an einen Admin.",
+  "Your user name is taken by another account or belonged to a deleted one. Ask an admin.": "Ihr Benutzername ist bereits vergeben oder gehörte zu einem gelöschten Konto. Wenden Sie sich an einen Admin.",
   "Your account is disabled": "Ihr Konto ist deaktiviert",
   "Your account has no access to this app (no matching group)": "Ihr Konto hat keinen Zugriff auf diese App (keine passende Gruppe)",
   "Sign-in was cancelled or refused by the identity provider": "Die Anmeldung wurde abgebrochen oder vom Identity Provider abgelehnt",
@@ -2575,5 +2575,6 @@
   "Use cases and rules": "Use Cases und Regeln",
   "Use cases on three levels: L1, L2 and L3": "Use Cases auf drei Ebenen: L1, L2 und L3",
   "What is where": "Was ist wo",
-  "Your account and language": "Ihr Konto und Ihre Sprache"
+  "Your account and language": "Ihr Konto und Ihre Sprache",
+  "This user name belonged to a deleted account and cannot be used again": "Dieser Benutzername gehörte zu einem gelöschten Konto und kann nicht erneut vergeben werden"
 }

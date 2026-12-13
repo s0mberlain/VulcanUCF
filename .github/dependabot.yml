@@ -1,0 +1,19 @@
+# Update proposals for every pinned dependency (security audit 2026-12-13, L-1/L-2).
+# Backend: after a pyproject.toml change, regenerate the lock files with the command in their
+# second line; CI fails while they are out of date.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /backend
+    schedule: {interval: weekly}
+    open-pull-requests-limit: 5
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: {interval: weekly}
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly}
+  - package-ecosystem: docker
+    directory: /
+    schedule: {interval: weekly}
