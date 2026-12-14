@@ -11,7 +11,7 @@ const items = (d: HTMLDetailsElement) => Array.from(d.querySelectorAll<HTMLButto
  * page closes it. Returns the ref for the <details> and a keydown handler for it.
  */
 export function useMenu(): {
-  ref: RefObject<HTMLDetailsElement>;
+  ref: RefObject<HTMLDetailsElement | null>;
   onKeyDown: (e: ReactKeyboardEvent) => void;
   close: () => void;
 } {

@@ -581,7 +581,7 @@ export function FileField({
   file: File | null;
   onChange: (file: File | null) => void;
   /** to clear the picker after an import (ref.current.value = "") */
-  inputRef?: RefObject<HTMLInputElement>;
+  inputRef?: RefObject<HTMLInputElement | null>;
 }) {
   const own = useRef<HTMLInputElement>(null);
   const ref = inputRef ?? own;
