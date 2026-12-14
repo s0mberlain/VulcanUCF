@@ -23,7 +23,7 @@ export function HelpTip({ k, label }: { k: HelpKey; label?: string }) {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
-  const timer = useRef<number>();
+  const timer = useRef<number | undefined>(undefined);
   const id = useId();
   const termId = useId();
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
