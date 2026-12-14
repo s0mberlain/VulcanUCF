@@ -90,6 +90,8 @@ jobs:
       packages: write
     env:
       RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/V') }}
+      # first admin of the throwaway smoke test container
+      SMOKE_PASSWORD: smoke-${{ github.run_id }}-${{ github.run_attempt }}-Aa1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -132,7 +134,8 @@ jobs:
         run: |
           docker build -t vulcanucf:ci .
           docker run -d --name vulcanucf -p 8080:8080 \
-            -e SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')" vulcanucf:ci
+            -e SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')" \
+            -e ADMIN_PASSWORD="$SMOKE_PASSWORD" -e ALLOW_DEMO_DATA=true vulcanucf:ci
           for i in $(seq 1 30); do curl -fs http://localhost:8080/api/health && break; sleep 1; done
           curl -fs http://localhost:8080/ | grep -q '<div id="root">'
           curl -fsI http://localhost:8080/ | grep -qi '^content-security-policy:'
@@ -140,6 +143,24 @@ jobs:
           test "$(curl -fs http://localhost:8080/api/version)" = '{"name":"Vulcan UCF"}'
           # without a SECRET_KEY the container must refuse to start
           timeout 60 docker run --rm vulcanucf:ci 2>&1 | grep -q "SECRET_KEY is not set"
+      # every page in a real browser, against the image and the demo scene: no render failure, uncaught
+      # error, console error, CSP violation or server error (frontend/scripts/smoke.mjs)
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: env.RELEASE != 'true'
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Pages in the browser
+        if: env.RELEASE != 'true'
+        working-directory: frontend
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps --only-shell chromium
+          VULCAN_URL=http://localhost:8080 VULCAN_PASSWORD="$SMOKE_PASSWORD" node scripts/smoke.mjs --prepare
+      - name: Server log
+        if: failure() && env.RELEASE != 'true'
+        run: docker logs vulcanucf 2>&1 | tail -200
 
   # A GitHub Release for each version tag, with notes generated from the merged pull requests.
   # Running installations compare themselves with the newest release (backend/app/updates.py).
