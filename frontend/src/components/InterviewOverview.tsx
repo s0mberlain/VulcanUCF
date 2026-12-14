@@ -8,6 +8,7 @@ import {
   type L2,
   type L3,
   type Proposal,
+  type RequestThreat,
   type RiskCoverageState,
   type RiskRow,
   type ThreatCategory,
@@ -172,10 +173,14 @@ function UseCaseBoard({ iv, onOpen }: { iv: Interview; onOpen: (u: UseCaseRef) =
     { key: "sources", label: t("Log sources missing"), hint: t("Active rules exist; onboard the missing log sources."), cls: "partial" },
     { key: "norule", label: t("No active rule"), hint: t("Accepted, but a rule has to be built or activated."), cls: "gap" },
   ];
-  const byRisk = new Map<string, typeof v.requests>();
+  // a request with several threats shows on the card of each (PROJ-10)
+  const byRisk = new Map<string, { threat: RequestThreat; reqs: typeof v.requests }>();
   for (const r of v.requests) {
-    const k = `${r.component}:${r.category}`;
-    byRisk.set(k, [...(byRisk.get(k) ?? []), r]);
+    for (const x of r.threats) {
+      const k = `${x.component}:${x.category}`;
+      const group = byRisk.get(k) ?? { threat: x, reqs: [] };
+      byRisk.set(k, { ...group, reqs: [...group.reqs, r] });
+    }
   }
   const bareGaps = risks.filter((r) => r.coverage === "gap" && !byRisk.has(`${r.component}:${r.category}`));
 
@@ -236,17 +241,17 @@ function UseCaseBoard({ iv, onOpen }: { iv: Interview; onOpen: (u: UseCaseRef) =
             <span className="ucb-n">{v.requests.length}</span>
           </h3>
           <p className="ucb-hint">{t("For gaps and on top of existing use cases. They go to the use case team when the interview is completed.")}</p>
-          {[...byRisk.entries()].map(([k, reqs]) => {
+          {[...byRisk.entries()].map(([k, { threat, reqs }]) => {
             const r = risks.find((x) => `${x.component}:${x.category}` === k);
             return (
               <div key={k} className="ucb-card is-static">
                 <span className="ucb-top">
-                  <span className="ucb-letter">{letter(reqs[0]!.category)}</span>
-                  <span className="grow">{reqs[0]!.component_name}</span>
+                  <span className="ucb-letter">{letter(threat.category)}</span>
+                  <span className="grow">{threat.component_name}</span>
                   {r && <span className={`risk risk-${r.level ?? 0}`}>{r.score ?? "–"}</span>}
                 </span>
                 <span className="ucb-name">
-                  {threatLabel(reqs[0]!.category)}{" "}
+                  {threatLabel(threat.category)}{" "}
                   {r && <span className={`cov-badge cov-${r.coverage}`}>{COVERAGE_LABEL[r.coverage]}</span>}
                 </span>
                 <ol className="ucb-reqs">

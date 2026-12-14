@@ -1,6 +1,6 @@
 # PROJ-10: Detection Request für mehrere Bedrohungen (Issue #147)
 
-**Status:** Planned
+**Status:** In Review
 **Created:** 2026-12-14
 
 ## Requirements

@@ -80,6 +80,8 @@ jobs:
       # known vulnerabilities in what ships to the browser (#43)
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run i18n:check
+      # unit tests of plain modules (src/**/*.test.ts), with Node's own test runner
+      - run: npm test
       - run: npm run build
 
   image:

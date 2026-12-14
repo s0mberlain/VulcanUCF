@@ -407,11 +407,22 @@ covered*, *Gap* or *Below threshold*. Click a cell to jump to the threat. Switch
 risk** and **By use case**. A cell with ↗ and a number has that many detection requests.
 
 To ask the use case team for a new detection, add a **detection request**. You can add one to any
-threat that applies, also when use cases already cover it, and a threat can have several:
+threat that applies, also when use cases already cover it. A threat can have several requests,
+and one request can cover several threats, also of different components (for example credential
+stuffing against both the web front end and the API):
 
-1. Click **Add detection request** on the threat, or use the form under *Detection requests*.
-2. Enter what the SOC should detect, choose the threat and, optionally, explain why.
+1. Click **Add detection request** on the threat, or under *Detection requests*. On a threat, that
+   threat is already ticked. From a use case that nothing detects (**Create detection request**
+   next to it), all threats of that use case are ticked.
+2. Enter what the SOC should detect, tick the threats it covers (at least one) and, optionally,
+   explain why.
 3. Click **Save**. Requests can be edited or removed until the interview is completed.
+
+A request shows under each of its threats but counts once. When a threat no longer applies, or
+its component is removed, a request that covers other threats only loses that one; a request left
+without threats is removed. The confirmation tells you how many requests are affected each way. A
+request that is no longer *Open* cannot lose its last threat: set it back to *Open* or remove it
+first.
 
 The description is **Markdown**. Put queries, log samples or indicators between two lines of three
 backticks to show them as a **code block**, and add the language after the first backticks (for
@@ -756,7 +767,8 @@ lists them for all systems, and each system page lists its own. Filter by status
 
 ![Detection requests](screenshots/detection-requests.png)
 
-Click a request to read its description. Then:
+The *Threats* column lists every threat a request covers. Its *Risk score* is that of its most
+serious threat. Click a request to read its description. Then:
 
 - **Create rule** opens the new rule form with the request title as the rule name. Pick the L2 use
   case it belongs to.

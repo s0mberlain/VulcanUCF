@@ -34,6 +34,11 @@ export function threatLabel(c: ThreatCategory | string): string {
   return (STRIDE_LABEL as Record<string, string>)[c] ?? customTitles.get(c) ?? t("Custom threat");
 }
 
+/** "Component / category" of every threat a detection request covers, in one line (PROJ-10). */
+export function requestThreatsLabel(threats: { component_name: string; category: string }[]): string {
+  return threats.map((x) => `${x.component_name} / ${threatLabel(x.category)}`).join(" · ");
+}
+
 /** Short explanation shown next to each category in the interview. */
 export const STRIDE_HINT: Record<Stride, string> = {
   spoofing: t("Someone pretends to be another user or system (stolen credentials, fake sessions)."),

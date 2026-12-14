@@ -839,7 +839,6 @@
   "Notes": "Notizen",
   "System details such as owner, criticality and review interval are changed on the system page.": "Systemangaben wie Owner, Kritikalität und Prüfintervall werden auf der Systemseite geändert.",
   "Open system": "System öffnen",
-  "{n} detection requests or added use cases belong to this threat. They are removed when you save. Continue?": "Zu dieser Bedrohung gehören {n} Detection Requests oder hinzugefügte Use Cases. Sie werden beim Speichern entfernt. Fortfahren?",
   "Remove component {name}? {n} detection requests or added use cases tied to its threats are removed too.": "Komponente {name} entfernen? {n} Detection Requests oder hinzugefügte Use Cases zu ihren Bedrohungen werden ebenfalls entfernt.",
   "Remove component {name}?": "Komponente {name} entfernen?",
   "Component {n}": "Komponente {n}",
@@ -867,7 +866,6 @@
   "Detection requests": "Detection Requests",
   "Detection request": "Detection Request",
   "Threat": "Bedrohung",
-  "Choose a threat": "Bedrohung wählen",
   "Remove {code}?": "{code} entfernen?",
   "Reason (optional)": "Grund (optional)",
   "Add a use case by hand": "Use Case von Hand hinzufügen",
@@ -1679,7 +1677,6 @@
   "Use cases ({n})": "Use Cases ({n})",
   "What could happen?": "Was könnte passieren?",
   "What should the SOC detect?": "Was soll das SOC erkennen?",
-  "What the SOC should detect, for gaps and on top of the use cases already in place. A threat can have several requests; add one with “+ Detection request” on its risk above or with the form below.": "Was das SOC erkennen soll, für Lücken und zusätzlich zu den vorhandenen Use Cases. Eine Bedrohung kann mehrere Requests haben; fügen Sie einen mit „+ Detection Request“ beim Risiko oben oder mit dem Formular unten hinzu.",
   "Where the rated threats sit. Outlined squares reach the proposal threshold of {n}.": "Wo die bewerteten Bedrohungen liegen. Umrandete Felder erreichen den Vorschlagsschwellwert {n}.",
   "Which parts make up {system}?": "Aus welchen Teilen besteht {system}?",
   "Yes, it applies": "Ja, trifft zu",
@@ -2576,5 +2573,9 @@
   "Use cases on three levels: L1, L2 and L3": "Use Cases auf drei Ebenen: L1, L2 und L3",
   "What is where": "Was ist wo",
   "Your account and language": "Ihr Konto und Ihre Sprache",
-  "This user name belonged to a deleted account and cannot be used again": "Dieser Benutzername gehörte zu einem gelöschten Konto und kann nicht erneut vergeben werden"
+  "This user name belonged to a deleted account and cannot be used again": "Dieser Benutzername gehörte zu einem gelöschten Konto und kann nicht erneut vergeben werden",
+  "{n} detection requests also cover other threats; they keep those and stay.": "{n} Detection Requests decken auch andere Bedrohungen ab; sie behalten diese und bleiben bestehen.",
+  "{n} detection requests or added use cases belong to this threat. They are removed when you save.": "Zu dieser Bedrohung gehören {n} Detection Requests oder hinzugefügte Use Cases. Sie werden beim Speichern entfernt.",
+  "Continue?": "Fortfahren?",
+  "What the SOC should detect, for gaps and on top of the use cases already in place. A threat can have several requests, and a request can cover several threats; add one with “Add detection request” on its risk above or below.": "Was das SOC erkennen soll, für Lücken und zusätzlich zu den vorhandenen Use Cases. Eine Bedrohung kann mehrere Requests haben und ein Request mehrere Bedrohungen abdecken; fügen Sie einen mit „Detection Request hinzufügen“ beim Risiko oben oder unten hinzu."
 }
