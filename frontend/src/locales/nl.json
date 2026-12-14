@@ -839,7 +839,6 @@
   "Notes": "Notities",
   "System details such as owner, criticality and review interval are changed on the system page.": "Systeemgegevens zoals owner, kritikaliteit en reviewtermijn wijzigt u op de systeempagina.",
   "Open system": "Systeem openen",
-  "{n} detection requests or added use cases belong to this threat. They are removed when you save. Continue?": "Bij deze dreiging horen {n} detectieverzoeken of toegevoegde use cases. Ze worden bij het opslaan verwijderd. Doorgaan?",
   "Remove component {name}? {n} detection requests or added use cases tied to its threats are removed too.": "Component {name} verwijderen? {n} detectieverzoeken of toegevoegde use cases bij de dreigingen worden ook verwijderd.",
   "Remove component {name}?": "Component {name} verwijderen?",
   "Component {n}": "Component {n}",
@@ -867,7 +866,6 @@
   "Detection requests": "Detectieverzoeken",
   "Detection request": "Detectieverzoek",
   "Threat": "Dreiging",
-  "Choose a threat": "Kies een dreiging",
   "Remove {code}?": "{code} verwijderen?",
   "Reason (optional)": "Reden (optioneel)",
   "Add a use case by hand": "Use case handmatig toevoegen",
@@ -1679,7 +1677,6 @@
   "Use cases ({n})": "Use cases ({n})",
   "What could happen?": "Wat kan er gebeuren?",
   "What should the SOC detect?": "Wat moet het SOC detecteren?",
-  "What the SOC should detect, for gaps and on top of the use cases already in place. A threat can have several requests; add one with “+ Detection request” on its risk above or with the form below.": "Wat het SOC moet detecteren, voor gaten en bovenop de use cases die er al zijn. Een dreiging kan meerdere verzoeken hebben; voeg er een toe met „+ Detectieverzoek” bij het risico hierboven of met het formulier hieronder.",
   "Where the rated threats sit. Outlined squares reach the proposal threshold of {n}.": "Waar de beoordeelde dreigingen liggen. Omlijnde vakjes halen de voorsteldrempel van {n}.",
   "Which parts make up {system}?": "Uit welke delen bestaat {system}?",
   "Yes, it applies": "Ja, van toepassing",
@@ -2576,5 +2573,9 @@
   "Use cases on three levels: L1, L2 and L3": "Use cases op drie niveaus: L1, L2 en L3",
   "What is where": "Wat staat waar",
   "Your account and language": "Uw account en taal",
-  "This user name belonged to a deleted account and cannot be used again": "Deze gebruikersnaam was van een verwijderd account en kan niet opnieuw worden gebruikt"
+  "This user name belonged to a deleted account and cannot be used again": "Deze gebruikersnaam was van een verwijderd account en kan niet opnieuw worden gebruikt",
+  "{n} detection requests also cover other threats; they keep those and stay.": "{n} detectieverzoeken dekken ook andere dreigingen; die houden ze en ze blijven bestaan.",
+  "{n} detection requests or added use cases belong to this threat. They are removed when you save.": "Bij deze dreiging horen {n} detectieverzoeken of toegevoegde use cases. Ze worden bij het opslaan verwijderd.",
+  "Continue?": "Doorgaan?",
+  "What the SOC should detect, for gaps and on top of the use cases already in place. A threat can have several requests, and a request can cover several threats; add one with “Add detection request” on its risk above or below.": "Wat het SOC moet detecteren, voor gaten en bovenop de use cases die er al zijn. Een dreiging kan meerdere verzoeken hebben en een verzoek meerdere dreigingen dekken; voeg er een toe met „Detectieverzoek toevoegen” bij het risico hierboven of hieronder."
 }

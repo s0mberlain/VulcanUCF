@@ -91,6 +91,7 @@ TEXTS: dict[str, dict[str, str]] = {
     "file": {"en": "File", "de": "Datei", "nl": "Bestand"},
     "uploaded": {"en": "Added", "de": "Hinzugefügt", "nl": "Toegevoegd"},
     "threat": {"en": "Threat", "de": "Bedrohung", "nl": "Dreiging"},
+    "threats": {"en": "Threats", "de": "Bedrohungen", "nl": "Dreigingen"},
     "signoff": {"en": "Confirmation", "de": "Bestätigung", "nl": "Bevestiging"},
     "signoff_text": {
         "en": "I confirm that this record reflects the interview.",
@@ -304,8 +305,10 @@ def build(out, system, lang: str, app_name: str) -> bytes:
             pdf.multi_cell(0, 5, _t(r["title"]), new_x="LMARGIN", new_y="NEXT")
             pdf.set_font("Helvetica", "B", 8.5)
             pdf.set_text_color(*MUTED)
-            label = f"{tr('threat')}: {r['component_name']} - {tr(r['category'])}"
-            pdf.cell(0, 5, _t(label), new_x="LMARGIN", new_y="NEXT")
+            # every threat of the request (PROJ-10), on as many lines as needed
+            names = "; ".join(f"{x['component_name']} - {tr(x['category'])}" for x in r["threats"])
+            label = f"{tr('threats') if len(r['threats']) > 1 else tr('threat')}: {names}"
+            pdf.multi_cell(0, 5, _t(label), new_x="LMARGIN", new_y="NEXT")
             state = f"{tr('status')}: {tr(r.get('status', 'open'))}"
             if r.get("link"):
                 state += f" - {tr('implemented_by')}: {r['link']['code']}"

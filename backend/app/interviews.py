@@ -120,8 +120,10 @@ def request_key(ref: tuple[str, str], text: str, taken: set[str]) -> str:
 
 
 def upgrade_requests(raw: list[dict]) -> list[dict]:
-    """Requests of a draft (`threat: {...}`) or of a frozen result (`component`, `category`) with
-    title, description and a key, also when they were written before PROJ-1."""
+    """Requests of a draft or of a frozen result with title, description, a key and their
+    threats as a list (PROJ-10), also when they were written before: before PROJ-10 a request
+    had one threat (`threat: {...}` in a draft, `component`, `component_name` and `category` in a
+    result), before PROJ-1 a single text and no key."""
     out: list[dict] = []
     taken = {r["key"] for r in raw if r.get("key")}
     for r in raw:
@@ -130,12 +132,17 @@ def upgrade_requests(raw: list[dict]) -> list[dict]:
         if "title" not in r:
             r["title"], r["description"] = split_text(text or "")
         r.setdefault("description", "")
+        if "threats" not in r:
+            if "threat" in r:
+                r["threats"] = [r.pop("threat")]
+            else:
+                one = {k: r.pop(k) for k in ("component", "component_name", "category") if k in r}
+                r["threats"] = [one]
         if not r.get("key"):
-            ref = (
-                (r["threat"]["component"], r["threat"]["category"])
-                if "threat" in r
-                else (r.get("component", ""), r.get("category", ""))
-            )
+            # derived from the first threat, as when a request had only one, so the key of an
+            # old request stays the same
+            first = r["threats"][0] if r["threats"] else {}
+            ref = (first.get("component", ""), first.get("category", ""))
             r["key"] = request_key(ref, text or r["title"], taken)
             taken.add(r["key"])
         out.append(r)
@@ -715,20 +722,23 @@ def evaluate(
     not_matching.sort(key=order)
     below.sort(key=lambda b: (-b["score"], b["component_name"], category_order(b["category"])))
 
-    requests = []
-    for r in upgrade_requests(data.get("requests", [])):
-        ref = (r["threat"]["component"], r["threat"]["category"])
-        t = threats.get(ref)
-        requests.append(
-            {
-                "key": r["key"],
-                "title": r["title"],
-                "description": r["description"],
-                "component": ref[0],
-                "component_name": t["component_name"] if t else "",
-                "category": ref[1],
-            }
-        )
+    def named(ref: dict) -> dict:
+        t = threats.get((ref["component"], ref["category"]))
+        return {
+            "component": ref["component"],
+            "component_name": t["component_name"] if t else "",
+            "category": ref["category"],
+        }
+
+    requests = [
+        {
+            "key": r["key"],
+            "title": r["title"],
+            "description": r["description"],
+            "threats": [named(x) for x in r["threats"]],
+        }
+        for r in upgrade_requests(data.get("requests", []))
+    ]
 
     added = [
         {"l3_id": a["l3_id"], "threats": a.get("threats", [])}
@@ -868,10 +878,12 @@ def risk_overview(view: dict) -> list[dict]:
         for s in p.get("sources", []):
             by_threat.setdefault((s["component"], s["category"]), []).append(p)
     reqs: dict[tuple[str, str], list[dict]] = {}
+    # a request with several threats is listed under each of them (PROJ-10)
     for r in upgrade_requests(view.get("requests", [])):
-        reqs.setdefault((r["component"], r["category"]), []).append(
-            {"key": r["key"], "title": r["title"]}
-        )
+        for x in r["threats"]:
+            reqs.setdefault((x["component"], x["category"]), []).append(
+                {"key": r["key"], "title": r["title"]}
+            )
     rows = []
     for c in view.get("components", []):
         for t in c.get("threats", []):

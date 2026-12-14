@@ -1,6 +1,6 @@
 # Features
 
-Nächste freie ID: PROJ-10
+Nächste freie ID: PROJ-11
 
 | ID | Feature | Status | Ordner |
 |----|---------|--------|--------|
@@ -13,3 +13,4 @@ Nächste freie ID: PROJ-10
 | PROJ-7 | Verification-Oberfläche (Landing, Testtabelle, Ergebnismatrix, Testdetail) | In Progress | features/PROJ-7-Verification/ |
 | PROJ-8 | Test abschließen, wenn Red und Blue fertig sind | In Review | features/PROJ-8-test-abschliessen/ |
 | PROJ-9 | SDC, SOC-Wissensbasis (Umstellung auf Custom Detections, Automatisierung, KQL) | Entfernt (#127) | features/PROJ-9-soc-wiki-regelpruefung/ |
+| PROJ-10 | Detection Request für mehrere Bedrohungen (Issue #147) | In Review | features/PROJ-10-detection-request-mehrere-bedrohungen/ |

@@ -6,7 +6,7 @@ import { confirmDialog, ErrorNote, LoadFailed, useLoad } from "../components/ui"
 import { RiskCoverage, useCaseHref } from "../components/RiskCoverage";
 import { isTodo, RequestCard, statusLabel } from "../components/RequestStatus";
 import { fmtDate, fmtTime, num, pct } from "../lib/format";
-import { CLASSIFICATION_LABEL, INTERVIEW_STATUS_LABEL, registerCustomThreats, threatLabel } from "../lib/stride";
+import { CLASSIFICATION_LABEL, INTERVIEW_STATUS_LABEL, registerCustomThreats, requestThreatsLabel, threatLabel } from "../lib/stride";
 import { StatePill, SystemDialog, systemInput } from "./Systems";
 import { t } from "../i18n";
 import { PageHelp, WithHelp } from "../components/HelpTip";
@@ -273,7 +273,7 @@ export default function SystemDetail() {
                       key={g.key}
                       systemId={sid}
                       r={g}
-                      where={`${g.component} / ${threatLabel(g.category)}`}
+                      where={requestThreatsLabel(g.threats)}
                       canSetStatus={editor && !s.archived}
                       onChanged={() => void sys.reload()}
                     />

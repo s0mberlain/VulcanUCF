@@ -35,7 +35,8 @@ def test_request_on_custom_threat_saves(analyst):
     }
     iv = save(analyst, iv, requests=[req])
     (r,) = iv["view"]["requests"]
-    assert (r["component"], r["category"], r["description"]) == ("web", "custom:brute", DESCRIPTION)
+    (t,) = r["threats"]
+    assert (t["component"], t["category"], r["description"]) == ("web", "custom:brute", DESCRIPTION)
 
 
 def test_request_with_split_custom_ref_is_refused(analyst):

@@ -212,13 +212,15 @@ class RemovedIn(BaseModel):
 
 
 class RequestIn(BaseModel):
-    """A detection request of the interview. `text` is the form before PROJ-1 (a single text)."""
+    """A detection request of the interview and the threats it covers (PROJ-10). `threat` is the
+    form before PROJ-10 (one threat), `text` the form before PROJ-1 (a single text)."""
 
     key: Annotated[str, StringConstraints(max_length=40, pattern=r"^[A-Za-z0-9_-]*$")] = ""
     title: Annotated[str, StringConstraints(strip_whitespace=True, max_length=iv.TITLE_MAX)] = ""
     description: Text = ""
     text: Annotated[str, StringConstraints(strip_whitespace=True, max_length=TEXT_MAX)] = ""
-    threat: ThreatRef
+    threats: list[ThreatRef] = Field(default_factory=list, max_length=200)
+    threat: ThreatRef | None = Field(default=None, exclude=True)
 
     @model_validator(mode="after")
     def _title(self):
@@ -226,6 +228,22 @@ class RequestIn(BaseModel):
             self.title, self.description = iv.split_text(self.text)
         if not self.title:
             raise ValueError("A detection request needs a title")
+        return self
+
+    @model_validator(mode="after")
+    def _threats(self):
+        if not self.threats and self.threat is not None:
+            self.threats = [self.threat]
+        # a threat listed twice counts once (PROJ-10 AK-4)
+        seen: set[tuple[str, str]] = set()
+        unique = []
+        for t in self.threats:
+            if (t.component, t.category) not in seen:
+                seen.add((t.component, t.category))
+                unique.append(t)
+        self.threats = unique
+        if not self.threats:
+            raise ValueError(f"{self.title}: choose at least one threat of the interview")
         return self
 
 
@@ -450,8 +468,7 @@ def _gaps(system: System, links: list[SystemLink]) -> tuple[list, list, list]:
             "key": r["key"],
             "title": r["title"],
             "description": r["description"],
-            "component": r["component_name"],
-            "category": r["category"],
+            "threats": r["threats"],
         }
         for r in iv.upgrade_requests(result.get("requests", []))
     ]
@@ -525,12 +542,7 @@ def _risks(system: System, link_views: list[dict]) -> tuple[list[dict], int | No
         for v in link_views
     ]
     requests = [
-        {
-            "key": r["key"],
-            "title": r["title"],
-            "component": r["component"],
-            "category": r["category"],
-        }
+        {"key": r["key"], "title": r["title"], "threats": r["threats"]}
         for r in iv.upgrade_requests(result.get("requests", []))
     ]
     threshold = int(result.get("threshold") or iv.DEFAULT_THRESHOLD)
@@ -754,7 +766,7 @@ def _validate_draft(db: Session, body: InterviewSave) -> dict:
                 raise HTTPException(422, f"{code} is tied to a threat that does not apply")
     request_keys: set[str] = set()
     for r in body.requests:
-        if (r.threat.component, r.threat.category) not in applies:
+        if any((t.component, t.category) not in applies for t in r.threats):
             raise HTTPException(
                 422, f"{r.title}: the detection request is tied to a threat that does not apply"
             )
@@ -1236,8 +1248,9 @@ def set_request_status(
 @router.get("/detection-requests", summary="Detection requests of all systems (PROJ-2)")
 def list_detection_requests(_: Reader, db: DB) -> dict:
     """The requests of the latest completed interview of every system with one, with their
-    status and the risk score of their threat. Drafts and older interviews do not count, so
-    the numbers agree with the system page. The page filters and sorts."""
+    status and the risk score of their most serious threat (PROJ-10). Drafts and older
+    interviews do not count, so the numbers agree with the system page. The page filters and
+    sorts."""
     states = {}
     all_states = list(db.scalars(select(DetectionRequestState)))
     for st in all_states:
@@ -1255,6 +1268,11 @@ def list_detection_requests(_: Reader, db: DB) -> dict:
             for t in c.get("threats", [])
         }
         for r in iv.upgrade_requests(result.get("requests", [])):
+            scores = [
+                x
+                for t in r["threats"]
+                if (x := score.get((t["component"], t["category"]))) is not None
+            ]
             rows.append(
                 {
                     "key": r["key"],
@@ -1263,9 +1281,8 @@ def list_detection_requests(_: Reader, db: DB) -> dict:
                     "system_id": system.id,
                     "system_name": system.name,
                     "archived": system.archived,
-                    "component": r["component_name"],
-                    "category": r["category"],
-                    "risk_score": score.get((r["component"], r["category"])),
+                    "threats": r["threats"],
+                    "risk_score": max(scores, default=None),
                 }
                 | iv.state_view(db, states.get(system.id, {}).get(r["key"]), known)
             )

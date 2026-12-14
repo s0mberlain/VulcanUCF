@@ -41,7 +41,8 @@ import { RequestCard, statusLabel } from "../components/RequestStatus";
 import { RiskGrid } from "../components/RiskGrid";
 import { InterviewOverview, InterviewSummary, UseCaseDetails, type UseCaseRef } from "../components/InterviewOverview";
 import { fmtDate, fmtSize, fmtTime, today } from "../lib/format";
-import { INTERVIEW_STATUS_LABEL, registerCustomThreats, riskLevel, STRIDE, STRIDE_HINT, STRIDE_LABEL, threatLabel } from "../lib/stride";
+import { pruneRequests, removalImpact, uniqueThreats } from "../lib/requestThreats";
+import { INTERVIEW_STATUS_LABEL, registerCustomThreats, riskLevel, STRIDE, STRIDE_HINT, STRIDE_LABEL, requestThreatsLabel, threatLabel } from "../lib/stride";
 import { getLang, t } from "../i18n";
 import { HelpTip, PageHelp, WithHelp } from "../components/HelpTip";
 
@@ -109,7 +110,7 @@ function formOf(iv: IV): Form {
       key: r.key,
       title: r.title,
       description: r.description,
-      threat: { component: r.component, category: r.category },
+      threats: r.threats.map((x) => ({ component: x.component, category: x.category })),
     })),
   };
 }
@@ -135,7 +136,7 @@ const applies = (f: Form) =>
     ]),
   );
 
-/** Drop manual additions and detection requests whose threat no longer applies. */
+/** Take threats that no longer apply off manual additions and detection requests; drop those left without any. */
 function pruned(f: Form): Form {
   const ok = applies(f);
   const has = (r: ThreatRef) => ok.has(`${r.component}:${r.category}`);
@@ -148,19 +149,27 @@ function pruned(f: Form): Form {
       const threats = r.threats.filter(has);
       return threats.length ? [{ ...r, threats }] : [];
     }),
-    requests: f.requests.filter((r) => has(r.threat)),
+    requests: pruneRequests(f.requests, has),
   };
 }
 
 const sameRef = (a: ThreatRef, b: ThreatRef) => a.component === b.component && a.category === b.category;
 
-function dependents(f: Form, match: (r: ThreatRef) => boolean): number {
-  return f.requests.filter((r) => match(r.threat)).length + f.added.filter((a) => a.threats.length && a.threats.every(match)).length;
+/**
+ * What removing the matching threats takes with it: requests and added use cases left without a
+ * threat (`removed`), and requests that keep other threats and only lose these (`unlinked`, PROJ-10).
+ */
+function dependents(f: Form, match: (r: ThreatRef) => boolean): { removed: number; unlinked: number } {
+  const { deleted, unlinked } = removalImpact(f.requests, match, {});
+  return { removed: deleted.length + f.added.filter((a) => a.threats.length && a.threats.every(match)).length, unlinked: unlinked.length };
 }
 
-/** Titles of the requests on matching threats that are in progress or closed (PROJ-1). */
+/** The warning sentence for requests that keep their other threats (PROJ-10 AK-16). */
+const unlinkedNote = (n: number) => (n ? " " + t("{n} detection requests also cover other threats; they keep those and stay.", { n }) : "");
+
+/** Titles of the requests in progress or closed that would lose their last threat (PROJ-1, PROJ-10). */
 function lockedRequests(f: Form, match: (r: ThreatRef) => boolean, status: Record<string, RequestStatus>): string[] {
-  return f.requests.filter((r) => match(r.threat) && (status[r.key] ?? "open") !== "open").map((r) => r.title);
+  return removalImpact(f.requests, match, status).blocked.map((r) => r.title);
 }
 
 function score(x: FormThreat): number | null {
@@ -1115,11 +1124,14 @@ function StepComponents({
     const cur = threatOf(c, cat);
     if (patch.state && patch.state !== "applies" && cur.state === "applies") {
       if (await blockedByRequests((r) => r.component === c.key && r.category === cat)) return;
-      const n = dependents(form, (r) => r.component === c.key && r.category === cat);
+      const { removed: n, unlinked } = dependents(form, (r) => r.component === c.key && r.category === cat);
       if (
-        n &&
+        (n || unlinked) &&
         !(await confirmDialog(
-          t("{n} detection requests or added use cases belong to this threat. They are removed when you save. Continue?", { n }),
+          (n ? t("{n} detection requests or added use cases belong to this threat. They are removed when you save.", { n }) : "") +
+            unlinkedNote(unlinked) +
+            " " +
+            t("Continue?"),
         ))
       )
         return;
@@ -1131,11 +1143,11 @@ function StepComponents({
   async function removeCustom(c: FormComponent, x: CustomThreatForm) {
     const cat = `custom:${x.key}`;
     if (await blockedByRequests((r) => r.component === c.key && r.category === cat)) return;
-    const n = dependents(form, (r) => r.component === c.key && r.category === cat);
+    const { removed: n, unlinked } = dependents(form, (r) => r.component === c.key && r.category === cat);
     const ok = await confirmDialog(
-      n
+      (n
         ? t("Remove the threat {name}? {n} detection requests or added use cases tied to it are removed too.", { name: x.title || "–", n })
-        : t("Remove the threat {name}?", { name: x.title || "–" }),
+        : t("Remove the threat {name}?", { name: x.title || "–" })) + unlinkedNote(unlinked),
       { danger: true, confirmLabel: t("Remove") },
     );
     if (ok) setComp(c.key, { custom_threats: (c.custom_threats ?? []).filter((y) => y.key !== x.key) });
@@ -1143,11 +1155,11 @@ function StepComponents({
 
   async function removeComp(c: FormComponent) {
     if (await blockedByRequests((r) => r.component === c.key)) return;
-    const n = dependents(form, (r) => r.component === c.key);
+    const { removed: n, unlinked } = dependents(form, (r) => r.component === c.key);
     const ok = await confirmDialog(
-      n
+      (n
         ? t("Remove component {name}? {n} detection requests or added use cases tied to its threats are removed too.", { name: c.name || "–", n })
-        : t("Remove component {name}?", { name: c.name || "–" }),
+        : t("Remove component {name}?", { name: c.name || "–" })) + unlinkedNote(unlinked),
       { danger: true, confirmLabel: t("Remove") },
     );
     if (ok) update((f) => ({ ...f, components: f.components.filter((x) => x.key !== c.key) }));
@@ -1662,7 +1674,43 @@ function TechniquePicker({
 /** Hint below a request description: code blocks keep queries and log samples readable (#84). */
 const REQUEST_MD_HINT = () => t("Markdown: **bold**, lists, links, `code` and code blocks between ``` lines (e.g. ```kql)");
 
-/** Edit title, description and threat of a detection request in a draft (PROJ-1). */
+/**
+ * The threats of the interview as a checkbox list ("<component key>:<category>" values), shared by
+ * detection requests (PROJ-10) and use cases added by hand.
+ */
+function ThreatChecks({
+  options,
+  value,
+  onChange,
+  showError,
+}: {
+  options: { value: string; label: string }[];
+  value: string[];
+  onChange: (next: string[]) => void;
+  /** a save was tried: an empty choice shows as wrong */
+  showError: boolean;
+}) {
+  return (
+    <>
+      <fieldset className="fieldset">
+        <legend className="small strong">{t("Threats it covers (at least one)")}</legend>
+        {options.map((o) => (
+          <label key={o.value} className="check">
+            <input
+              type="checkbox"
+              checked={value.includes(o.value)}
+              onChange={() => onChange(value.includes(o.value) ? value.filter((y) => y !== o.value) : [...value, o.value])}
+            />
+            {o.label}
+          </label>
+        ))}
+      </fieldset>
+      {showError && !value.length && <span className="field-error">{t("Choose at least one threat of the interview.")}</span>}
+    </>
+  );
+}
+
+/** New detection request, or title, description and threats of one in a draft (PROJ-1, PROJ-10). */
 function RequestEditDialog({
   r,
   heading,
@@ -1671,39 +1719,32 @@ function RequestEditDialog({
   onClose,
   onSave,
 }: {
-  r: Pick<DetectionRequest, "title" | "description" | "component" | "category">;
+  r: { title: string; description: string; threats: ThreatRef[] };
   heading?: string;
   threatOptions: { value: string; label: string }[];
   toRef: (value: string) => ThreatRef;
   onClose: () => void;
-  onSave: (patch: { title: string; description: string; threat: ThreatRef }) => void;
+  onSave: (patch: { title: string; description: string; threats: ThreatRef[] }) => void;
 }) {
   const [title, setTitle] = useState(r.title);
   const [description, setDescription] = useState(r.description);
-  const [threat, setThreat] = useState(`${r.component}:${r.category}`);
+  const [threats, setThreats] = useState(r.threats.map((x) => `${x.component}:${x.category}`));
+  const [tried, setTried] = useState(false);
   return (
     <Modal title={heading ?? t("Edit detection request")} open onClose={onClose}>
       <form
         className="stack"
         onSubmit={(e) => {
           e.preventDefault();
-          if (title.trim()) onSave({ title: title.trim(), description: description.trim(), threat: toRef(threat) });
+          setTried(true);
+          if (title.trim() && threats.length) onSave({ title: title.trim(), description: description.trim(), threats: threats.map(toRef) });
         }}
       >
         <label className="field">
           {t("Title")}
           <input className="input" value={title} maxLength={200} placeholder={t("What should the SOC detect?")} onChange={(e) => setTitle(e.target.value)} />
         </label>
-        <label className="field">
-          {t("Threat")}
-          <select className="input" value={threat} onChange={(e) => setThreat(e.target.value)}>
-            {threatOptions.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <ThreatChecks options={threatOptions} value={threats} onChange={setThreats} showError={tried} />
         <MarkdownField
           label={t("Description (what should be detected and why)")}
           value={description}
@@ -1825,10 +1866,10 @@ function StepProposals({
   const [only, setOnly] = useState<"all" | "norule">("all");
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [bulk, setBulk] = useState<Proposal[] | null>(null);
-  const [request, setRequest] = useState<{ title: string; description: string; threat: string }>({ title: "", description: "", threat: "" });
   const [editingRequest, setEditingRequest] = useState<DetectionRequest | null>(null);
-  // a new request for one risk (every applying threat, with or without use cases)
-  const [newRequest, setNewRequest] = useState<RiskRow | null>(null);
+  // a new request: from a risk (its threat chosen), from a use case nothing detects (all its
+  // threats, PROJ-10 AK-6) or empty
+  const [newRequest, setNewRequest] = useState<{ title: string; threats: ThreatRef[] } | null>(null);
   const [details, setDetails] = useState<UseCaseRef | null>(null);
   const threatOptions = v.components.flatMap((c) =>
     c.threats
@@ -1909,20 +1950,11 @@ function StepProposals({
         removed: [...f.removed.filter((r) => !l2.has(r.l2_id)), ...[...l2].map((id) => ({ l2_id: id, reason }))],
       };
     });
-  /** Start a detection request from a use case that nothing detects: the threat and a title are filled in. */
+  /** Start a detection request from a use case that nothing detects: a title and all its threats are filled in (PROJ-10 AK-6). */
   function requestFrom(p: Proposal) {
-    const src = p.sources[0];
-    setRequest({
-      title: t("Detect: {name}", { name: p.name }),
-      description: "",
-      threat: src ? `${src.component}:${src.category}` : "",
-    });
-    requestAnimationFrame(() => {
-      const el = document.getElementById("req-title");
-      el?.scrollIntoView({ behavior: "smooth", block: "center" });
-      el?.focus({ preventScroll: true });
-    });
+    setNewRequest({ title: t("Detect: {name}", { name: p.name }), threats: uniqueThreats(p.sources) });
   }
+
   const switcher = (
     <div className="view-switch" role="group" aria-label={t("View")}>
       <button type="button" className={mode === "risk" ? "active" : ""} aria-pressed={mode === "risk"} onClick={() => setMode("risk")}>
@@ -1987,7 +2019,7 @@ function StepProposals({
           risks={v.risks ?? []}
           components={v.components}
           onAdd={readOnly ? undefined : (r) => setAdding([`${r.component}:${r.category}`])}
-          onRequest={readOnly ? undefined : (r) => setNewRequest(r)}
+          onRequest={readOnly ? undefined : (r) => setNewRequest({ title: "", threats: [{ component: r.component, category: r.category }] })}
           onUseCase={(u) => setDetails(u)}
           onRemove={
             readOnly
@@ -2228,7 +2260,7 @@ function StepProposals({
           {t("Detection requests")}
         </h2>
         <p className="muted small" style={{ margin: 0 }}>
-          {t("What the SOC should detect, for gaps and on top of the use cases already in place. A threat can have several requests; add one with “+ Detection request” on its risk above or with the form below.")}
+          {t("What the SOC should detect, for gaps and on top of the use cases already in place. A threat can have several requests, and a request can cover several threats; add one with “Add detection request” on its risk above or below.")}
         </p>
         {v.requests.length > 0 && (
           <div className="req-list">
@@ -2237,7 +2269,7 @@ function StepProposals({
                 key={r.key}
                 systemId={iv.system_id}
                 r={r}
-                where={`${r.component_name} / ${threatLabel(r.category)}`}
+                where={requestThreatsLabel(r.threats)}
                 canSetStatus={canSetStatus}
                 onChanged={onStatusChanged}
                 actions={
@@ -2272,61 +2304,17 @@ function StepProposals({
           </div>
         )}
         {!readOnly && (
-          <form
-            className="req-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!request.title.trim() || !request.threat) return;
-              void saveWith((f) => ({
-                ...f,
-                requests: [
-                  ...f.requests,
-                  { key: newKey(), title: request.title.trim(), description: request.description.trim(), threat: ref(request.threat) },
-                ],
-              })).then((ok) => ok && setRequest({ title: "", description: "", threat: "" }));
-            }}
-          >
-            <label className="field grow-2">
-              {t("Title")}
-              <input
-                id="req-title"
-                className="input"
-                value={request.title}
-                maxLength={200}
-                onChange={(e) => setRequest((r) => ({ ...r, title: e.target.value }))}
-              />
-            </label>
-            <label className="field">
-              {t("Threat")}
-              <select className="input" value={request.threat} onChange={(e) => setRequest((r) => ({ ...r, threat: e.target.value }))}>
-                <option value="">{t("Choose a threat")}</option>
-                {threatOptions.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="req-wide">
-              <MarkdownField
-                label={t("Description (what should be detected and why)")}
-                value={request.description}
-                onChange={(description) => setRequest((r) => ({ ...r, description }))}
-                rows={4}
-                maxLength={10000}
-                hint={REQUEST_MD_HINT()}
-              />
-            </div>
-            <button type="submit" className="btn btn-primary" disabled={busy || !request.title.trim() || !request.threat}>
-              {t("Add")}
+          <div>
+            <button type="button" className="btn btn-sm" disabled={busy || !threatOptions.length} onClick={() => setNewRequest({ title: "", threats: [] })}>
+              {t("Add detection request")}
             </button>
-          </form>
+          </div>
         )}
       </section>
 
       {newRequest && (
         <RequestEditDialog
-          r={{ title: "", description: "", component: newRequest.component, category: newRequest.category }}
+          r={{ title: newRequest.title, description: "", threats: newRequest.threats }}
           heading={t("New detection request")}
           threatOptions={threatOptions}
           toRef={ref}
@@ -2339,7 +2327,7 @@ function StepProposals({
       {details && <UseCaseDetails u={details} iv={iv} onClose={() => setDetails(null)} />}
       {editingRequest && (
         <RequestEditDialog
-          r={editingRequest}
+          r={{ ...editingRequest, threats: editingRequest.threats.map((x) => ({ component: x.component, category: x.category })) }}
           threatOptions={threatOptions}
           toRef={ref}
           onClose={() => setEditingRequest(null)}
@@ -2634,20 +2622,7 @@ function AddDialog({
         </div>
         {tried && !pick && <span className="field-error">{t("Choose a use case.")}</span>}
         {pickedItem && na.has(pickedItem.l1) && <p className="form-notice">{t("This use case belongs to an L1 marked as not applicable.")}</p>}
-        <fieldset className="fieldset">
-          <legend className="small strong">{t("Threats it covers (at least one)")}</legend>
-          {options.map((o) => (
-            <label key={o.value} className="check">
-              <input
-                type="checkbox"
-                checked={threats.includes(o.value)}
-                onChange={() => setThreats((x) => (x.includes(o.value) ? x.filter((y) => y !== o.value) : [...x, o.value]))}
-              />
-              {o.label}
-            </label>
-          ))}
-        </fieldset>
-        {tried && !threats.length && <span className="field-error">{t("Choose at least one threat of the interview.")}</span>}
+        <ThreatChecks options={options} value={threats} onChange={setThreats} showError={tried} />
         <div className="row-actions">
           <button type="button" className="btn" onClick={onClose}>
             {t("Cancel")}
@@ -2872,7 +2847,7 @@ function CompletedView({
                 key={r.key}
                 systemId={iv.system_id}
                 r={r}
-                where={`${r.component_name} / ${threatLabel(r.category)}`}
+                where={requestThreatsLabel(r.threats)}
                 canSetStatus={editor}
                 onChanged={onStatusChanged}
               />

@@ -1111,14 +1111,20 @@ export interface RequestState {
   status_at: string | null;
 }
 
+/** A threat a detection request covers, with the name of its component (PROJ-10). */
+export interface RequestThreat {
+  component: string;
+  component_name: string;
+  category: ThreatCategory;
+}
+
 /** A detection request as the API shows it (title and description are frozen with the interview). */
 export interface DetectionRequest extends RequestState {
   key: string;
   title: string;
   description: string;
-  component: string;
-  component_name: string;
-  category: ThreatCategory;
+  /** PROJ-10: one or more */
+  threats: RequestThreat[];
 }
 
 /** A request in the overview of all systems (PROJ-2). */
@@ -1129,10 +1135,9 @@ export interface OverviewRequest extends RequestState {
   system_id: number;
   system_name: string;
   archived: boolean;
-  /** component name */
-  component: string;
-  category: ThreatCategory;
-  /** risk score (1..25) of the threat; null when unrated */
+  /** PROJ-10: one or more */
+  threats: RequestThreat[];
+  /** risk score (1..25) of its most serious threat; null when all are unrated */
   risk_score: number | null;
 }
 
@@ -1213,7 +1218,7 @@ export interface SystemDetail extends SystemRow {
     rules: { rule_code: string; rule_name: string; missing: string[]; partial: boolean }[];
   }[];
   /** all detection requests of the latest completed interview, with their status */
-  gap_requests: (RequestState & { key: string; title: string; description: string; component: string; category: ThreatCategory })[];
+  gap_requests: (RequestState & { key: string; title: string; description: string; threats: RequestThreat[] })[];
   /** #59: risks above the threshold that no linked use case addresses */
   gap_risks?: { component: string; component_name: string; category: ThreatCategory; score: number | null; level: number | null }[];
   interviews: InterviewRow[];
@@ -1392,7 +1397,8 @@ export interface InterviewSave {
   added: AddedUseCase[];
   /** without threats the whole L2 is removed; with threats only from those risks (#57) */
   removed: { l2_id: number; reason: string; threats?: ThreatRef[] }[];
-  requests: { key: string; title: string; description: string; threat: ThreatRef }[];
+  /** PROJ-10: each covers one or more threats */
+  requests: { key: string; title: string; description: string; threats: ThreatRef[] }[];
 }
 
 export interface InterviewCompare {

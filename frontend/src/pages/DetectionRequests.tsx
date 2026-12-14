@@ -7,7 +7,7 @@ import { Markdown } from "../components/Markdown";
 import { NewL3Dialog, type L3Prefill } from "../components/NewRuleDialog";
 import { ErrorNote, ShowMore, useLoad, useShowMore } from "../components/ui";
 import { fmtTime } from "../lib/format";
-import { threatLabel } from "../lib/stride";
+import { requestThreatsLabel } from "../lib/stride";
 import EmptyState from "../components/EmptyState";
 import { t } from "../i18n";
 import { HelpTip, PageHelp } from "../components/HelpTip";
@@ -224,7 +224,7 @@ export default function DetectionRequests() {
                   <tr>
                     {head("title", t("Request"))}
                     {head("system", t("System"))}
-                    <th>{t("Threat")}</th>
+                    <th>{t("Threats")}</th>
                     {head("risk", t("Risk score"), true, "risk_score")}
                     {head("status", t("Status"))}
                     {head("changed", t("Last changed"))}
@@ -258,9 +258,7 @@ export default function DetectionRequests() {
                             </Link>
                             {r.archived && <span className="chip chip-neutral" style={{ marginLeft: 8 }}>{t("Archived")}</span>}
                           </td>
-                          <td data-label={t("Threat")}>
-                            {r.component} / {threatLabel(r.category)}
-                          </td>
+                          <td data-label={r.threats.length > 1 ? t("Threats") : t("Threat")}>{requestThreatsLabel(r.threats)}</td>
                           <td className="num" data-label={t("Risk score")}>
                             {r.risk_score ?? <span className="muted">–</span>}
                           </td>
