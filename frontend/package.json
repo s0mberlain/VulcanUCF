@@ -15,12 +15,12 @@
     "@fontsource/jetbrains-mono": "5.3.1",
     "dompurify": "3.5.1",
     "marked": "14.1.4",
-    "react": "18.3.1",
+    "react": "19.3.1",
     "react-dom": "18.3.1",
     "react-router-dom": "7.18.7"
   },
   "devDependencies": {
-    "@types/react": "18.3.12",
+    "@types/react": "19.3.3",
     "@types/react-dom": "18.3.1",
     "@vitejs/plugin-react": "4.3.4",
     "playwright": "1.66.0",
