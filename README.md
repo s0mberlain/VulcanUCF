@@ -561,6 +561,20 @@ campaigns, tests, tasks and log source details the shots show. It refuses to run
 does not allow demo data. `VULCAN_URL` (default `http://localhost:5173`) and `VULCAN_USER`
 (default `admin`) point it elsewhere.
 
+### Smoke test in the browser
+
+`frontend/scripts/smoke.mjs` opens every page (each route of `src/App.tsx`, the detail pages
+with the same demo scene) and fails when one does not render or shows an uncaught error, a console
+error, a Content Security Policy violation or a server error. CI runs it against the built image;
+locally, against the app on port 8080 (the image, or the backend serving `frontend/dist`):
+
+```bash
+cd frontend
+VULCAN_URL=http://localhost:8080 VULCAN_PASSWORD=… node scripts/smoke.mjs --prepare
+```
+
+A new route in `App.tsx` makes it fail until the route is added to its `PAGES` list.
+
 ## API
 
 The frontend uses a JSON API under `/api`, which can also be used directly:
