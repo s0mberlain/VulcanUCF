@@ -2,7 +2,7 @@
 
 # ---- Stage 1: build the frontend ----
 # Base images pinned by digest (security audit 2026-12-13, L-2); Dependabot proposes updates.
-FROM node:22-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498 AS frontend
+FROM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS frontend
 WORKDIR /build
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund --ignore-scripts
@@ -13,7 +13,7 @@ COPY docs/screenshots /docs/screenshots
 RUN npm run build
 
 # ---- Stage 2: runtime (API + static SPA in one process) ----
-FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS runtime
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS runtime
 
 # DATABASE_URL keeps the file name magma.db from before the rename to Vulcan UCF, so existing
 # /data volumes keep working.
