@@ -13,7 +13,7 @@ COPY docs/screenshots /docs/screenshots
 RUN npm run build
 
 # ---- Stage 2: runtime (API + static SPA in one process) ----
-FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS runtime
+FROM python:3.15-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d AS runtime
 
 # DATABASE_URL keeps the file name magma.db from before the rename to Vulcan UCF, so existing
 # /data volumes keep working.
