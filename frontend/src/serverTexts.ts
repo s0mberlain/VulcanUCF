@@ -57,6 +57,7 @@ const SERVER_MESSAGES = [
   st("Cross-site request refused"),
   st("Not found"),
   st("Username already exists"),
+  st("This user name belonged to a deleted account and cannot be used again"),
   st("You cannot delete yourself"),
   st("Cannot remove the last active admin"),
   st("Delete or move its L3 rules first"),

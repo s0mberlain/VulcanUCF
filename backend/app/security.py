@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.db import get_db
-from app.models import ApiToken, Role, User, UserSession
+from app.models import ApiToken, RetiredUsername, Role, User, UserSession
 
 # Cookie name from before the rename to Vulcan UCF, kept so nobody is signed out by the update
 SESSION_COOKIE = "magma_session"
@@ -69,6 +69,20 @@ def drop_user_sessions(db: Session, user: User, keep_token: str | None = None) -
     if keep_token:
         q = q.where(UserSession.token_hash != _token_hash(keep_token))
     db.execute(q)
+
+
+def username_taken(db: Session, username: str) -> bool:
+    """An account has the name, or a deleted account had it (security audit 2026-12-13, L-3):
+    records name their author by user name, so a new account must not inherit that name."""
+    return bool(
+        db.scalar(select(User.id).where(User.username == username))
+        or db.get(RetiredUsername, username)
+    )
+
+
+def retire_username(db: Session, username: str) -> None:
+    if db.get(RetiredUsername, username) is None:
+        db.add(RetiredUsername(username=username))
 
 
 TOKEN_PREFIX = "mgm_"

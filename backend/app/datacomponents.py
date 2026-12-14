@@ -764,10 +764,28 @@ def _as_list(v) -> list:
     return v if isinstance(v, list) else [v]
 
 
+# A real DeTT&CT file has a few hundred entries; the cap stops a crafted file from building
+# millions of them (security audit 2026-12-13, M-1).
+MAX_DETTECT_ENTRIES = 20_000
+
+
+class _NoAliasLoader(yaml.SafeLoader):
+    """The safe loader without anchors and aliases. DeTT&CT never writes them, and a few kB of
+    aliases that point at each other expand to millions of entries ("billion laughs")."""
+
+    def compose_node(self, parent, index):
+        if self.check_event(yaml.events.AliasEvent):
+            event = self.peek_event()
+            raise yaml.composer.ComposerError(
+                None, None, "YAML aliases (*name) are not allowed here", event.start_mark
+            )
+        return super().compose_node(parent, index)
+
+
 def parse_dettect(raw: bytes) -> dict:
     """Entries of a DeTT&CT data source administration file: one per product and component."""
     try:
-        doc = yaml.safe_load(raw)
+        doc = yaml.load(raw, Loader=_NoAliasLoader)  # noqa: S506 - a SafeLoader subclass
     except yaml.YAMLError as e:
         raise DettectError(f"Not a valid YAML file: {e}") from e
     if not isinstance(doc, dict) or not isinstance(doc.get("data_sources"), list):
@@ -805,6 +823,11 @@ def parse_dettect(raw: bytes) -> dict:
             applies = ", ".join(str(a) for a in _as_list(det.get("applicable_to")))
             comment = str(det.get("comment") or "").strip()
             for product in _as_list(det.get("products")) or ["(no product)"]:
+                if len(entries) + len(unknown) >= MAX_DETTECT_ENTRIES:
+                    raise DettectError(
+                        f"The file has more than {MAX_DETTECT_ENTRIES} entries; "
+                        "is this a DeTT&CT data source administration file?"
+                    )
                 if not dc:
                     unknown.append(name)
                     continue

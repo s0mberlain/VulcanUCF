@@ -14,7 +14,7 @@ from app.api.deps import DB
 from app.api.output import parse_period
 from app.models import ApiToken, AuthSource, Role, User
 from app.schemas import AttackId
-from app.security import Admin, Editor, Reader, _token_hash, new_api_token
+from app.security import Admin, Editor, Reader, _token_hash, new_api_token, username_taken
 
 router = APIRouter(prefix="/integrations", tags=["integrations"])
 
@@ -75,7 +75,7 @@ def list_tokens(_: Admin, db: DB) -> list[TokenOut]:
 def create_token(body: TokenIn, user: Admin, db: DB) -> TokenCreated:
     slug = re.sub(r"[^a-z0-9._-]+", "-", body.name.lower()).strip("-")[:40] or "token"
     username, n = f"svc-{slug}", 2
-    while db.scalar(select(User.id).where(User.username == username)):
+    while username_taken(db, username):
         username, n = f"svc-{slug}-{n}", n + 1
     svc = User(
         username=username,

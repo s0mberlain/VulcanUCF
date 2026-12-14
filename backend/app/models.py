@@ -115,6 +115,17 @@ class User(Base):
     )
 
 
+class RetiredUsername(Base):
+    """The name of a deleted account. Tests, files, rounds and tasks record who made them by user
+    name and the app decides who may change them by that name, so a deleted account's name is
+    never given to a new account (security audit 2026-12-13, L-3)."""
+
+    __tablename__ = "retired_usernames"
+
+    username: Mapped[str] = mapped_column(String(64), primary_key=True)
+    retired_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class UserSession(Base):
     __tablename__ = "user_sessions"
 

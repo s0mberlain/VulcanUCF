@@ -32,7 +32,7 @@ from app import audit, sso
 from app.api.deps import DB, SettingsDep
 from app.config import Settings
 from app.models import AppSetting, AuthSource, Role, User
-from app.security import SESSION_COOKIE, Admin, create_session
+from app.security import SESSION_COOKIE, Admin, create_session, username_taken
 from app.sso import OidcConfig
 
 log = logging.getLogger("vulcan.oidc")
@@ -410,6 +410,8 @@ def _find_user(db: Session, cfg: OidcConfig, claims: dict) -> tuple[User | None,
             if clash.auth_source == AuthSource.local:
                 raise SsoError("local_account", f"user name {username!r} is a local account")
             raise SsoError("name_taken", f"user name {username!r} is used by another SSO account")
+        if username_taken(db, username):
+            raise SsoError("name_taken", f"user name {username!r} belonged to a deleted account")
     elif not user.active:
         raise SsoError("disabled", f"account {user.username!r} is disabled")
     return user, username, subject

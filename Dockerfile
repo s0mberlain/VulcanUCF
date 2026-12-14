@@ -1,10 +1,11 @@
 # syntax=docker/dockerfile:1
 
 # ---- Stage 1: build the frontend ----
-FROM node:22-alpine AS frontend
+# Base images pinned by digest (security audit 2026-12-13, L-2); Dependabot proposes updates.
+FROM node:22-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498 AS frontend
 WORKDIR /build
 COPY frontend/package.json frontend/package-lock.json ./
-RUN npm ci --no-audit --no-fund
+RUN npm ci --no-audit --no-fund --ignore-scripts
 COPY frontend/ ./
 # the user guide and its screenshots are bundled into the Help page
 COPY docs/user-guide.md /docs/user-guide.md
@@ -12,7 +13,7 @@ COPY docs/screenshots /docs/screenshots
 RUN npm run build
 
 # ---- Stage 2: runtime (API + static SPA in one process) ----
-FROM python:3.12-slim AS runtime
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS runtime
 
 # DATABASE_URL keeps the file name magma.db from before the rename to Vulcan UCF, so existing
 # /data volumes keep working.
@@ -33,9 +34,13 @@ RUN groupadd --system vulcan && useradd --system --gid vulcan --home /app vulcan
     && mkdir -p /data && chown vulcan:vulcan /data
 
 WORKDIR /app
+# Dependencies from the lock file, every file checked against its hash (security audit
+# 2026-12-13, L-1); then the app itself without resolving anything again.
+COPY backend/requirements.lock ./
+RUN pip install --require-hashes -r requirements.lock
 COPY backend/pyproject.toml ./
 COPY backend/app ./app
-RUN pip install .
+RUN pip install --no-deps .
 
 COPY --from=frontend /build/dist ./static
 

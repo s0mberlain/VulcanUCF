@@ -26,7 +26,7 @@ services:
   # dave has no group and is refused. Settings for the app: see .env.example.
   keycloak:
     profiles: ["keycloak"]
-    image: quay.io/keycloak/keycloak:26.0.7
+    image: quay.io/keycloak/keycloak:26.8.2
     command: ["start-dev", "--import-realm"]
     environment:
       # development credentials: never expose this profile beyond your own machine
@@ -35,8 +35,9 @@ services:
       # The browser uses localhost:8081, the app container talks to keycloak:8080.
       KC_HOSTNAME: http://localhost:8081
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+    # loopback only: the admin console has the development password above
     ports:
-      - "8081:8080"
+      - "127.0.0.1:8081:8080"
     volumes:
       - ./deploy/keycloak:/opt/keycloak/data/import:ro
 
@@ -45,14 +46,15 @@ services:
   # Settings for the app: see .env.example (GIT_*).
   gitea:
     profiles: ["gitea"]
-    image: docker.io/gitea/gitea:1.22.6
+    image: docker.io/gitea/gitea:1.27.3
     environment:
       GITEA__security__INSTALL_LOCK: "true"
       GITEA__server__ROOT_URL: http://localhost:3000/
       GITEA__database__DB_TYPE: sqlite3
       GITEA__service__DISABLE_REGISTRATION: "true"
+    # loopback only: the user vulcan / vulcan-password is a Gitea admin
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     volumes:
       - gitea-data:/data
     healthcheck:
@@ -61,7 +63,7 @@ services:
       retries: 20
   gitea-init:
     profiles: ["gitea"]
-    image: docker.io/gitea/gitea:1.22.6
+    image: docker.io/gitea/gitea:1.27.3
     depends_on:
       gitea:
         condition: service_healthy
