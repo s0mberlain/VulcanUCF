@@ -104,7 +104,9 @@ def save(client, iv: dict, expect: int = 200, **changes) -> dict:
                 "key": r["key"],
                 "title": r["title"],
                 "description": r["description"],
-                "threat": {"component": r["component"], "category": r["category"]},
+                "threats": [
+                    {"component": x["component"], "category": x["category"]} for x in r["threats"]
+                ],
             }
             for r in stored["requests"]
         ],
@@ -399,9 +401,9 @@ def test_remove_add_and_detection_requests(analyst):
         "key": "r1",
         "title": "Erkennung von Massen-Überweisungen",
         "description": "",
-        "component": "web",
-        "component_name": "Web front end",
-        "category": "spoofing",
+        "threats": [
+            {"component": "web", "component_name": "Web front end", "category": "spoofing"}
+        ],
         "status": "open",
         "status_note": "",
         "link": None,
@@ -681,7 +683,8 @@ def test_coverage_and_gaps(analyst):
     assert [r["rule_code"] for r in g["rules"]] == ["AO-ACC-01"]
     assert g["rules"][0]["missing"] == ["Database log"] and g["rules"][0]["partial"] is False
     assert [
-        (g["title"], g["component"], g["category"], g["status"]) for g in d["gap_requests"]
+        (g["title"], g["threats"][0]["component_name"], g["threats"][0]["category"], g["status"])
+        for g in d["gap_requests"]
     ] == [("Bulk transfers", "Web front end", "spoofing", "open")]
     assert d["gaps"] == 3
 

@@ -190,7 +190,7 @@ def test_custom_threat_below_threshold_and_manual_add(analyst):
     (b,) = v["below_threshold"]
     assert b["category"] == "custom:low" and "AO-ACC" in [x["code"] for x in b["l2s"]]
     assert [p["code"] for p in v["proposals"]] == ["AO-DBC"]
-    assert v["requests"][0]["category"] == "custom:low"
+    assert v["requests"][0]["threats"][0]["category"] == "custom:low"
 
 
 def test_custom_threat_validation(analyst):

@@ -135,11 +135,17 @@ export async function prepare(page, user) {
       requests: [
         {
           key: "r1", title: "Detect checkout flooding from single ASNs",
-          description: "Requests per minute per ASN above baseline.", threat: { component: "web", category: "denial_of_service" },
+          description: "Requests per minute per ASN above baseline.", threats: [{ component: "web", category: "denial_of_service" }],
         },
         {
           key: "r2", title: "Detect card table exports by DBAs",
-          description: "Bulk SELECT on the card table outside change windows.", threat: { component: "db", category: "information_disclosure" },
+          description: "Bulk SELECT on the card table outside change windows.", threats: [{ component: "db", category: "information_disclosure" }],
+        },
+        {
+          // one detection for two attack paths (PROJ-10)
+          key: "r3", title: "Detect credential stuffing on checkout and API",
+          description: "Failed sign-ins and API key errors from the same sources within minutes.",
+          threats: [{ component: "web", category: "spoofing" }, { component: "api", category: "spoofing" }],
         },
       ],
     });

@@ -282,7 +282,9 @@ def test_proj2_ak4_ak5_ak6_current_state_only(analyst):
     assert {r["key"] for r in rows} == {"r1", "r2"}
     row = next(r for r in rows if r["key"] == "r1")
     assert row["system_name"] == s["name"] and row["system_id"] == s["id"]
-    assert row["component"] == "Web front end" and row["category"] == "spoofing"
+    assert [(t["component_name"], t["category"]) for t in row["threats"]] == [
+        ("Web front end", "spoofing")
+    ]
     assert row["risk_score"] == 12 and row["status"] == "open" and row["archived"] is False
     # a draft with new requests does not show
     second = start(analyst, s["id"])
