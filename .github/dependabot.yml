@@ -1,19 +1,31 @@
 # Update proposals for every pinned dependency (security audit 2026-12-13, L-1/L-2).
 # Backend: after a pyproject.toml change, regenerate the lock files with the command in their
-# second line; CI fails while they are out of date.
+# second line; CI fails while they are out of date. A new Python version in the Dockerfile also
+# goes into ci.yml (python-version) and into --python-version in that command.
+# Minor and patch updates come as one pull request per ecosystem; each major update comes alone,
+# so it can be checked (and refused) on its own.
 version: 2
 updates:
   - package-ecosystem: pip
     directory: /backend
     schedule: {interval: weekly}
     open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
   - package-ecosystem: npm
     directory: /frontend
     schedule: {interval: weekly}
     open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly}
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
   - package-ecosystem: docker
     directory: /
     schedule: {interval: weekly}
