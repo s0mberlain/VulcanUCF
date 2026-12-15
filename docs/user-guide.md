@@ -630,8 +630,8 @@ Click a rule to open its page.
 
 ![Rule page](screenshots/rule-detail.png)
 
-The header shows the rule's status and code, **Record check** and **More** (*Copy SIEM name*, and
-*Delete rule* for admins). Until a rule is mapped to ATT&CK, has log sources and metrics and was
+The header shows the rule's status and code, **Record check** and, for admins, **More** with
+*Delete rule*. Until a rule is mapped to ATT&CK, has log sources and metrics and was
 checked once, a **Next steps** box lists what is missing.
 
 The left column shows the **metrics** (with weight, potential and the target implementation), the
@@ -641,7 +641,7 @@ details:
 | Field | Use |
 |---|---|
 | **Rule name**, **Description**, **Comments** | Free text; description and comments support Markdown |
-| **SIEM name** | The name the rule should have in the SIEM, built from the format an admin set (for example `MYCORP:AO-ACC-01:Detect Unauthorized Usage of Valid Accounts`). **More → Copy SIEM name** copies it |
+| **SIEM name** | The name the rule should have in the SIEM, built from the format an admin set (for example `MYCORP:AO-ACC-01:Detect Unauthorized Usage of Valid Accounts`). The copy icon right after it copies it, for every role |
 | **ATT&CK techniques** | The techniques the rule detects. Used for ATT&CK coverage and test proposals |
 | **SIEM rule IDs** | The ID or saved search name in the SIEM, separated by `;`. Links the rule to the SIEM inventory, alert counts and incident imports |
 | **Log sources**, **Detection technologies**, **Scopes** | Picked from the lists under *Build → Log sources* and *Settings → Reference lists* |

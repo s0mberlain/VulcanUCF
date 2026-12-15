@@ -291,7 +291,7 @@ function ThreatList({ risks, onOpen }: { risks: RiskRow[]; onOpen: (u: UseCaseRe
       <table className="table table-plain">
         <thead>
           <tr>
-            <th className="num">{t("Risk")}</th>
+            <th className="tl-risk">{t("Risk")}</th>
             <th>{t("Threat")}</th>
             <th>{t("Coverage")}</th>
             <th>{t("Use cases")}</th>
@@ -300,7 +300,7 @@ function ThreatList({ risks, onOpen }: { risks: RiskRow[]; onOpen: (u: UseCaseRe
         <tbody>
           {risks.map((r) => (
             <tr key={`${r.component}:${r.category}`}>
-              <td className="num">
+              <td className="tl-risk">
                 <span className={`risk risk-${r.level ?? 0}`}>{r.score ?? "–"}</span>
               </td>
               <td>

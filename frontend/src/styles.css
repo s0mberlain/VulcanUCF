@@ -516,6 +516,8 @@ section.split-side { display: flex; flex-direction: column; gap: 12px; }
 .btn { white-space: nowrap; }
 .table td.num, .table th.num { white-space: nowrap; }
 .table td:first-child { min-width: 220px; }
+/* the Threat list's Risk column is only as wide as its badge, left-aligned; it is a first column, so it must undo the 220px minimum above (issue #157) */
+.table th.tl-risk, .table td.tl-risk { width: 1%; min-width: 0; white-space: nowrap; text-align: left; }
 .page-header > .stack-sm { flex: 1 1 480px; }
 .title-input { width: 100%; }
 .mini-stats dd { font-size: 18px; }
@@ -887,6 +889,10 @@ th.num .sort-btn { text-align: right; }
 .rule-name-preview { display: flex; align-items: center; background: var(--c-subtle); border-color: transparent; overflow-x: auto; white-space: pre; }
 .siem-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .siem-name code { background: var(--c-subtle); border-radius: var(--radius-sm); padding: 4px 8px; user-select: all; overflow-wrap: anywhere; }
+/* copy icon right after the SIEM name (issue #158) */
+.copy-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin-left: -4px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--c-muted); cursor: pointer; }
+.copy-btn:hover { background: var(--c-subtle); color: var(--c-ink); }
+.copy-btn:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 1px; }
 
 /* Systems and business owner interviews (issue #17) */
 .pill-none { background: var(--c-subtle); color: var(--c-ink-2); }
