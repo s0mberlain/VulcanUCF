@@ -68,6 +68,7 @@ export const HELP_ITEM: NavItem = {
 export interface SettingsSection {
   key: string;
   label: string;
+  icon: NavIconKey;
   /** Only these roles see (and may open) the section; default: admin, analyst, auditor. */
   roles?: Role[];
 }
@@ -77,33 +78,33 @@ export const SETTINGS_GROUPS: { label: string; sections: SettingsSection[] }[] =
   {
     label: t("General"),
     sections: [
-      { key: "general", label: t("SIEM name of rules"), roles: ["admin"] },
-      { key: "attack", label: t("MITRE ATT&CK data"), roles: ["admin"] },
-      { key: "verification", label: t("Verification intervals"), roles: ["admin"] },
-      { key: "evidence", label: t("Evidence storage"), roles: ["admin"] },
+      { key: "general", icon: "rules", label: t("SIEM name of rules"), roles: ["admin"] },
+      { key: "attack", icon: "attack", label: t("MITRE ATT&CK data"), roles: ["admin"] },
+      { key: "verification", icon: "interval", label: t("Verification intervals"), roles: ["admin"] },
+      { key: "evidence", icon: "evidence", label: t("Evidence storage"), roles: ["admin"] },
     ],
   },
   {
     label: t("Framework"),
     sections: [
-      { key: "drivers", label: t("Business drivers") },
-      { key: "stride", label: t("STRIDE mapping") },
-      { key: "references", label: t("Reference lists") },
+      { key: "drivers", icon: "drivers", label: t("Business drivers") },
+      { key: "stride", icon: "stride", label: t("STRIDE mapping") },
+      { key: "references", icon: "references", label: t("Reference lists") },
     ],
   },
   {
     label: t("Data exchange"),
     sections: [
-      { key: "data", label: t("Import / Export") },
-      { key: "integrations", label: t("Integrations") },
+      { key: "data", icon: "transfer", label: t("Import / Export") },
+      { key: "integrations", icon: "integrations", label: t("Integrations") },
     ],
   },
   {
     label: t("Access"),
     sections: [
-      { key: "users", label: t("Users"), roles: ["admin"] },
-      { key: "sso", label: t("Single sign-on"), roles: ["admin"] },
-      { key: "audit", label: t("Audit log"), roles: ["admin", "auditor"] },
+      { key: "users", icon: "users", label: t("Users"), roles: ["admin"] },
+      { key: "sso", icon: "sso", label: t("Single sign-on"), roles: ["admin"] },
+      { key: "audit", icon: "audit", label: t("Audit log"), roles: ["admin", "auditor"] },
     ],
   },
 ];

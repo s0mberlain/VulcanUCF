@@ -1939,21 +1939,27 @@ a.tech-link:hover, a.tech-link:focus-visible { text-decoration: underline; }
 
 /* ---- Settings hub: side navigation of sections + the section's page ---- */
 .hub-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; }
-.hub-nav { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 2px; padding: 0 16px 0 0; border-right: 1px solid var(--c-border); }
-.hub-nav-title { font-family: var(--font-head); font-weight: 600; font-size: 15px; padding: 4px 10px 6px; }
-.hub-nav-group { display: flex; flex-direction: column; gap: 2px; }
-.hub-nav-head { font-size: 12px; font-weight: 600; color: var(--c-muted); padding: 10px 10px 4px; }
-.hub-nav-link { display: flex; align-items: center; min-height: 34px; padding: 0 10px; border-radius: var(--radius); font-size: 14px; color: var(--c-ink-2); text-decoration: none; }
+.hub-nav { position: sticky; top: 20px; display: flex; flex-direction: column; padding: 0 16px 0 0; border-right: 1px solid var(--c-border); }
+.hub-nav-title { font-family: var(--font-head); font-weight: 600; font-size: 16px; padding: 4px 10px 12px; }
+/* each category is set off by a seam and a capitalised heading, so it reads as a heading and not as one more entry */
+.hub-nav-group { display: flex; flex-direction: column; gap: 2px; padding: 14px 0 12px; border-top: 1px solid var(--c-border); }
+.hub-nav-group:last-child { padding-bottom: 0; }
+.hub-nav-head { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--c-faint); padding: 0 10px 6px; }
+.hub-nav-link { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 10px; border-radius: var(--radius); font-size: 14px; color: var(--c-ink-2); text-decoration: none; }
+.hub-nav-link .nav-ico { width: 16px; height: 16px; color: var(--c-muted); }
 .hub-nav-link:hover { background: var(--c-subtle); color: var(--c-ink); }
+.hub-nav-link:hover .nav-ico { opacity: 1; color: var(--c-ink-2); }
 .hub-nav-link.active { background: var(--c-nav-active); color: var(--c-ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--c-border); } /* the rail already marks Settings in ember; the sub-page is marked in ink */
+.hub-nav-link.active .nav-ico { opacity: 1; color: var(--c-ink); }
 .hub-nav-link:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 1px; }
 .hub-main { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 @media (max-width: 900px) {
   .hub-layout { grid-template-columns: minmax(0, 1fr); }
   .hub-nav { position: static; flex-direction: row; flex-wrap: wrap; gap: 4px; }
   .hub-nav-title { display: none; }
-  .hub-nav-group { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px; }
-  .hub-nav-head { padding: 4px 6px; }
+  .hub-nav { border-right: 0; border-bottom: 1px solid var(--c-border); padding: 0 0 12px; gap: 8px 20px; }
+  .hub-nav-group { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px; padding: 0; border-top: 0; }
+  .hub-nav-head { padding: 4px 6px 4px 0; }
 }
 @media (pointer: coarse) { .hub-nav-link { min-height: 44px; } }
 /* tabs that are links to sibling pages (Campaigns · Quick tests · Test library) */
