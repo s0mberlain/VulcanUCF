@@ -516,6 +516,8 @@ section.split-side { display: flex; flex-direction: column; gap: 12px; }
 .btn { white-space: nowrap; }
 .table td.num, .table th.num { white-space: nowrap; }
 .table td:first-child { min-width: 220px; }
+/* the Threat list's Risk column is only as wide as its badge, left-aligned; it is a first column, so it must undo the 220px minimum above (issue #157) */
+.table th.tl-risk, .table td.tl-risk { width: 1%; min-width: 0; white-space: nowrap; text-align: left; }
 .page-header > .stack-sm { flex: 1 1 480px; }
 .title-input { width: 100%; }
 .mini-stats dd { font-size: 18px; }
