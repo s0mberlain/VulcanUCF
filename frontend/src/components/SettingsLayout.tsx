@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../auth";
 import { t } from "../i18n";
+import NavIcon from "./NavIcon";
 import { SETTINGS_GROUPS, SETTINGS_SECTIONS, sectionRoles } from "../nav";
 
 /**
@@ -20,10 +21,11 @@ export default function SettingsLayout() {
         <span className="hub-nav-title">{t("Settings")}</span>
         {groups.map((g) => (
           <div key={g.label} className="hub-nav-group" role="group" aria-label={g.label}>
-            <span className="hub-nav-head">{g.label}</span>
+            <span className="hub-nav-head" aria-hidden="true">{g.label}</span>
             {g.sections.map((s) => (
               <NavLink key={s.key} to={`/settings/${s.key}`} className="hub-nav-link">
-                {s.label}
+                <NavIcon name={s.icon} />
+                <span className="nav-label">{s.label}</span>
               </NavLink>
             ))}
           </div>
