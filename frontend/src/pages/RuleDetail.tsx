@@ -459,6 +459,24 @@ export default function RuleDetail() {
                 <code className="mono" data-testid="siem-name">
                   {siemName}
                 </code>
+                {/* copying is one click next to the name, for every role (issue #158) */}
+                <button
+                  type="button"
+                  className="copy-btn"
+                  title={t("Copy SIEM name")}
+                  aria-label={t("Copy SIEM name")}
+                  onClick={() =>
+                    void navigator.clipboard?.writeText(siemName).then(() => {
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 1500);
+                    })
+                  }
+                >
+                  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5">
+                    <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
+                    <path d="M10.5 3.5v-.5a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5" />
+                  </svg>
+                </button>
                 {copied && (
                   <span className="saved-tick" role="status">
                     {t("Copied")}
@@ -492,14 +510,6 @@ export default function RuleDetail() {
               </button>
               <MoreMenu
                 items={[
-                  siemName !== null && {
-                    label: t("Copy SIEM name"),
-                    onClick: () =>
-                      void navigator.clipboard?.writeText(siemName).then(() => {
-                        setCopied(true);
-                        setTimeout(() => setCopied(false), 1500);
-                      }),
-                  },
                   can("admin") && { label: t("Delete rule"), onClick: () => void remove(), danger: true },
                 ]}
               />
