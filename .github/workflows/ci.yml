@@ -129,8 +129,10 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --ignore-scripts
+      # oxlint (.oxlintrc.json): React hook rules, components defined during render, likely bugs
+      - run: npm run lint
       - run: npm run i18n:check
-      # unit tests of plain modules (src/**/*.test.ts), with Node's own test runner
+      # unit tests of plain modules (src/**/*.test.ts): type check, then Node's own test runner
       - run: npm test
       - run: npm run build
 
@@ -195,6 +197,10 @@ jobs:
           npm ci --ignore-scripts
           npx playwright install --with-deps --only-shell chromium
           VULCAN_URL=http://localhost:8080 VULCAN_PASSWORD="$SMOKE_PASSWORD" node scripts/smoke.mjs --prepare
+      # a few things users do: type, save, check it arrived (frontend/scripts/flows.mjs)
+      - name: Interaction flows in the browser
+        working-directory: frontend
+        run: VULCAN_URL=http://localhost:8080 VULCAN_PASSWORD="$SMOKE_PASSWORD" node scripts/flows.mjs
       - name: Server log
         if: failure()
         run: docker logs vulcanucf 2>&1 | tail -200

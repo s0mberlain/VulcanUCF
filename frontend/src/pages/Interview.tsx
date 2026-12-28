@@ -36,7 +36,7 @@ import {
   DateInput,
 } from "../components/ui";
 import { Markdown, MarkdownField } from "../components/Markdown";
-import { RiskCoverage, useCaseHref, type RiskUseCase } from "../components/RiskCoverage";
+import { RiskCoverage, usecaseHref, type RiskUseCase } from "../components/RiskCoverage";
 import { RequestCard, statusLabel } from "../components/RequestStatus";
 import { RiskGrid } from "../components/RiskGrid";
 import { InterviewOverview, InterviewSummary, UseCaseDetails, type UseCaseRef } from "../components/InterviewOverview";
@@ -1776,7 +1776,7 @@ function ProposalCard({ p, children }: { p: Proposal; children?: ReactNode }) {
     <div className="iv-proposal">
       <div className="iv-proposal-head">
         <span className={`lvl lvl-${level}`}>{level}</span>
-        <Link className="code-link" to={useCaseHref({ level, code: p.code })}>
+        <Link className="code-link" to={usecaseHref({ level, code: p.code })}>
           <span className="code-tag">{p.code}</span>
           <span>{p.name}</span>
         </Link>
