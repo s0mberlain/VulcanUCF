@@ -11,7 +11,11 @@ import os
 import sys
 
 ignored = set(os.environ.get("AUDIT_IGNORE", "").split())
-report = json.load(open(sys.argv[1]) if len(sys.argv) > 1 else sys.stdin)
+if len(sys.argv) > 1:
+    with open(sys.argv[1]) as f:
+        report = json.load(f)
+else:
+    report = json.load(sys.stdin)
 
 fixed = []
 for dep in report["dependencies"]:
