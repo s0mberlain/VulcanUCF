@@ -391,18 +391,35 @@ def by_name() -> dict[str, str]:
     return {v["name"].lower(): k for k, v in components().items()}
 
 
+# (ATT&CK data the table was built from, {preset key: {DC id: level}}). The suggestions ask for
+# the levels of a preset tens of thousands of times per request, and building them means a
+# lookup over all data components. attack.use() swaps the data as a whole object, so the table
+# is rebuilt when the data in use is no longer the same object.
+_preset_table: tuple[dict, dict[str, dict[str, str]]] | None = None
+
+
+def _preset_levels_table() -> dict[str, dict[str, str]]:
+    global _preset_table
+    d = attack.data()
+    cached = _preset_table
+    if cached is not None and cached[0] is d:
+        return cached[1]
+    ids = {v["name"].lower(): k for k, v in d.get("data_components", {}).items()}
+    table: dict[str, dict[str, str]] = {}
+    for key, p in PRESETS.items():
+        out: dict[str, str] = {}
+        for lvl in ("partial", "full"):
+            for n in p[lvl]:
+                if dc := ids.get(n.lower()):
+                    out[dc] = lvl
+        table[key] = out
+    _preset_table = (d, table)
+    return table
+
+
 def preset_levels(key: str) -> dict[str, str]:
     """{DC id: level} of a preset; names ATT&CK no longer knows are left out."""
-    p = PRESETS.get(key)
-    if not p:
-        return {}
-    ids = by_name()
-    out = {}
-    for lvl in ("partial", "full"):
-        for n in p[lvl]:
-            if dc := ids.get(n.lower()):
-                out[dc] = lvl
-    return out
+    return dict(_preset_levels_table().get(key, {}))
 
 
 def mappings(db: Session) -> dict[int, dict[str, LogSourceDataComponent]]:
