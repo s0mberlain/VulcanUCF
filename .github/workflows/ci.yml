@@ -34,7 +34,7 @@ jobs:
           git diff --exit-code -- requirements.lock requirements-dev.lock
       - run: ruff check .
       - run: ruff format --check .
-      - run: pytest -q
+      - run: pytest -q -n auto --durations=15
       # known vulnerabilities in what the image installs (#43)
       # GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940): Pillow ImageMath divide overflow, no fixed release
       # yet (Pillow 13.0.0 is the latest, 2026-12-28). The app never uses ImageMath. Remove the
@@ -67,7 +67,7 @@ jobs:
         with:
           python-version: "3.15"
       - run: pip install --require-hashes -r requirements-dev.lock && pip install --no-deps -e .
-      - run: pytest -q
+      - run: pytest -q -n auto --durations=15
 
   frontend:
     runs-on: ubuntu-latest
