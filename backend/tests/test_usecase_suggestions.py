@@ -79,6 +79,26 @@ def test_presets_use_known_component_names():
         assert set(p["platforms"]) <= set(dcm.platform_list()), key
 
 
+def test_preset_levels_cached_and_follow_data_in_use():
+    """The levels of a preset are built once per ATT&CK data in use, and again after a switch."""
+    key = next(iter(dcm.PRESETS))
+    first = dcm.preset_levels(key)
+    assert first
+    assert dcm.preset_levels(key) == first
+    first.clear()  # callers get their own copy
+    assert dcm.preset_levels(key)
+    assert dcm.preset_levels("no-such-preset") == {}
+
+    # Other data: rename every data component, so no preset name matches any more.
+    other = json.loads(json.dumps(attack.bundled()))
+    for v in other["data_components"].values():
+        v["name"] = "renamed " + v["name"]
+    attack.use(other)
+    assert dcm.preset_levels(key) == {}
+    attack.use(None)
+    assert dcm.preset_levels(key)
+
+
 def test_build_reads_detection_strategies_and_old_detects():
     """v18+: strategy -> analytics (per platform) -> log source references; older: detects."""
     ident = {

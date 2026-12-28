@@ -36,7 +36,12 @@ jobs:
       - run: ruff format --check .
       - run: pytest -q
       # known vulnerabilities in what the image installs (#43)
-      - run: pip install pip-audit && pip-audit -r requirements.lock --require-hashes --disable-pip
+      # GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940): Pillow ImageMath divide overflow, no fixed release
+      # yet (Pillow 13.0.0 is the latest, 2026-12-28). The app never uses ImageMath. Remove the
+      # ignore once a fixed Pillow is out and requirements.lock is bumped.
+      - run: >-
+          pip install pip-audit && pip-audit -r requirements.lock --require-hashes --disable-pip
+          --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
   backend-postgres:
     runs-on: ubuntu-latest
