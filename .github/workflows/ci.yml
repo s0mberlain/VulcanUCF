@@ -84,7 +84,31 @@ jobs:
           git diff --exit-code -- requirements.lock requirements-dev.lock requirements-ci.lock
       - run: ruff check .
       - run: ruff format --check .
-      - run: pytest -q -n auto --durations=15
+      # with a line coverage report in the run's summary (no minimum)
+      - run: pytest -q -n auto --durations=15 --cov --cov-report=
+      - name: Coverage
+        run: |
+          echo "### Backend test coverage (files below 100 %)" >> "$GITHUB_STEP_SUMMARY"
+          coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
+          coverage report --format=total | xargs -I{} echo "Total coverage: {} %"
+
+  # The oldest Python that pyproject.toml (requires-python) and the README promise; the image and
+  # the other jobs use the newest.
+  backend-py312:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.lock
+      - run: pip install --require-hashes -r requirements-dev.lock && pip install --no-deps -e .
+      - run: pytest -q -n auto
 
   backend-postgres:
     runs-on: ubuntu-latest
@@ -201,14 +225,49 @@ jobs:
       - name: Interaction flows in the browser
         working-directory: frontend
         run: VULCAN_URL=http://localhost:8080 VULCAN_PASSWORD="$SMOKE_PASSWORD" node scripts/flows.mjs
-      - name: Server log
+      # A database of the previous release, opened by this build: the migrations run on real data,
+      # then every page is opened on the result. Pages that need the smoke test's scene are skipped.
+      - name: Upgrade from the previous release
+        id: upgrade
+        run: |
+          prev=$(git describe --tags --abbrev=0 --match '[vV][0-9]*' HEAD^ 2>/dev/null || true)
+          old="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/vulcanucf:${prev#[vV]}"
+          if [ -z "$prev" ] || ! docker pull -q "$old"; then
+            echo "::warning::No image of the previous release ($prev) to upgrade from"; exit 0
+          fi
+          echo "Upgrading from $old"
+          key="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          docker volume create upgrade-data
+          healthy() {
+            for i in $(seq 1 90); do curl -fs http://localhost:8081/api/health >/dev/null && return 0; sleep 1; done
+            docker logs "$1" 2>&1 | tail -100; return 1
+          }
+          # the previous release with its demo data, then stopped
+          docker run -d --name vulcanucf-old -p 8081:8080 -v upgrade-data:/data -e SECRET_KEY="$key" \
+            -e ADMIN_PASSWORD="$SMOKE_PASSWORD" -e DEMO_DATA=true "$old"
+          healthy vulcanucf-old
+          docker stop vulcanucf-old
+          # this build on the same data
+          docker run -d --name vulcanucf-upgraded -p 8081:8080 -v upgrade-data:/data -e SECRET_KEY="$key" \
+            -e ADMIN_PASSWORD="$SMOKE_PASSWORD" vulcanucf:ci
+          healthy vulcanucf-upgraded
+          echo "done=true" >> "$GITHUB_OUTPUT"
+      - name: Pages in the browser after the upgrade
+        if: steps.upgrade.outputs.done == 'true'
+        working-directory: frontend
+        run: VULCAN_URL=http://localhost:8081 VULCAN_PASSWORD="$SMOKE_PASSWORD" node scripts/smoke.mjs
+      - name: Server logs
         if: failure()
-        run: docker logs vulcanucf 2>&1 | tail -200
+        run: |
+          for c in vulcanucf vulcanucf-upgraded; do
+            docker inspect "$c" >/dev/null 2>&1 || continue
+            echo "::group::$c"; docker logs "$c" 2>&1 | tail -200; echo "::endgroup::"
+          done
 
   # Version tags only: push the image to GHCR once every check passed. Same Dockerfile, build
   # arguments and layer cache as `image`, so this is the image that was tested.
   publish:
-    needs: [audit, backend, backend-postgres, frontend, image]
+    needs: [audit, backend, backend-py312, backend-postgres, frontend, image]
     if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/V')
     runs-on: ubuntu-latest
     timeout-minutes: 20
