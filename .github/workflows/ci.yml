@@ -6,6 +6,10 @@ on:
     # release tags: v1.2.0 (V1.1.2 and older were tagged with a capital V)
     tags: ["v*", "V*"]
   pull_request:
+  # weekly, so known vulnerabilities are found in weeks without a push too
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
 
 # Third-party actions are pinned to commit SHAs (security audit 2026-12-13, L-2); Dependabot
 # (.github/dependabot.yml) proposes updates with the version in the comment.
@@ -13,6 +17,38 @@ permissions:
   contents: read
 
 jobs:
+  # Known vulnerabilities in what the image installs and what ships to the browser (#43). Its own
+  # short job, so a new advisory shows within a minute and does not hide the test results.
+  audit:
+    runs-on: ubuntu-latest
+    env:
+      # Vulnerabilities pip-audit skips, space-separated, each with a reason below. Only for ones
+      # with no fixed release: the last step fails as soon as a fix is out.
+      # GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940): Pillow ImageMath divide overflow, no fixed release
+      # yet (Pillow 13.0.0 is the latest, 2026-12-28). The app never uses ImageMath.
+      AUDIT_IGNORE: GHSA-rr9w-vmjp-9cg9
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - run: pip install --require-hashes -r backend/requirements-ci.lock
+      - name: pip-audit
+        working-directory: backend
+        run: |
+          ignore=""; for id in $AUDIT_IGNORE; do ignore="$ignore --ignore-vuln $id"; done
+          pip-audit -r requirements.lock --require-hashes --disable-pip $ignore
+      - name: Ignored vulnerabilities still have no fix
+        working-directory: backend
+        run: |
+          pip-audit -r requirements.lock --require-hashes --disable-pip --format json \
+            --output /tmp/audit.json || true
+          python3 ../.github/scripts/ignored_vulns_still_unfixed.py /tmp/audit.json
+      # npm audit reads package-lock.json only, no install needed
+      - name: npm audit
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=high
+
   backend:
     runs-on: ubuntu-latest
     defaults:
@@ -28,20 +64,16 @@ jobs:
       # the lock files must match pyproject.toml: regenerating them changes nothing
       - name: Lock files are up to date
         run: |
-          pip install uv==0.13.15
-          head -2 requirements.lock | tail -1 | sed 's/^#  *//' | sh
-          head -2 requirements-dev.lock | tail -1 | sed 's/^#  *//' | sh
-          git diff --exit-code -- requirements.lock requirements-dev.lock
+          # in a venv of its own, so the tools do not change the app's dependencies
+          python -m venv /tmp/ci-tools && /tmp/ci-tools/bin/pip install -q --require-hashes -r requirements-ci.lock
+          export PATH="/tmp/ci-tools/bin:$PATH"
+          for lock in requirements.lock requirements-dev.lock requirements-ci.lock; do
+            head -2 "$lock" | tail -1 | sed 's/^#  *//' | sh
+          done
+          git diff --exit-code -- requirements.lock requirements-dev.lock requirements-ci.lock
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest -q -n auto --durations=15
-      # known vulnerabilities in what the image installs (#43)
-      # GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940): Pillow ImageMath divide overflow, no fixed release
-      # yet (Pillow 13.0.0 is the latest, 2026-12-28). The app never uses ImageMath. Remove the
-      # ignore once a fixed Pillow is out and requirements.lock is bumped.
-      - run: >-
-          pip install pip-audit && pip-audit -r requirements.lock --require-hashes --disable-pip
-          --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
   backend-postgres:
     runs-on: ubuntu-latest
@@ -82,15 +114,13 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --ignore-scripts
-      # known vulnerabilities in what ships to the browser (#43)
-      - run: npm audit --omit=dev --audit-level=high
       - run: npm run i18n:check
       # unit tests of plain modules (src/**/*.test.ts), with Node's own test runner
       - run: npm test
       - run: npm run build
 
   image:
-    needs: [backend, backend-postgres, frontend]
+    needs: [audit, backend, backend-postgres, frontend]
     runs-on: ubuntu-latest
     permissions:
       contents: read
