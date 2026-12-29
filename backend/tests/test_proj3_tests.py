@@ -209,19 +209,11 @@ def test_ak47_failed_test_without_rule_is_a_gap_of_the_technique(analyst):  # AK
     assert g[0]["l3_code"] is None and g[0]["technique"] == "T1003"
 
 
-def test_ak49_accepting_a_gap(analyst, scopes):  # AK-49
-    t = quick(analyst, outcome="not_detected", scopes=("Windows",))
-    r = analyst.post(
-        "/api/test-gaps/accept",
-        json={
-            "l3_code": RULE,
-            "technique": "T1059.001",
-            "scope": "Windows",
-            "test_id": t["id"],
-            "reason": "legacy",
-        },
-    )
-    assert r.status_code == 204, r.text
+def test_ak49_accepting_a_gap(admin, analyst, scopes):  # AK-49, since PROJ-11 by an exception
+    from tests.test_proj11_exceptions import accept_finding
+
+    quick(analyst, outcome="not_detected", scopes=("Windows",))
+    accept_finding(analyst, admin, analyst.get("/api/test-gaps").json()[0])
     assert analyst.get("/api/test-gaps/count").json() == {"open": 0}
     assert (
         analyst.get("/api/test-gaps", params={"accepted": True}).json()[0]["accepted_reason"]

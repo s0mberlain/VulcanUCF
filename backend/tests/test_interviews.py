@@ -907,7 +907,7 @@ def test_json_export_contains_systems(analyst, admin):
         json={"confirmed_by": "J. Jansen", "confirmed_at": TODAY.isoformat()},
     )
     data = admin.get("/api/export/json").json()
-    assert data["version"] == 4
+    assert data["version"] == 5
     sysx = data["systems"][0]
     assert sysx["name"] == "Online banking"
     assert sysx["interviews"][0]["status"] == "confirmed"

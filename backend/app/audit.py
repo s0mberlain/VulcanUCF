@@ -16,12 +16,15 @@ def record(
     entity: str,
     key: str,
     changes: dict[str, Any] | None = None,
+    *,
+    actor: str | None = None,
 ) -> None:
-    """Add an audit entry to the current transaction (committed together with the change)."""
+    """Add an audit entry to the current transaction (committed together with the change).
+    `actor` names who did it when there is no user (default "system")."""
     db.add(
         AuditLog(
             user_id=user.id if user else None,
-            username=user.username if user else "system",
+            username=user.username if user else actor or "system",
             action=action,
             entity=entity,
             entity_key=key,

@@ -243,8 +243,8 @@ TechId = Annotated[str, StringConstraints(pattern=r"^T\d{4}(\.\d{3})?$")]
 
 
 class SnoozeIn(BaseModel):
-    # no date: not applicable, stays until woken
-    until: date | None = None
+    # a technique that is not applicable gets an exception instead (PROJ-11)
+    until: date
     reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 
 
@@ -264,10 +264,10 @@ def _current_technique(tid: str) -> str:
 
 @router.put("/attack/suggestions/{technique}/snooze", response_model=SnoozeOut)
 def put_snooze(technique: TechId, body: SnoozeIn, user: Editor, db: DB) -> dict:
-    """Postpone a suggestion until a date, or set it aside as not applicable (no date)."""
+    """Postpone a suggestion until a date."""
     attack_store.sync(db)
     tid = _current_technique(technique)
-    if body.until is not None and body.until <= date.today():
+    if body.until <= date.today():
         raise HTTPException(422, "The date must be in the future")
     if dcm.has_rule(db, tid):
         raise HTTPException(409, "The technique already has a use case")
@@ -286,7 +286,7 @@ def put_snooze(technique: TechId, body: SnoozeIn, user: Editor, db: DB) -> dict:
         "snooze",
         "suggestion",
         tid,
-        {"until": body.until or "not applicable", "reason": body.reason, "before": before},
+        {"until": body.until, "reason": body.reason, "before": before},
     )
     db.commit()
     return {

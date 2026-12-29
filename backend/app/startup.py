@@ -9,6 +9,7 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import Connection, Engine
 
+from app import risk_exceptions
 from app.config import Settings
 from app.db import exclusive, wait_for_db
 from app.interviews import ensure_default_mapping
@@ -84,6 +85,8 @@ def initialize(engine: Engine, session_factory, settings: Settings) -> None:
             fresh = seed_catalogue(db)
             ensure_admin(db, settings)
             ensure_default_mapping(db)
+            # accepted findings and "not applicable" suggestions from before PROJ-11, once
+            risk_exceptions.import_old(db, settings)
             if fresh and settings.demo_data:
                 from app.demo import apply_demo_data
 

@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app import attack, audit
 from app import interviews as iv
+from app import risk_exceptions as rx
 from app.api import evidence
 from app.api.deps import DB, SettingsDep
 from app.db import lock_row
@@ -405,6 +406,15 @@ class _Ctx:
         self.states: dict[int, dict[str, DetectionRequestState]] = {}
         for st in db.scalars(states):
             self.states.setdefault(st.system_id, {})[st.key] = st
+        # threats an exception in force covers are not open work (PROJ-11)
+        self.accepted = {key for _, key in rx.active(db, ("threat",))}
+
+    def open_threats(self, system_id: int, uncovered: list[dict]) -> list[dict]:
+        return [
+            r
+            for r in uncovered
+            if rx.threat_key(system_id, r["component"], r["category"]) not in self.accepted
+        ]
 
     def unresolved(self, system_id: int, requests: list[dict]) -> list[dict]:
         """The requests still to do: open or in progress."""
@@ -571,6 +581,21 @@ def _uncovered(risks: list[dict]) -> list[dict]:
     ]
 
 
+def uncovered_threats(
+    db: Session, settings, system_id: int | None = None
+) -> list[tuple[int, dict]]:
+    """(system id, risk row) of every threat no use case addresses, for the exceptions register
+    (PROJ-11): of one system, or of all that are not archived."""
+    q = select(System)
+    q = q.where(System.id == system_id) if system_id else q.where(System.archived.is_(False))
+    ctx = _Ctx(db, settings, system_id)
+    out = []
+    for s in _systems(db, q.order_by(System.name)):
+        risks, _ = _risks(s, _link_views(s, ctx.links.get(s.id, []), ctx))
+        out += [(s.id, r) for r in risks if r["coverage"] == "gap" and not r["use_cases"]]
+    return out
+
+
 def gap_count(no_rules: list, ls_gaps: list, requests: list, uncovered: list) -> int:
     """The number of gaps of a system (list column, detail stat and Gaps section agree)."""
     return len(no_rules) + sum(1 for g in ls_gaps if g["blind"]) + len(requests) + len(uncovered)
@@ -601,7 +626,10 @@ def _row(system: System, ctx: _Ctx) -> dict:
         "coverage": round(sum(weights) / len(weights), 4) if weights else None,
         # only the requests still to do count; implemented or declined ones are not gaps
         "gaps": gap_count(
-            no_rules, ls_gaps, ctx.unresolved(system.id, requests), _uncovered(risks)
+            no_rules,
+            ls_gaps,
+            ctx.unresolved(system.id, requests),
+            ctx.open_threats(system.id, _uncovered(risks)),
         ),
         "last_interview": last_date,
         "next_due": iv.add_months(last_date, system.review_interval_months) if last_date else None,

@@ -9,6 +9,7 @@ Only use case fields are overwritten; the catalogue itself (IDs, names) is kept.
 """
 
 import argparse
+import hashlib
 import json
 import logging
 import random
@@ -17,7 +18,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app import configs, lifecycle, snapshots
+from app import configs, lifecycle, risk_exceptions, snapshots
 from app.dates import months_back
 from app.models import (
     BusinessDriver,
@@ -34,10 +35,17 @@ from app.models import (
     OutputMetric,
     ReferenceItem,
     RefKind,
+    RiskException,
+    RiskExceptionEvent,
+    RiskExceptionProof,
+    RiskExceptionVersion,
+    RiskOwner,
+    RiskOwnerDefault,
     Snapshot,
     Verification,
     VerificationResult,
 )
+from app.report import Report
 
 log = logging.getLogger("vulcan.demo")
 
@@ -437,6 +445,100 @@ def _demo_snapshots(db: Session, rules, today: date, default_interval: int) -> i
     return n
 
 
+def _demo_exceptions(db: Session, rules, today: date) -> int:
+    """Risk owners and a few exceptions in different states (PROJ-11). Exceptions are never
+    deleted, so they are only added to a database that has none."""
+    if db.scalar(select(RiskException.id).limit(1)) or db.scalar(select(RiskOwner.id).limit(1)):
+        return 0
+    owners = [
+        RiskOwner(name=n, name_key=n.lower(), department=d, email=m)
+        for n, d, m in (
+            ("Head of IT operations", "IT operations", "it-operations@example.com"),
+            ("Head of finance", "Finance", "finance@example.com"),
+            ("Head of the SOC", "Security", "soc@example.com"),
+        )
+    ]
+    db.add_all(owners)
+    db.flush()
+    db.add(RiskOwnerDefault(key="other", owner_id=owners[2].id))
+    below = [
+        r
+        for r in rules
+        if r.lifecycle_status == Lifecycle.operational
+        and r.implementation is not None
+        and r.implementation < (r.parent.target_implementation or 0)
+    ][:3]
+    # (days since the approval, months, state after that)
+    plans = [(60, 12), (75, 3), (0, 6)]
+    for rule, (ago, months), owner in zip(below, plans, owners, strict=False):
+        start = today - timedelta(days=ago)
+        target = rule.parent.target_implementation
+        risk = rule.risk_level or rule.parent.risk_level
+        s = risk_exceptions.Subject(
+            "rule",
+            str(rule.id),
+            rule.code,
+            rule.name,
+            {"implementation": rule.implementation, "target": target, "rule": rule.code},
+            start,
+            risk,
+            {"l3_id": rule.id},
+            # a system may raise the risk later; start from the highest so demo rows stay valid
+            {"risk": 5},
+        )
+        e = risk_exceptions.add(db, s)
+        when = datetime.combine(start, time(9), tzinfo=UTC)
+        v = RiskExceptionVersion(
+            exception_id=e.id,
+            state="approved" if ago else "request",
+            number=1 if ago else None,
+            reason="The agent this rule needs is rolled out in stages; not every host has it yet.",
+            controls="- Weekly manual search in the authentication logs\n- Alerts of the EDR",
+            fix_plan="Finish the agent rollout, then raise the implementation of the rule.",
+            fix_by=today + timedelta(days=120),
+            residual_risk=3,
+            owner_id=owner.id,
+            owner_name=owner.name,
+            owner_department=owner.department,
+            owner_email=owner.email,
+            months=months,
+            end_date=risk_exceptions.end_after(start, months),
+            gap=s.copy(),
+            base=s.base if ago else {},
+            requested_by="jana",
+            requested_at=when,
+            approved_by="admin" if ago else None,
+            approved_at=when if ago else None,
+            start_date=start if ago else None,
+        )
+        db.add(v)
+        steps = [("requested", "jana", v.reason)]
+        if ago:
+            page = Report("Demo proof")
+            page.add_page()
+            page.h1("Demo proof")
+            page.p(f"{owner.name} accepts the risk of {rule.code} until {v.end_date}. Demo data.")
+            data = bytes(page.output())
+            v.proof = RiskExceptionProof(
+                filename="consent-risk-owner.pdf",
+                content_type="application/pdf",
+                size=len(data),
+                sha256=hashlib.sha256(data).hexdigest(),
+                data=data,
+                uploaded_by="jana",
+                uploaded_at=when,
+            )
+            steps += [
+                ("proof_added", "jana", "consent-risk-owner.pdf"),
+                ("approved", "admin", f"Version 1, valid until {v.end_date}"),
+            ]
+        for kind, who, text in steps:
+            db.add(
+                RiskExceptionEvent(exception_id=e.id, kind=kind, username=who, at=when, text=text)
+            )
+    return len(below)
+
+
 def apply_demo_data(
     db: Session, seed: int = 42, today: date | None = None, default_interval: int = 180
 ) -> dict[str, int]:
@@ -586,6 +688,7 @@ def apply_demo_data(
     counts["log_source_config_files"] = _demo_log_source_files(db, today)
     counts["lifecycle_events"] = _demo_lifecycle(db, rnd, l2s, rules, users, today)
     counts["output_metrics"] = _demo_output(db, rnd, rules, today)
+    counts["exceptions"] = _demo_exceptions(db, rules, today)
     db.flush()
     counts["snapshots"] = _demo_snapshots(db, rules, today, default_interval)
 

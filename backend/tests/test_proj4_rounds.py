@@ -131,21 +131,14 @@ def test_ak20_a_later_failure_removes_the_verification(analyst, setup):  # AK-20
     assert len(analyst.get("/api/test-gaps").json()) == 2
 
 
-def test_ak21_acceptance_is_for_one_result(analyst, setup):  # AK-21
+def test_ak21_acceptance_is_for_one_result(admin, analyst, setup):  # AK-21
+    from tests.test_proj11_exceptions import accept_finding
+
     tid = setup["t"]["id"]
     red(analyst, tid, 1, start=iso(5))
     blue(analyst, tid, 1, "not_detected")
     for g in analyst.get("/api/test-gaps").json():
-        analyst.post(
-            "/api/test-gaps/accept",
-            json={
-                "l3_code": g["l3_code"],
-                "technique": g["technique"],
-                "scope": g["scope"],
-                "test_id": g["test_id"],
-                "reason": "ok for now",
-            },
-        )
+        accept_finding(analyst, admin, g)
     assert analyst.get("/api/test-gaps/count").json() == {"open": 0}
     analyst.post(f"/api/tests/{tid}/rounds")
     red(analyst, tid, 2, start=iso(1))

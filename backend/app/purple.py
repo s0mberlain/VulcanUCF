@@ -14,7 +14,6 @@ from sqlalchemy.orm import Session, selectinload
 from app.models import (
     Campaign,
     CampaignStatus,
-    GapAcceptance,
     L3UseCase,
     RefKind,
     Role,
@@ -256,13 +255,34 @@ class Gap:
     executed_at: datetime
     campaign_id: int | None
     campaign_name: str | None
+    # an exception in force covers it (PROJ-11)
     accepted: bool = False
     accepted_reason: str | None = None
     accepted_by: str | None = None
     accepted_at: datetime | None = None
+    exception: int | None = None
+    accepted_until: date | None = None
 
 
 def gaps(db: Session, technique: str | None = None) -> list[Gap]:
+    """Gaps from tests, the ones accepted by an exception marked and last."""
+    from app import risk_exceptions as rx  # late: it reads the gaps of this module
+
+    out = raw_gaps(db, technique)
+    if out:
+        act = rx.active(db, ("test",))
+        for g in out:
+            e = act.get(("test", rx.test_key(g.l3_id, g.technique, g.scope, g.test_id)))
+            if e is not None:
+                v = rx.current(e)
+                g.accepted, g.exception, g.accepted_until = True, e.number, v.end_date
+                g.accepted_reason, g.accepted_at = v.reason, v.approved_at
+                g.accepted_by = v.approved_by or v.requested_by
+    out.sort(key=lambda g: (g.accepted, as_utc(g.executed_at)))
+    return out
+
+
+def raw_gaps(db: Session, technique: str | None = None) -> list[Gap]:
     """Gaps from tests: per rule, scope and technique, the latest executed test decides.
 
     With `technique` only the gaps of that technique are worked out. A gap is keyed by its
@@ -301,23 +321,6 @@ def gaps(db: Session, technique: str | None = None) -> list[Gap]:
             scopes = [s for s in (link.scopes or []) if s] or [""]
             for sc in scopes:
                 offer((link.l3_id, t.technique, sc, None), t)
-    acc = {}
-    aq = select(GapAcceptance).order_by(GapAcceptance.id)
-    if technique is not None:
-        aq = aq.where(GapAcceptance.technique == technique)
-    for a in db.scalars(aq):
-        acc[(a.l3_id, a.technique, a.scope, a.test_id)] = a
-    # an acceptance covers one result: a later result of the same test starts the question again
-    last_result = {}
-    eq = (
-        select(TestEvent.test_id, TestEvent.at)
-        .where(TestEvent.kind.in_(("result", "result_changed")))
-        .order_by(TestEvent.id)
-    )
-    if technique is not None:
-        eq = eq.where(TestEvent.test_id.in_([t.id for t in tests]))
-    for e in db.execute(eq):
-        last_result[e[0]] = e[1]
     out = []
     for (rid, tech, sc, _own), t in latest.items():
         if t.outcome not in FAILURE:
@@ -336,12 +339,8 @@ def gaps(db: Session, technique: str | None = None) -> list[Gap]:
             t.campaign_id,
             camp.get(t.campaign_id) if t.campaign_id else None,
         )
-        a = acc.get((rid, tech, sc, t.id))
-        if a and (t.id not in last_result or as_utc(a.accepted_at) >= as_utc(last_result[t.id])):
-            g.accepted = True
-            g.accepted_reason, g.accepted_by, g.accepted_at = a.reason, a.accepted_by, a.accepted_at
         out.append(g)
-    out.sort(key=lambda g: (g.accepted, as_utc(g.executed_at)), reverse=False)
+    out.sort(key=lambda g: as_utc(g.executed_at))
     return out
 
 

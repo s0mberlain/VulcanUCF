@@ -20,7 +20,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import Settings
-from app.models import InterviewAttachment, TestAttachment
+from app.models import InterviewAttachment, RiskExceptionProof, TestAttachment
 
 MAX_FILE = 20 * 1024 * 1024
 
@@ -113,10 +113,12 @@ def safe_name(name: str) -> str:
 
 
 def used_bytes(db: Session) -> int:
-    """Interview evidence and test attachments together (PROJ-3 shares the storage limit)."""
+    """Interview evidence, test attachments and exception proofs together: they share the storage
+    limit (PROJ-3, PROJ-11)."""
     iv = int(db.scalar(select(func.coalesce(func.sum(InterviewAttachment.size), 0))) or 0)
     tests = int(db.scalar(select(func.coalesce(func.sum(TestAttachment.size), 0))) or 0)
-    return iv + tests
+    proofs = int(db.scalar(select(func.coalesce(func.sum(RiskExceptionProof.size), 0))) or 0)
+    return iv + tests + proofs
 
 
 async def read_upload(

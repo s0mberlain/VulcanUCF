@@ -446,7 +446,7 @@ def test_attack_mode_and_import(admin, analyst):
 def snooze(client, tid, until=None, reason="Not used here"):
     return client.put(
         f"/api/attack/suggestions/{tid}/snooze",
-        json={"until": until.isoformat() if until else None, "reason": reason},
+        json={"until": (until or date.today() + timedelta(days=30)).isoformat(), "reason": reason},
     )
 
 
@@ -460,8 +460,9 @@ def test_snooze_until_date_and_wake(analyst, admin):
     # other techniques are not affected, a sub-technique's parent neither
     assert tech(analyst, "T1558")["snooze"] is None
     # snoozing again replaces the first one
-    assert snooze(analyst, KERBEROAST, None, "No AD").status_code == 200
-    assert tech(analyst, KERBEROAST)["snooze"]["until"] is None
+    even_later = date.today() + timedelta(days=60)
+    assert snooze(analyst, KERBEROAST, even_later, "No AD").status_code == 200
+    assert tech(analyst, KERBEROAST)["snooze"]["until"] == even_later.isoformat()
     assert analyst.delete(f"/api/attack/suggestions/{KERBEROAST}/snooze").status_code == 204
     assert tech(analyst, KERBEROAST)["snooze"] is None
     assert analyst.delete(f"/api/attack/suggestions/{KERBEROAST}/snooze").status_code == 404
@@ -487,6 +488,9 @@ def test_snooze_validation_and_roles(analyst, auditor):
     assert snooze(analyst, "not-an-id").status_code == 422
     assert snooze(analyst, KERBEROAST, date.today()).status_code == 422
     assert snooze(analyst, KERBEROAST, reason="   ").status_code == 422
+    # not applicable is an exception since PROJ-11
+    r = analyst.put(f"/api/attack/suggestions/{KERBEROAST}/snooze", json={"reason": "x"})
+    assert r.status_code == 422
     assert auditor.delete(f"/api/attack/suggestions/{KERBEROAST}/snooze").status_code == 403
 
 
@@ -508,9 +512,10 @@ def test_snooze_on_revoked_id_follows_replacement_and_is_exported(app, analyst, 
     }
     old, new = next((k, v) for k, v in attack.data()["revoked"].items() if v in open_ids)
     with app.state.sessionmaker() as db:
-        db.add(SuggestionSnooze(technique=old, until=None, reason="legacy", created_by="x"))
+        until = date.today() + timedelta(days=30)
+        db.add(SuggestionSnooze(technique=old, until=until, reason="legacy", created_by="x"))
         db.commit()
     s = tech(analyst, new)["snooze"]
     assert s["reason"] == "legacy" and s["technique"] == old
     exported = admin.get("/api/export/json").json()["suggestion_snoozes"]
-    assert exported[0]["technique"] == old and exported[0]["until"] is None
+    assert exported[0]["technique"] == old and exported[0]["until"] == until.isoformat()
