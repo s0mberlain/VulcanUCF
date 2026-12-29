@@ -356,7 +356,11 @@ export async function sceneIds(page) {
   const hrDetail = hr ? await api(page, "GET", `/api/systems/${hr.id}`) : null;
   const pay = systems.find((s) => s.name === "Online payments platform");
   const payDetail = pay ? await api(page, "GET", `/api/systems/${pay.id}`) : null;
+  const exceptions = await api(page, "GET", "/api/exceptions");
   return {
+    exception: exceptions[0]?.number,
+    // one in force without an open request can be renewed
+    exceptionRequest: exceptions.find((x) => x.status === "in_force" && !x.request_status)?.number,
     pay: pay?.id,
     payInterview: payDetail?.interviews?.[0]?.id,
     hrInterview: hrDetail?.draft_id ?? hrDetail?.interviews?.[0]?.id,

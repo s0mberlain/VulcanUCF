@@ -6,10 +6,12 @@ import {
   type ComplianceDriver,
   type ComplianceSource,
   type DriverCoverage,
+  type LiveException,
   type LinkedUseCase,
 } from "../api";
 import { useAuth } from "../auth";
 import { ConfirmDeleteDialog, CoverageCell } from "../components/Drivers";
+import { ExceptionMark, useLiveExceptions } from "../components/Exceptions";
 import { Markdown, MarkdownField } from "../components/Markdown";
 import { ErrorNote, Modal, useLoad } from "../components/ui";
 import { pct } from "../lib/format";
@@ -47,7 +49,7 @@ function Description({ text }: { text: string }) {
 }
 
 /** Linked L2 / L3 counts with a link to the filtered use case list. */
-function LinkedCells({ d, filter }: { d?: DriverCoverage; filter: string }) {
+function LinkedCells({ d, filter, live }: { d?: DriverCoverage; filter: string; live?: LiveException[] | null }) {
   if (!d) return <td colSpan={3} />;
   return (
     <>
@@ -63,6 +65,11 @@ function LinkedCells({ d, filter }: { d?: DriverCoverage; filter: string }) {
       <td className="num">{d.l3_count}</td>
       <td>
         <CoverageCell d={d} />
+        {live !== undefined && (d.gap || d.low) && (
+          <div className="ex-mark">
+            <ExceptionMark kind="control" id={d.id} quiet list={live} />
+          </div>
+        )}
       </td>
     </>
   );
@@ -74,6 +81,7 @@ type CdForm = { ref: string; name: string; description: string };
 export default function Drivers() {
   const { can } = useAuth();
   const editor = can("admin", "analyst");
+  const live = useLiveExceptions();
   const data = useLoad(async () => {
     const [drivers, compliance, coverage] = await Promise.all([
       api.drivers(),
@@ -293,7 +301,7 @@ export default function Drivers() {
                   <td className="ink-2">
                     <Description text={c.description} />
                   </td>
-                  <LinkedCells d={data.data?.cdCov.get(c.id)} filter={`cd=${c.id}&view=table`} />
+                  <LinkedCells d={data.data?.cdCov.get(c.id)} filter={`cd=${c.id}&view=table`} live={live} />
                   {editor && (
                     <td>
                       <RowActions

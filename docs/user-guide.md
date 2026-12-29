@@ -31,6 +31,7 @@ screenshots use generated demo data with made-up names.
 3. [Plan](#3-plan)
    - [Threat modelling with business owners](#threat-modelling-with-business-owners)
    - [Priorities](#priorities)
+   - [Exceptions](#exceptions)
    - [ATT&CK coverage](#attck-coverage)
 4. [Build](#4-build)
    - [Use cases and rules](#use-cases-and-rules)
@@ -47,6 +48,7 @@ screenshots use generated demo data with made-up names.
    - [Reports & exports](#reports--exports)
 7. [Settings](#7-settings)
    - [What is where](#what-is-where)
+   - [Risk owners](#risk-owners)
    - [Import / Export](#import--export)
    - [Single sign-on](#single-sign-on)
 8. [Common questions](#8-common-questions)
@@ -63,7 +65,7 @@ works and **measure** the result.
 | Group | Pages | Use it to |
 |---|---|---|
 | *(top)* | **Home**, **My work** | See what needs attention and what is on your list |
-| **Plan** | **Threat modelling**, **Priorities**, **ATT&CK coverage** | Decide what the SOC should detect next |
+| **Plan** | **Threat modelling**, **Priorities**, **Exceptions**, **ATT&CK coverage** | Decide what the SOC should detect next |
 | **Build** | **Use cases**, **Detection requests**, **Log sources** | Maintain the catalogue, rules and log sources |
 | **Verify** | **Due checks**, **Campaigns**, **Findings** | Prove that rules and log sources still work |
 | **Measure** | **Output metrics**, **History & trends**, **Reports & exports** | Report on the SOC and download data |
@@ -81,7 +83,9 @@ and lead to the new place.
 - **Needs attention**: one line per kind of open work, each with a link. For example rules whose
   last check found issues, rules that are *late* (past their check date or never verified, one
   number with both parts), open detection requests, uncovered threats in systems, interviews that
-  are due, open findings from tests, log sources with failed checks and overdue tasks.
+  are due, open findings from tests, log sources with failed checks, exceptions that end within
+  30 days or are open again, and overdue tasks. A gap with an [exception](#exceptions) in force is
+  not counted.
 - **Key figures**: the SOC detection score and the other figures explained in
   [Metrics and scores](#metrics-and-scores). Click a figure to open the page behind it.
 - Detection per L1 use case, recent configuration commits and the coverage per business driver and
@@ -103,11 +107,14 @@ When part of Home cannot be loaded, it says so with **Try again**; a figure that
 - rule and log source checks that failed, are overdue or are due within 30 days;
 - open tasks;
 - open detection requests;
-- open findings from tests.
+- open findings from tests;
+- [exceptions](#exceptions) that need something: a proof, a change, an approval, or a decision
+  because they end soon, expired or were reopened.
 
 Switch between **For me** and **Team**. *For me* shows the tasks assigned to you, the rules and log
 sources you checked last and the log sources you own. *Team* shows everything. Detection requests
-and findings have no responsible person yet, so they are only listed under *Team*.
+and findings have no responsible person yet, so they are only listed under *Team*. An exception is
+under *For me* when you asked for it, or when it waits for an approval you may give.
 
 Filter by type with the chips, or search. Each row has one button that leads to the page where the
 work is done. The number next to *My work* in the menu counts the items under *For me*.
@@ -129,6 +136,8 @@ menu number show **–** (hover for the reason) instead of a count, so a failed 
 | check a log source | Verify → Due checks → *Log sources* ([how](#check-a-log-source)) |
 | set a rule to *Operational* | Rule page → **Change status** ([how](#change-the-status)) |
 | find out what to improve next | Plan → Priorities ([how](#priorities)) |
+| accept a gap for a limited time | **Accept risk** next to the gap, or Plan → Exceptions ([how](#ask-for-an-exception)) |
+| approve an exception | My work → *Exceptions* ([how](#approve-or-send-back)) |
 | understand a score or rating | the **ⓘ** next to it, or **Help** ([how](#help-and-explanations)) |
 | interview a business owner about a system | Plan → Threat modelling ([how](#threat-modelling-with-business-owners)) |
 | see which ATT&CK techniques we cover | Plan → ATT&CK coverage ([how](#attck-coverage)) |
@@ -324,6 +333,8 @@ Some words sound alike but mean different things:
 | **Coverage gaps** | High-risk ATT&CK techniques without a rule (*Plan → ATT&CK coverage*) |
 | **Driver gaps** | Business or compliance drivers without a linked use case (*Plan → Priorities*) |
 | **Uncovered threats** | Threats of a system from an interview that no use case addresses (*Plan → Threat modelling*) |
+| **Exception** | A gap that is accepted until a date, with a risk owner and the approval of a second person (*Plan → Exceptions*) |
+| **Risk owner** | The person who carries the risk of an exception. A contact, not a user account (*Settings → Risk owners*) |
 | **Detection request** | A request to the use case team for a new detection, usually from an interview (*Build → Detection requests*) |
 | **Scope** | Where a rule applies, for example *All users* or *Wireless networks*. Tests must cover every scope of a rule to count as its check |
 
@@ -506,6 +517,70 @@ The figures at the top show how many rules are below target, the average gap, ru
 level and the driver gaps. **Driver coverage** lists each business and compliance driver with its
 coverage. Filter by L1, minimum risk level or *only below target*.
 
+### Exceptions
+
+Some detection gaps cannot be closed right away. An **exception** accepts such a gap *until a
+date*, with a reason, a risk owner and the approval of a second person. **Plan → Exceptions** is
+the register of all of them, which is also what an auditor asks for.
+
+![Exceptions](screenshots/exceptions.png)
+
+| Kind of gap | It is a gap when | Where to ask |
+|---|---|---|
+| Finding from a test | the latest test was *Logged* or *Not detected* | Findings, test page, rule page |
+| Rule below target | the implementation is rated below its target | Rule page, Priorities |
+| Technique not applicable | a suggested technique does not occur in your environment | ATT&CK coverage → Suggestions, Coverage gaps |
+| Threat without use case | no use case covers a threat of the last interview | System page |
+| Log source not checked | it was never checked, or the last check found issues | Due checks → Log sources, Log sources |
+| Compliance requirement | it has no use case or low coverage | Priorities → Driver coverage, Settings → Business drivers |
+
+**An exception never changes a score.** Effectiveness, implementation, coverage, priority and all
+figures stay the same. The gap only carries the label *Accepted until …* and is no longer counted
+as open work in *My work*, on *Home* and in the open findings and suggestions.
+
+#### Ask for an exception
+
+1. Click **Accept risk** next to the gap, or **New exception** in the register and pick the gap.
+2. Fill in the reason, what limits the risk meanwhile (*compensating controls*), how and until when
+   the gap will be fixed, the residual risk (1 to 5), the risk owner and the duration: 3, 6 or 12
+   months.
+3. **Send request**.
+4. Attach the **proof** that the risk owner agrees: a signed form, minutes, or their email saved as
+   PDF (PDF, PNG or JPEG).
+
+For **Not applicable** a reason and the time of the next check (6 or 12 months) are enough.
+
+#### Approve or send back
+
+A request with its proof shows up under *My work* of every other admin. Nobody can approve their
+own request; with only one admin it waits for a second one. Open the proof, tick that it comes from
+the risk owner and fits the request, and click **Approve**. If something is missing, **Send back**
+with a note; the requester changes the request and sends it again. The exception starts on the day
+of the approval and ends on the date in the request.
+
+#### What happens afterwards
+
+- **Ends soon**: 30 days before the end it appears in *My work* and on *Home*. **Renew** (from 60 days before the end) sends a new
+  request; the approved version stays in force until the new one is approved or the date has
+  passed. After more than 12 months in a row the exception says how long the gap has been accepted.
+- **Expired**: the day after the end date the gap counts as open again.
+- **Reopened**: a later test misses the attack again, the risk of the rule rises, or a new interview
+  rates the threat higher. The exception names the reason and the gap counts as open until a new
+  version is approved.
+- **Close as fixed**: when the gap no longer exists the page suggests it. An exception is never
+  closed by itself.
+- **Revoke**: an admin ends the approval at once.
+
+An approved exception cannot be deleted. It keeps every version with its proof, and a copy of the
+gap even when the test, rule or system behind it is deleted. To hand the register to an auditor,
+choose a period under [Reports & exports](#reports--exports).
+
+#### Entries from before the register
+
+Findings that were *accepted* and techniques marked *not applicable* before the register existed
+are listed as **Needs review**. They still count as accepted for 90 days after the update.
+**Complete** a finding with a risk owner and proof; for a technique another admin only confirms it.
+
 ### ATT&CK coverage
 
 **ATT&CK coverage** has three tabs. The MITRE ATT&CK Enterprise data is bundled with the app, so
@@ -546,8 +621,9 @@ How to read the list:
 - **Already covered**: a rule exists. These are listed last.
 - **Data present, detection unproven**: the data is there, but the latest test of a rule for this
   technique was *Not detected* or *Logged*. It links to the rule.
-- **Snoozed**: someone postponed the technique or marked it not applicable. Turn on **Show
-  snoozed** to see them.
+- **Snoozed**: someone postponed the technique. Turn on **Show snoozed** to see them. A technique
+  that does not occur in your environment at all is marked **Not applicable** with an
+  [exception](#exceptions), which a second person confirms.
 
 Filter by platform (remembered in your browser; *PRE* is off by default), threat driver and log
 source. Click a technique to see which log source delivers each data component and why it is
@@ -1083,9 +1159,9 @@ template later does not change existing tests.
 ### Findings
 
 **Verify → Findings** lists every rule, or technique without a rule, whose latest test was *Logged*
-or *Not detected*. A finding closes when a later test succeeds. If you decide not to fix it, click
-**Accept** and give a reason. The finding then no longer counts as open but stays in the history,
-and a later failed test opens it again.
+or *Not detected*. A finding closes when a later test succeeds. If it cannot be fixed soon, click
+**Accept risk** to ask for an [exception](#exceptions). Once approved, the finding no longer counts
+as open until the end date; a later failed test opens it again.
 
 ![Findings](screenshots/findings.png)
 
@@ -1178,6 +1254,7 @@ themselves are not part of the JSON export.
 | **Full export (JSON)** | The catalogue with checks, status changes, output metrics and the full configuration history, for reporting and other tools. It cannot be imported again; to be able to restore, back up the database |
 | **ATT&CK Navigator layer** | The best rule weight per technique as a score, for the MITRE ATT&CK Navigator |
 | **Output metrics (CSV)** | Alerts, incidents, false positives and false negatives per rule and month, in the format the import reads |
+| **Exceptions register (PDF, CSV)** | Every exception that was valid on at least one day of the period you choose, with reason, controls, risk owner, name and checksum of the proof, approver and status today. *Include closed and revoked* is on by default |
 | **Interview reports (PDF)** | The threat model of one system; download it from the interview with **Export PDF** |
 
 In the Excel export, text that starts with `=` is written as text, never as a formula. The L2
@@ -1204,6 +1281,7 @@ audit log also for auditors. Auditors can read the other sections but not change
 | | **Verification intervals** | The check interval of rules (read-only, set by the administrator) and the default interval for log source checks |
 | | **Evidence storage** | The space used by interview evidence files |
 | **Framework** | **Business drivers** | **New business driver**, **New compliance source** (for example *ISO 27001*) and **Add requirement**. Shows the coverage of each driver and marks gaps. Deleting a linked driver lists the use cases that lose it first |
+| | **Risk owners** | Who can carry the risk of an exception, and who is suggested for which gap. See [Risk owners](#risk-owners) |
 | | **STRIDE mapping** | Which L2 use cases each STRIDE category proposes in interviews, the **proposal threshold** (1–25) and the **log source filter**. Lists L2 use cases no category proposes. **Restore default mapping** resets it |
 | | **Reference lists** | Threat actors (for L2 use cases), detection technologies and scopes (for rules). Each entry shows where it is used. Renaming updates every rule; deleting an entry in use asks first. Log sources are under *Build → Log sources* |
 | **Data exchange** | **Import / Export** | Excel import, DeTT&CT import, incident export and output metrics CSV, the git repository and, where enabled, demo data. See below |
@@ -1211,6 +1289,20 @@ audit log also for auditors. Auditors can read the other sections but not change
 | **Access** | **Users** | **Add local user** with a role, change roles, disable or delete accounts, reset passwords and two-factor login. Red team accounts have an end date: fixed, or the end of their campaigns. Single sign-on accounts get their role from the identity provider |
 | | **Single sign-on** | See [Single sign-on](#single-sign-on) |
 | | **Audit log** | Every change with old and new values, imports, settings changes and the client address; filter by user and action, sign-ins on request; the filters are kept in the address, so a filtered view can be shared, and rule IDs link to the rule |
+
+### Risk owners
+
+**Settings → Risk owners** lists the people or roles who may carry a risk, with department and
+email. They are contacts and need no account; Vulcan UCF does not write to them. Admins and
+analysts change the list, auditors read it.
+
+Under **Suggested risk owner** you set who a new [exception](#exceptions) starts with: one per L1
+use case (for findings and rules), one per compliance source, and one for everything else. For a
+threat the business owner of the system is suggested, for a log source its owner. The requester
+can always choose someone else.
+
+An owner that an exception names is only deactivated, never deleted, and exceptions keep the name,
+department and email they were sent with.
 
 ### Import / Export
 

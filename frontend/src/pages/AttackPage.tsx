@@ -8,6 +8,7 @@ import { NewL3Dialog, type L3Prefill } from "../components/NewRuleDialog";
 import { attackUrl } from "../lib/attack";
 import { pct } from "../lib/format";
 import { t } from "../i18n";
+import { ExceptionBadge, findException, useLiveExceptions } from "../components/Exceptions";
 import { HelpTip, PageHelp } from "../components/HelpTip";
 
 /** Single-hue sequential ramp for the best rule weight of a technique. */
@@ -132,6 +133,7 @@ function AttackMatrix() {
     new ResizeObserver(() => markEdges(el)).observe(el);
   }, []);
   const { can } = useAuth();
+  const live = useLiveExceptions();
   const cov = useLoad<AttackCoverage>(() => api.attackCoverage());
   const [sel, setSel] = useState<AttackTech | null>(null);
   const [onlyCovered, setOnlyCovered] = useState(false);
@@ -307,6 +309,7 @@ function AttackMatrix() {
                       title={`${x.id} ${x.name}${x.rules.length ? ` · ${t("{n} rule(s)", { n: x.rules.length })}` : ""}`}
                     >
                       <span className="tech-name">{x.name}</span>
+                      {findException(live, "technique", x.id)?.accepted && <span className="tech-na">{t("Not applicable")}</span>}
                       <TechNumbers tt={x} />
                     </button>
                   ))}
@@ -362,6 +365,7 @@ function TechNumbers({ tt }: { tt: AttackTech }) {
 
 function TechDetail({ tt, onPick }: { tt: AttackTech; onPick: (tt: AttackTech) => void }) {
   const url = attackUrl(tt.id);
+  const ex = findException(useLiveExceptions(), "technique", tt.id);
   return (
     <>
       <div className="stack-xs">
@@ -370,6 +374,11 @@ function TechDetail({ tt, onPick }: { tt: AttackTech; onPick: (tt: AttackTech) =
         <a className="small" href={url} target="_blank" rel="noreferrer">
           {t("Open on attack.mitre.org")}
         </a>
+        {ex && (
+          <span>
+            <ExceptionBadge e={ex} />
+          </span>
+        )}
       </div>
       <dl className="facts">
         <dt>{t("Best weight")}</dt>

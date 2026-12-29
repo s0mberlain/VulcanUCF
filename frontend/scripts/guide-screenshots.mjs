@@ -86,6 +86,7 @@ const SHOTS = [
   },
   { name: "system-detail", go: (p, ctx) => p.open(`/systems/${ctx.pay}`) },
   { name: "priorities", go: (p) => p.open("/priorities") },
+  { name: "exceptions", go: (p) => p.open("/exceptions") },
   { name: "attack-coverage", go: (p) => p.open("/attack") },
   {
     name: "attack-suggestions",

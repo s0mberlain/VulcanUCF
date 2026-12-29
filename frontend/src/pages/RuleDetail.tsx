@@ -29,6 +29,7 @@ import { VerifiedCell, VerifyDialog } from "./UseCases";
 import { RuleTestsSection } from "../components/RuleTests";
 import { MoreMenu } from "../components/MoreMenu";
 import { t } from "../i18n";
+import { ExceptionMark, useLiveExceptions } from "../components/Exceptions";
 import { HelpTip, PageHelp, WithHelp } from "../components/HelpTip";
 
 type Metric = "effectiveness" | "implementation" | "coverage";
@@ -135,6 +136,7 @@ function fitHeight(el: HTMLTextAreaElement | null) {
 export default function RuleDetail() {
   const { code = "" } = useParams();
   const { can } = useAuth();
+  const live = useLiveExceptions();
   const editor = can("admin", "analyst");
   const navigate = useNavigate();
 
@@ -603,10 +605,17 @@ export default function RuleDetail() {
                 <p className="small target-line">
                   {t("Target implementation")} {pct(r.effective_target)}
                   {r.implementation_gap ? (
-                    <span className="text-err">
-                      {" "}
-                      · {pct(r.implementation_gap)} {t("to go")}
-                    </span>
+                    <>
+                      <span className="text-err">
+                        {" "}
+                        · {pct(r.implementation_gap)} {t("to go")}
+                      </span>{" "}
+                      {r.implementation === null && editor ? (
+                        <span className="muted">{t("Set the implementation first to be able to accept the risk.")}</span>
+                      ) : (
+                        <ExceptionMark kind="rule" id={r.id} list={live} />
+                      )}
+                    </>
                   ) : (
                     <span className="text-ok"> {t("· reached")}</span>
                   )}

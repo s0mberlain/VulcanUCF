@@ -1,6 +1,6 @@
 # PROJ-11: Ausnahmen-Register (befristet akzeptierte Lücken)
 
-**Status:** Planned
+**Status:** In Review
 **Created:** 2026-12-29
 
 Klickbarer Entwurf: https://claude.ai/artifact/5dG1V3gaTjtrMKXS4AwDAi. Bei Abweichungen gilt diese Spec.

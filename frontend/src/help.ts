@@ -215,6 +215,7 @@ const PAGE_SECTIONS: [string, string][] = [
   ["/systems", "threat-modelling-with-business-owners"],
   ["/interviews", "run-the-interview"],
   ["/priorities", "priorities"],
+  ["/exceptions", "exceptions"],
   ["/attack", "attck-coverage"],
   ["/usecases", "browse-and-filter-the-catalogue"],
   ["/usecases/l3", "maintain-a-rule"],
@@ -234,6 +235,7 @@ const PAGE_SECTIONS: [string, string][] = [
   ["/settings/data", "import--export"],
   ["/settings/sso", "single-sign-on"],
   ["/settings/drivers", "business-and-compliance-drivers"],
+  ["/settings/risk-owners", "risk-owners"],
   ["/settings/stride", "run-the-interview"],
 ];
 

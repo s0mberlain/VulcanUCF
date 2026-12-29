@@ -9,12 +9,14 @@ import { fmtDate, fmtTime, num, pct } from "../lib/format";
 import { CLASSIFICATION_LABEL, INTERVIEW_STATUS_LABEL, registerCustomThreats, requestThreatsLabel, threatLabel } from "../lib/stride";
 import { StatePill, SystemDialog, systemInput } from "./Systems";
 import { t } from "../i18n";
+import { ExceptionMark, findException, useLiveExceptions } from "../components/Exceptions";
 import { PageHelp, WithHelp } from "../components/HelpTip";
 
 export default function SystemDetail() {
   const { id } = useParams();
   const sid = Number(id);
   const { can } = useAuth();
+  const live = useLiveExceptions();
   const editor = can("admin", "analyst");
   const navigate = useNavigate();
   const sys = useLoad<Detail>(() => api.system(sid), [sid]);
@@ -90,11 +92,14 @@ export default function SystemDetail() {
   const partial = s.gap_log_sources.filter((g) => !g.blind);
   registerCustomThreats(s.components.flatMap((c) => c.custom_threats ?? []));
   const uncovered = s.gap_risks ?? [];
+  const threatKey = (g: { component: string; category: string }) => `${s.id}|${g.component}|${g.category}`;
   // #59: the same gaps as the "Gap" filter of the risk overview (risks without use case) plus
   // the gaps of linked use cases and open detection requests
   const todoRequests = s.gap_requests.filter((g) => isTodo(g.status));
   const lastDone = [...s.interviews].filter((i) => i.status !== "draft").sort((x, y) => y.id - x.id)[0];
-  const gapCount = uncovered.length + s.gap_no_rules.length + blind.length + todoRequests.length;
+  // an accepted threat stays listed, but it is no open work (AK-36)
+  const openRisks = uncovered.filter((g) => !findException(live, "threat", threatKey(g))?.accepted).length;
+  const gapCount = openRisks + s.gap_no_rules.length + blind.length + todoRequests.length;
 
   return (
     <>
@@ -183,7 +188,7 @@ export default function SystemDetail() {
           {gapCount > 0 && (
             <span className="muted small">
               {t("{r} risks without use case · {a} without rules · {b} blind · {c} requests", {
-                r: uncovered.length,
+                r: openRisks,
                 a: s.gap_no_rules.length,
                 b: blind.length,
                 c: todoRequests.length,
@@ -191,7 +196,7 @@ export default function SystemDetail() {
             </span>
           )}
         </h2>
-        {!gapCount && (
+        {!gapCount && !uncovered.length && (
           <p className="muted" style={{ margin: 0 }}>
             {s.last_interview ? t("No gaps.") : t("Not assessed yet: there is no completed interview.")}
           </p>
@@ -205,7 +210,8 @@ export default function SystemDetail() {
                   <span className={`risk risk-${g.level ?? 0}`} title={t("Risk level {r}", { r: g.level ?? "–" })}>
                     {g.score ?? "–"}
                   </span>{" "}
-                  {g.component_name} / {threatLabel(g.category)}
+                  {g.component_name} / {threatLabel(g.category)}{" "}
+                  <ExceptionMark kind="threat" id={threatKey(g)} list={live} />
                 </li>
               ))}
             </ul>

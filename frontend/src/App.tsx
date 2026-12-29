@@ -17,6 +17,9 @@ const CampaignDetail = lazyPage(() => import("./pages/CampaignDetail"));
 const Campaigns = lazyPage(() => import("./pages/Campaigns"));
 const DetectionRequests = lazyPage(() => import("./pages/DetectionRequests"));
 const Drivers = lazyPage(() => import("./pages/Drivers"));
+const ExceptionDetail = lazyPage(() => import("./pages/ExceptionDetail"));
+const ExceptionForm = lazyPage(() => import("./pages/ExceptionForm"));
+const Exceptions = lazyPage(() => import("./pages/Exceptions"));
 const Gaps = lazyPage(() => import("./pages/Gaps"));
 const History = lazyPage(() => import("./pages/History"));
 const ImportExport = lazyPage(() => import("./pages/ImportExport"));
@@ -31,6 +34,7 @@ const Settings = lazyPage(() => import("./pages/Settings"));
 const SettingsAttack = lazyPage(() => import("./pages/Settings").then((m) => ({ default: m.SettingsAttack })));
 const SettingsVerification = lazyPage(() => import("./pages/Settings").then((m) => ({ default: m.SettingsVerification })));
 const SettingsEvidence = lazyPage(() => import("./pages/Settings").then((m) => ({ default: m.SettingsEvidence })));
+const RiskOwners = lazyPage(() => import("./pages/RiskOwners"));
 const SsoSettings = lazyPage(() => import("./pages/SsoSettings"));
 const StrideMappingPage = lazyPage(() => import("./pages/StrideMappingPage"));
 const SystemDetail = lazyPage(() => import("./pages/SystemDetail"));
@@ -110,6 +114,10 @@ export default function App() {
           <Route path="interviews/:id" element={<Interview />} />
           <Route path="history" element={<History />} />
           <Route path="priorities" element={<Priorities />} />
+          <Route path="exceptions" element={<Exceptions />} />
+          <Route path="exceptions/new" element={<ExceptionForm />} />
+          <Route path="exceptions/:n" element={<ExceptionDetail />} />
+          <Route path="exceptions/:n/request" element={<ExceptionForm />} />
           <Route path="attack" element={<AttackPage />} />
           <Route path="output" element={<OutputPage />} />
           <Route path="account" element={<Account />} />
@@ -121,6 +129,7 @@ export default function App() {
             <Route path="verification" element={<RequireAuth roles={["admin"]}><SettingsVerification /></RequireAuth>} />
             <Route path="evidence" element={<RequireAuth roles={["admin"]}><SettingsEvidence /></RequireAuth>} />
             <Route path="drivers" element={<Drivers />} />
+            <Route path="risk-owners" element={<RiskOwners />} />
             <Route path="stride" element={<StrideMappingPage />} />
             <Route path="references" element={<References />} />
             <Route path="data" element={<ImportExport />} />

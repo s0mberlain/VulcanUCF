@@ -658,11 +658,12 @@ export interface Suggestion {
 }
 export interface SuggestionSnooze {
   technique: string;
-  /** null: not applicable, no end date */
-  until: string | null;
+  until: string;
   reason: string;
   by: string;
   at: string;
+  /** set: not applicable, by this exception (PROJ-11); it cannot be woken */
+  exception?: number | null;
 }
 export interface SuggestionsOut {
   platforms: string[];
@@ -867,6 +868,7 @@ export interface SiemOverview {
 }
 
 export interface GapRow {
+  l3_id: number;
   code: string;
   name: string;
   l2_code: string;
@@ -1626,7 +1628,7 @@ export const api = {
     if (logSource) q.set("log_source", String(logSource));
     return request<SuggestionsOut>("GET", `/api/attack/suggestions?${q}`);
   },
-  snoozeSuggestion: (technique: string, body: { until: string | null; reason: string }) =>
+  snoozeSuggestion: (technique: string, body: { until: string; reason: string }) =>
     request<SuggestionSnooze>("PUT", `/api/attack/suggestions/${enc(technique)}/snooze`, body),
   wakeSuggestion: (technique: string) => request<void>("DELETE", `/api/attack/suggestions/${enc(technique)}/snooze`),
   dettectPreview: (file: File) => upload<DettectPreview>("/api/log-sources/dettect/preview", file),
@@ -1984,8 +1986,35 @@ export const api = {
   deleteTemplate: (id: number) => request<void>("DELETE", `/api/library/${id}`),
   testGaps: (accepted = false) => request<TestGap[]>("GET", `/api/test-gaps?accepted=${accepted}`),
   testGapCount: () => request<{ open: number }>("GET", "/api/test-gaps/count"),
-  acceptGap: (b: { l3_code: string | null; technique: string; scope: string; test_id: number; reason: string }) =>
-    request<void>("POST", "/api/test-gaps/accept", b),
+  exceptions: () => request<ExceptionRow[]>("GET", "/api/exceptions"),
+  exceptionsLive: () => request<LiveException[]>("GET", "/api/exceptions/live"),
+  exceptionWork: () => request<ExceptionWork>("GET", "/api/exceptions/work"),
+  exceptionGaps: (kind: ExceptionKind) => request<ExceptionGap[]>("GET", `/api/exceptions/gaps?kind=${kind}`),
+  exceptionGap: (kind: ExceptionKind, key: string) =>
+    request<ExceptionGapDetail>("GET", `/api/exceptions/gap?${new URLSearchParams({ kind, key })}`),
+  exception: (n: number) => request<ExceptionDetail>("GET", `/api/exceptions/${n}`),
+  createException: (b: ExceptionInput & { kind: ExceptionKind; key: string }) =>
+    request<ExceptionDetail>("POST", "/api/exceptions", b),
+  renewException: (n: number, b: ExceptionInput) => request<ExceptionDetail>("POST", `/api/exceptions/${n}/request`, b),
+  changeException: (n: number, b: ExceptionInput) => request<ExceptionDetail>("PUT", `/api/exceptions/${n}/request`, b),
+  withdrawException: (n: number) => request<ExceptionDetail>("POST", `/api/exceptions/${n}/withdraw`),
+  takeOverException: (n: number) => request<ExceptionDetail>("POST", `/api/exceptions/${n}/take-over`),
+  approveException: (n: number, revision: number) =>
+    request<ExceptionDetail>("POST", `/api/exceptions/${n}/approve`, { revision, confirmed: true }),
+  returnException: (n: number, revision: number, note: string) =>
+    request<ExceptionDetail>("POST", `/api/exceptions/${n}/return`, { revision, note }),
+  endException: (n: number, how: "close" | "revoke", note: string) =>
+    request<ExceptionDetail>("POST", `/api/exceptions/${n}/${how}`, { note }),
+  uploadProof: (n: number, file: File) => upload<ExceptionDetail>(`/api/exceptions/${n}/proof`, file),
+  removeProof: (n: number) => request<ExceptionDetail>("DELETE", `/api/exceptions/${n}/proof`),
+  proofUrl: (n: number, version: number, download = false) =>
+    `/api/exceptions/${n}/versions/${version}/proof${download ? "?download=true" : ""}`,
+  riskOwners: () => request<RiskOwners>("GET", "/api/risk-owners"),
+  createRiskOwner: (b: RiskOwnerInput) => request<RiskOwners>("POST", "/api/risk-owners", b),
+  updateRiskOwner: (id: number, b: RiskOwnerInput) => request<RiskOwners>("PUT", `/api/risk-owners/${id}`, b),
+  removeRiskOwner: (id: number) => request<RiskOwners>("DELETE", `/api/risk-owners/${id}`),
+  setRiskOwnerDefault: (key: string, owner: number | null) =>
+    request<RiskOwners>("PUT", "/api/risk-owner-defaults", { defaults: { [key]: owner } }),
   ruleTests: (code: string) => request<RuleTests>("GET", `/api/l3/${encodeURIComponent(code)}/tests`),
   l2TestSummary: (code: string) => request<L2TestSummary>("GET", `/api/l2/${encodeURIComponent(code)}/tests-summary`),
   testAttachmentUrl: (id: number, download = false) => `/api/test-attachments/${id}/content${download ? "?download=1" : ""}`,
@@ -2311,6 +2340,10 @@ export interface TestGap {
   accepted_reason: string | null;
   accepted_by: string | null;
   accepted_at: string | null;
+  /** the exception in force that covers it, and the key to ask for one (PROJ-11) */
+  exception: number | null;
+  accepted_until: string | null;
+  exception_key: string;
 }
 
 export interface ScopeState {
@@ -2339,4 +2372,188 @@ export interface L2TestSummary {
   last_test: string | null;
   open_gaps: number;
   states: Record<RuleTestState, number>;
+}
+
+// ---------------------------------------------------------------- exceptions register (PROJ-11)
+
+export type ExceptionKind = "test" | "rule" | "technique" | "threat" | "log_source" | "control";
+export type ExceptionRequestState = "needs_proof" | "returned" | "waiting";
+export type ExceptionStatus =
+  | ExceptionRequestState
+  | "needs_review"
+  | "in_force"
+  | "expired"
+  | "reopened"
+  | "closed"
+  | "revoked"
+  | "withdrawn";
+export type ExceptionFilter = "in_force" | "approval" | "ending" | "open_again" | "review" | "closed";
+
+/** The copy of a gap: its name, date and risk level, and the values of its kind. */
+export interface GapCopy {
+  code: string;
+  title: string;
+  since: string | null;
+  risk: number | null;
+  outcome?: TestOutcome;
+  technique?: string;
+  scope?: string;
+  test_title?: string;
+  implementation?: number;
+  target?: number;
+  component?: string;
+  category?: string;
+  score?: number;
+  check?: "never" | "issues";
+  l2_count?: number;
+  coverage?: number | null;
+}
+
+export interface LiveException {
+  number: number;
+  code: string;
+  kind: ExceptionKind;
+  key: string;
+  status: ExceptionStatus;
+  /** the gap counts as accepted today */
+  accepted: boolean;
+  end_date: string;
+}
+
+export interface ExceptionRow extends LiveException {
+  subject_code: string;
+  subject_title: string;
+  gap: GapCopy;
+  request_status: ExceptionRequestState | null;
+  filters: ExceptionFilter[];
+  residual_risk: number | null;
+  owner: string;
+  requested_by: string;
+  approved_by: string | null;
+  days_left: number | null;
+  reopened_at: string | null;
+  reopened_note: string;
+  /** what it is about was deleted */
+  gone: boolean;
+  archived: boolean;
+  /** accepted for more than 12 months in a row: from the first approval to the last end */
+  total_from: string | null;
+  total_to: string | null;
+  rule: string | null;
+  test_id: number | null;
+  system_id: number | null;
+  log_source_id: number | null;
+  driver_id: number | null;
+}
+
+export interface ExceptionVersion {
+  id: number;
+  number: number | null;
+  state: "request" | "returned" | "approved" | "dropped" | "import";
+  origin: "first" | "renewal" | "import";
+  revision: number;
+  reason: string;
+  controls: string;
+  fix_plan: string;
+  fix_by: string | null;
+  residual_risk: number | null;
+  owner_id: number | null;
+  owner_name: string;
+  owner_department: string;
+  owner_email: string | null;
+  months: number | null;
+  end_date: string;
+  gap: GapCopy;
+  requested_by: string;
+  requested_at: string;
+  returned_note: string;
+  returned_by: string | null;
+  returned_at: string | null;
+  approved_by: string | null;
+  approved_at: string | null;
+  start_date: string | null;
+  actual_end: string | null;
+  proof: { filename: string; content_type: string; size: number; sha256: string; uploaded_by: string; uploaded_at: string } | null;
+}
+
+export interface ExceptionDetail extends ExceptionRow {
+  request: ExceptionVersion | null;
+  versions: ExceptionVersion[];
+  events: { kind: string; username: string; at: string; text: string }[];
+  ended_at: string | null;
+  ended_by: string | null;
+  ended_note: string;
+  /** the gap as it is today; null when it no longer exists */
+  now: GapCopy | null;
+  blocked: "gone" | "fixed" | "end_passed" | "returned" | "needs_proof" | null;
+  single_admin: boolean;
+  can: Record<"change" | "proof" | "withdraw" | "take_over" | "review" | "request" | "close" | "revoke", boolean>;
+}
+
+export interface ExceptionGap {
+  key: string;
+  code: string;
+  title: string;
+  gap: GapCopy;
+  exception: number | null;
+}
+
+export interface OwnerContact {
+  id: number | null;
+  name: string;
+  department: string;
+  email: string | null;
+}
+
+export interface ExceptionGapDetail extends ExceptionGap {
+  kind: ExceptionKind;
+  owner: (OwnerContact & { origin: "system" | "log_source" | "l1" | "source" | "other"; of: string }) | null;
+  inherited: OwnerContact | null;
+}
+
+export interface ExceptionInput {
+  reason: string;
+  months: number;
+  controls?: string;
+  fix_plan?: string;
+  fix_by?: string | null;
+  residual_risk?: number | null;
+  owner_id?: number | null;
+  owner_inherited?: boolean;
+}
+
+export interface ExceptionWorkItem {
+  number: number;
+  code: string;
+  kind: ExceptionKind;
+  title: string;
+  subject_code: string;
+  task: "review" | "proof" | "returned" | "approve" | "expired" | "reopened" | "ending";
+  due: string;
+  urgent: boolean;
+  requested_by: string;
+  mine: boolean;
+}
+
+export interface ExceptionWork {
+  items: ExceptionWorkItem[];
+  ending: number;
+  open_again: number;
+}
+
+export interface RiskOwnerInput {
+  name: string;
+  department: string;
+  email: string | null;
+  active: boolean;
+}
+
+export interface RiskOwner extends RiskOwnerInput {
+  id: number;
+  used: number;
+}
+
+export interface RiskOwners {
+  owners: RiskOwner[];
+  defaults: { key: string; kind: "l1" | "source" | "other"; label: string; owner_id: number | null }[];
 }

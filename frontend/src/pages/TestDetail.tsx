@@ -18,7 +18,7 @@ import { RuleHitList } from "../components/campaign/RuleHitList";
 import { RoundStepper } from "../components/campaign/RoundStepper";
 import { Mark } from "../components/campaign/Mark";
 import { tacticName } from "../lib/campaign";
-import { DeleteTestButton, OutcomePill, TestDialog } from "../components/TestParts";
+import { DeleteTestButton, GapList, OutcomePill, TestDialog } from "../components/TestParts";
 import { asUtc, fmtDate, fmtSize, fmtTime, refHref } from "../lib/format";
 import {
   EXEC_LABEL,
@@ -241,7 +241,7 @@ function StatusNote({ d, editor }: { d: Detail; editor: boolean }) {
     : latest.state !== "done"
       ? null
       : gap
-        ? t("The last result is a gap. Run another round once the detection is fixed, or accept the gap.")
+        ? t("The last result is a gap. Run another round once the detection is fixed, or accept the risk for a limited time.")
         : d.outcome
           ? t("The last result verifies the rule.")
           : t("This round is closed without a result.");
@@ -254,6 +254,7 @@ function StatusNote({ d, editor }: { d: Detail; editor: boolean }) {
   const ready = d.can_close ? t("Red and blue are done: close the test to lock it, or start another round.") : null;
   if (!hint && !collab && !ready) return null;
   return (
+    <>
     <p className="vc-status-note small muted">
       {hint && <span>{hint}</span>}
       {hint && gap && editor && d.open_gaps > 0 && (
@@ -262,7 +263,17 @@ function StatusNote({ d, editor }: { d: Detail; editor: boolean }) {
       {ready && <span className="vc-ready">{ready}</span>}
       {collab && <span>{collab}</span>}
     </p>
+    {gap && user?.role !== "red_team" && <TestGaps key={`${latest.number}-${latest.state}`} id={d.id} />}
+    </>
   );
+}
+
+/** The gaps this test leaves (one per rule and scope), each with its exception. */
+function TestGaps({ id }: { id: number }) {
+  const gaps = useLoad(() => api.testGaps(true), [id]);
+  const mine = gaps.data?.filter((g) => g.test_id === id) ?? [];
+  if (gaps.error) return <ErrorNote error={gaps.error} onRetry={() => void gaps.reload()} />;
+  return mine.length > 0 ? <GapList gaps={mine} /> : null;
 }
 
 type Run = (call: () => Promise<Detail>) => Promise<boolean>;

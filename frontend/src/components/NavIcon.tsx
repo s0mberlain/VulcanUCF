@@ -5,6 +5,8 @@ const PATHS: Record<string, string> = {
   requests: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
   verification: "M12 21a9 9 0 100-18 9 9 0 000 18zM8 12.5l3 3 5-6",
   priorities: "M4 6h16M4 12h11M4 18h6",
+  exceptions: "M6 3h12v18H6zM9.5 8h5M9.5 11.5h5M9 17l1.8 1.8L15 14.5",
+  owners: "M12 11a4 4 0 100-8 4 4 0 000 8zM5 21c0-4 3-6.5 7-6.5s7 2.5 7 6.5M12 14.5V18",
   threat: "M12 3l8 3v6c0 4.6-3.2 7.8-8 9-4.8-1.2-8-4.4-8-9V6l8-3z",
   attack: "M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v4M12 18v4M2 12h4M18 12h4",
   output: "M5 20V11M12 20V4M19 20v-7",

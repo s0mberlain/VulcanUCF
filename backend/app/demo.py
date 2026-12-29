@@ -464,7 +464,9 @@ def _demo_exceptions(db: Session, rules, today: date) -> int:
     below = [
         r
         for r in rules
-        if r.lifecycle_status == Lifecycle.operational
+        # not a rule that loading the demo data again would delete
+        if r.description != DEMO_MARK
+        and r.lifecycle_status == Lifecycle.operational
         and r.implementation is not None
         and r.implementation < (r.parent.target_implementation or 0)
     ][:3]

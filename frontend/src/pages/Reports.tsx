@@ -1,4 +1,7 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
+import { DateInput } from "../components/ui";
+import { today } from "../lib/format";
 import { t } from "../i18n";
 import { PageHelp } from "../components/HelpTip";
 
@@ -44,6 +47,52 @@ const DOWNLOADS: Download[] = [
   },
 ];
 
+/** The exceptions register for a period: every version that was valid on one of its days. */
+function ExceptionReport() {
+  const [from, setFrom] = useState(`${today().slice(0, 4)}-01-01`);
+  const [to, setTo] = useState(today());
+  const [closed, setClosed] = useState(true);
+  const ok = !!from && !!to && from <= to;
+  const query = `?${new URLSearchParams({ from, to, closed: String(closed) })}`;
+  const link = (ext: string, label: string) =>
+    ok ? (
+      <a className="btn" href={`/api/exceptions/report.${ext}${query}`} download>
+        {label}
+      </a>
+    ) : (
+      <button type="button" className="btn" disabled>
+        {label}
+      </button>
+    );
+  return (
+    <article className="card stack-sm report-card" id="exceptions">
+      <h2>{t("Exceptions register")}</h2>
+      <p className="small muted">
+        {t("Every exception that was valid on at least one day of the period, with reason, controls, risk owner, proof, approver and status today.")}
+      </p>
+      <div className="form-grid two">
+        <label className="field">
+          {t("From")}
+          <DateInput className="input" max={to || undefined} value={from} onChange={(e) => setFrom(e.target.value)} />
+        </label>
+        <label className="field">
+          {t("To")}
+          <DateInput className="input" min={from || undefined} value={to} onChange={(e) => setTo(e.target.value)} />
+        </label>
+      </div>
+      <label className="check small">
+        <input type="checkbox" checked={closed} onChange={(e) => setClosed(e.target.checked)} />
+        {t("Include closed and revoked")}
+      </label>
+      {!ok && <p className="field-error">{t("Choose a period: the end must not be before the start.")}</p>}
+      <div className="row-actions start">
+        {link("pdf", t("Download PDF"))}
+        {link("csv", t("Export CSV"))}
+      </div>
+    </article>
+  );
+}
+
 /** Measure › Reports & exports: every download in one place. */
 export default function Reports() {
   return (
@@ -66,6 +115,7 @@ export default function Reports() {
             </div>
           </article>
         ))}
+        <ExceptionReport />
         <article className="card stack-sm report-card">
           <h2>{t("Interview reports (PDF)")}</h2>
           <p className="small muted">

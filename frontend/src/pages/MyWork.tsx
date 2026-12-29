@@ -13,6 +13,7 @@ const KINDS: { key: "checks" | Kind; label: string; kinds: Kind[] }[] = [
   { key: "task", label: t("Tasks"), kinds: ["task"] },
   { key: "request", label: t("Detection requests"), kinds: ["request"] },
   { key: "finding", label: t("Findings"), kinds: ["finding"] },
+  { key: "exception", label: t("Exceptions"), kinds: ["exception"] },
 ];
 
 // the most urgent state has the same word as on Due checks; a finding is a detection gap
@@ -97,7 +98,7 @@ export default function MyWork() {
       <header className="page-header">
         <div>
           <h1>{t("My work")}<PageHelp /></h1>
-          <div className="subtitle">{t("Everything that is open: checks, tasks, detection requests and findings. Most urgent first.")}</div>
+          <div className="subtitle">{t("Everything that is open: checks, tasks, detection requests, findings and exceptions. Most urgent first.")}</div>
         </div>
         <div className="row-actions">
           <Link className="btn" to="/tasks">

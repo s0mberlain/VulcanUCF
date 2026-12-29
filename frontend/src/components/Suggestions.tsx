@@ -16,6 +16,8 @@ import { fmtDate } from "../lib/format";
 import { attackUrl } from "../lib/attack";
 import type { L3Prefill } from "./NewRuleDialog";
 import { t } from "../i18n";
+import { acceptedText, exceptionHref, newExceptionHref } from "../lib/exceptions";
+import { ExceptionMark, useLiveExceptions } from "./Exceptions";
 
 const PLATFORM_KEY = "vulcan.suggestions.platforms";
 
@@ -622,9 +624,15 @@ function StateCell({ s }: { s: Suggestion }) {
 }
 
 function SnoozePill({ z }: { z: SuggestionSnooze }) {
+  if (z.exception)
+    return (
+      <Link className="pill chip-link pill-accepted" to={exceptionHref(z.exception)}>
+        {acceptedText("technique", z.until)}
+      </Link>
+    );
   return (
     <span className="pill pill-muted" title={t("{user}: {reason}", { user: z.by, reason: z.reason })}>
-      {z.until ? t("Snoozed until {date}", { date: fmtDate(z.until) }) : t("Not applicable")}
+      {t("Snoozed until {date}", { date: fmtDate(z.until) })}
     </span>
   );
 }
@@ -634,7 +642,6 @@ const SNOOZE_CHOICES = [
   ["90", t("90 days")],
   ["180", t("6 months")],
   ["date", t("Until a date")],
-  ["na", t("Not applicable")],
 ] as const;
 
 function isoDay(d: Date) {
@@ -658,7 +665,7 @@ function SnoozeDialog({ s, onClose, onSaved }: { s: Suggestion; onClose: () => v
     setBusy(true);
     setError(null);
     try {
-      const until = choice === "na" ? null : choice === "date" ? date : inDays(Number(choice));
+      const until = choice === "date" ? date : inDays(Number(choice));
       await api.snoozeSuggestion(s.id, { until, reason: reason.trim() });
       onSaved();
     } catch (err) {
@@ -673,9 +680,13 @@ function SnoozeDialog({ s, onClose, onSaved }: { s: Suggestion; onClose: () => v
         <ErrorNote error={error} />
         <p className="muted small" style={{ margin: 0 }}>
           {t(
-            "{name} is hidden from the suggestions for everyone until the date, or for good when not applicable. It stays visible under Coverage gaps, marked as snoozed, and can be woken at any time.",
+            "{name} is hidden from the suggestions for everyone until the date. It stays visible under Coverage gaps, marked as snoozed, and can be woken at any time.",
             { name: s.parent_name ? `${s.parent_name}: ${s.name}` : s.name },
           )}
+        </p>
+        <p className="small" style={{ margin: 0 }}>
+          {t("Does it not occur in your environment at all?")}{" "}
+          <Link to={newExceptionHref("technique", s.id)}>{t("Ask for an exception: not applicable")}</Link>
         </p>
         <fieldset className="radio-row">
           <legend>{t("Snooze for")}</legend>
@@ -707,7 +718,7 @@ function SnoozeDialog({ s, onClose, onSaved }: { s: Suggestion; onClose: () => v
             required
             maxLength={500}
             value={reason}
-            placeholder={choice === "na" ? t("e.g. no macOS endpoints in scope") : t("e.g. log source planned for Q2")}
+            placeholder={t("e.g. log source planned for Q2")}
             onChange={(e) => setReason(e.target.value)}
           />
         </label>
@@ -716,7 +727,7 @@ function SnoozeDialog({ s, onClose, onSaved }: { s: Suggestion; onClose: () => v
             {t("Cancel")}
           </button>
           <button type="submit" className="btn btn-primary" disabled={busy || !reason.trim()}>
-            {choice === "na" ? t("Mark not applicable") : t("Snooze")}
+            {t("Snooze")}
           </button>
         </div>
       </form>
@@ -739,6 +750,12 @@ function Action({
   onWake: (s: Suggestion) => void;
   onDetails: () => void;
 }) {
+  if (s.snooze?.exception)
+    return (
+      <Link className="btn btn-sm" to={exceptionHref(s.snooze.exception)}>
+        {t("Open exception")}
+      </Link>
+    );
   if (s.snooze && editor)
     return (
       <button type="button" className="btn btn-sm" onClick={() => onWake(s)}>
@@ -765,8 +782,14 @@ function Action({
       <button type="button" className="btn btn-sm" onClick={() => onSnooze(s)}>
         {t("Snooze")}
       </button>
+      <NotApplicable id={s.id} />
     </div>
   );
+}
+
+/** "Not applicable", or the exception that is still waiting for its second person. */
+function NotApplicable({ id }: { id: string }) {
+  return <ExceptionMark quiet kind="technique" id={id} list={useLiveExceptions()} />;
 }
 
 function Detail({
@@ -876,18 +899,12 @@ function Detail({
           )}
           {s.snooze && (
             <li>
-              {s.snooze.until
-                ? t("Snoozed until {date} by {user} on {at}: {reason}", {
-                    date: fmtDate(s.snooze.until),
-                    user: s.snooze.by,
-                    at: fmtDate(s.snooze.at),
-                    reason: s.snooze.reason,
-                  })
-                : t("Marked not applicable by {user} on {at}: {reason}", {
-                    user: s.snooze.by,
-                    at: fmtDate(s.snooze.at),
-                    reason: s.snooze.reason,
-                  })}
+              {s.snooze.exception ? <SnoozePill z={s.snooze} /> : t("Snoozed until {date} by {user} on {at}: {reason}", {
+                date: fmtDate(s.snooze.until),
+                user: s.snooze.by,
+                at: fmtDate(s.snooze.at),
+                reason: s.snooze.reason,
+              })}
             </li>
           )}
         </ul>
@@ -909,7 +926,8 @@ function Detail({
               {t("Snooze")}
             </button>
           )}
-          {s.snooze && editor && (
+          {s.state === "suggest" && !s.snooze && <NotApplicable id={s.id} />}
+          {s.snooze && !s.snooze.exception && editor && (
             <button type="button" className="btn btn-sm" onClick={() => onWake(s)}>
               {t("Wake now")}
             </button>
@@ -1061,7 +1079,7 @@ function Gaps({
                     <L2Cell s={s} />
                   </td>
                   <td className="cell-action">
-                    {editor && s.snooze && (
+                    {editor && s.snooze && !s.snooze.exception && (
                       <button type="button" className="btn btn-sm" onClick={() => onWake(s)}>
                         {t("Wake now")}
                       </button>
@@ -1075,6 +1093,7 @@ function Gaps({
                         >
                           {t("Create use case")}
                         </button>
+                        <NotApplicable id={s.id} />
                         {s.coverage < 0.5 && (
                           <span className="small muted" style={{ maxWidth: 150 }}>
                             {t("Little data yet: the rule would start without a working log source.")}
