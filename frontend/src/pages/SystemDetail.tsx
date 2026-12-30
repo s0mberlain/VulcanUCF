@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, REQUEST_STATUSES, type RequestStatus, type SystemDetail as Detail } from "../api";
 import { useAuth } from "../auth";
 import { confirmDialog, ErrorNote, LoadFailed, useLoad } from "../components/ui";
-import { RiskCoverage, useCaseHref } from "../components/RiskCoverage";
+import { RiskCoverage, usecaseHref } from "../components/RiskCoverage";
 import { isTodo, RequestCard, statusLabel } from "../components/RequestStatus";
 import { fmtDate, fmtTime, num, pct } from "../lib/format";
 import { CLASSIFICATION_LABEL, INTERVIEW_STATUS_LABEL, registerCustomThreats, requestThreatsLabel, threatLabel } from "../lib/stride";
@@ -218,7 +218,7 @@ export default function SystemDetail() {
               {s.gap_no_rules.map((g) => (
                 <li key={g.code}>
                   <span className="badge-gap">{t("No rules")}</span>{" "}
-                  <Link to={useCaseHref({ level: levelOf(g.code), code: g.code })}>
+                  <Link to={usecaseHref({ level: levelOf(g.code), code: g.code })}>
                     <span className="mono small">{g.code}</span> {g.name}
                   </Link>
                 </li>
@@ -402,7 +402,7 @@ export default function SystemDetail() {
                       <td>
                         <div className="code-link-row">
                           <span className={`lvl lvl-${l.level}`}>{l.level}</span>
-                          <Link className="code-link" to={useCaseHref(l)}>
+                          <Link className="code-link" to={usecaseHref(l)}>
                             <span className="code-tag">{l.code}</span>
                             <span>{l.name}</span>
                           </Link>
@@ -458,7 +458,7 @@ function GapGroups({ groups }: { groups: Detail["gap_log_sources"] }) {
     <ul className="plain-list gap-groups">
       {groups.map((g) => (
         <li key={g.l2_code}>
-          <Link to={useCaseHref({ level: levelOf(g.l2_code), code: g.l2_code })}>
+          <Link to={usecaseHref({ level: levelOf(g.l2_code), code: g.l2_code })}>
             <span className="mono small">{g.l2_code}</span> {g.l2_name}
           </Link>{" "}
           <span className="muted small">· {g.components.join(", ")}</span>

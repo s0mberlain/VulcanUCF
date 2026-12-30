@@ -8,7 +8,7 @@ import shutil
 import pytest
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, make_url, text
 from sqlalchemy.orm import sessionmaker
 
 from app import security
@@ -25,47 +25,69 @@ security._hasher = PasswordHasher(time_cost=1, memory_cost=1024, parallelism=1)
 
 
 # Run the suite against PostgreSQL with TEST_DATABASE_URL=postgresql+psycopg://user:pw@host/db.
-# The database is emptied before each test.
+# The user needs CREATEDB: each test gets a fresh database named after the one in the URL (one per
+# pytest-xdist worker), and the app fixtures clone it from a migrated and seeded template.
 PG_URL = os.environ.get("TEST_DATABASE_URL", "")
+# gw0, gw1, ... under pytest-xdist; empty in a plain run
+WORKER = os.environ.get("PYTEST_XDIST_WORKER", "")
 
 
-def _reset_postgres(url: str) -> None:
-    engine = create_engine(url)
-    with engine.begin() as conn:
-        conn.execute(text("DROP SCHEMA IF EXISTS public CASCADE"))
-        conn.execute(text("CREATE SCHEMA public"))
-    engine.dispose()
+def _pg_url(suffix: str) -> str:
+    """TEST_DATABASE_URL with this worker's database name, plus an optional suffix."""
+    url = make_url(PG_URL)
+    name = "_".join(p for p in (url.database, WORKER, suffix) if p)
+    return url.set(database=name).render_as_string(hide_password=False)
+
+
+def _pg_recreate(name_url: str, template_url: str | None = None) -> str:
+    """Drop and create the database of `name_url`, empty or as a copy of `template_url`."""
+    url = make_url(name_url)
+    admin = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    with admin.connect() as conn:
+        # FORCE: engines of earlier tests may still hold pooled connections
+        conn.execute(text(f'DROP DATABASE IF EXISTS "{url.database}" WITH (FORCE)'))
+        template = f' TEMPLATE "{make_url(template_url).database}"' if template_url else ""
+        conn.execute(text(f'CREATE DATABASE "{url.database}"{template}'))
+    admin.dispose()
+    return name_url
 
 
 @pytest.fixture
 def db_url(tmp_path) -> str:
+    """An empty database."""
     if PG_URL:
-        _reset_postgres(PG_URL)
-        return PG_URL
+        return _pg_recreate(_pg_url(""))
     return f"sqlite:///{tmp_path}/test.db"
 
 
 @pytest.fixture(scope="session")
-def _sqlite_template(tmp_path_factory) -> str:
-    """One migrated and seeded SQLite file per test run; each test starts from a copy of it
-    instead of running all migrations and the catalogue seed again."""
-    path = tmp_path_factory.mktemp("template") / "template.db"
-    s = _settings(f"sqlite:///{path}", path.parent / "static")
+def _db_template(tmp_path_factory) -> str:
+    """One migrated and seeded database per test run (and worker); each test starts from a copy
+    of it instead of running all migrations and the catalogue seed again."""
+    if PG_URL:
+        url = _pg_recreate(_pg_url("template"))
+        static = tmp_path_factory.mktemp("template") / "static"
+    else:
+        path = tmp_path_factory.mktemp("template") / "template.db"
+        url, static = f"sqlite:///{path}", path.parent / "static"
+    s = _settings(url, static)
     engine = make_engine(s.database_url, s)
     initialize(engine, sessionmaker(bind=engine, expire_on_commit=False), s)
-    with engine.connect() as conn:  # everything in the main file, nothing left in the WAL
-        conn.execute(text("PRAGMA wal_checkpoint(TRUNCATE)"))
-    engine.dispose()
-    return str(path)
+    if not PG_URL:
+        with engine.connect() as conn:  # everything in the main file, nothing left in the WAL
+            conn.execute(text("PRAGMA wal_checkpoint(TRUNCATE)"))
+    engine.dispose()  # a template database must have no open connections
+    return url if PG_URL else str(path)
 
 
 @pytest.fixture
 def app_db_url(request, tmp_path) -> str:
-    """The database the app fixtures use: a copy of the template on SQLite."""
+    """The database the app fixtures use: a copy of the template."""
+    template = request.getfixturevalue("_db_template")
     if PG_URL:
-        return request.getfixturevalue("db_url")
+        return _pg_recreate(_pg_url(""), template)
     target = tmp_path / "app.db"
-    shutil.copyfile(request.getfixturevalue("_sqlite_template"), target)
+    shutil.copyfile(template, target)
     return f"sqlite:///{target}"
 
 

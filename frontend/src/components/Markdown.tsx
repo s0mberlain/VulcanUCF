@@ -47,7 +47,9 @@ function decorateCodeBlocks(root: HTMLElement) {
         copy.textContent = ok ? t("Copied") : t("Copy failed");
         window.setTimeout(() => (copy.textContent = t("Copy")), 1500);
       };
-      navigator.clipboard?.writeText((code ?? pre).textContent ?? "").then(() => done(true), () => done(false)) ?? done(false);
+      const written = navigator.clipboard?.writeText((code ?? pre).textContent ?? "");
+      if (written) written.then(() => done(true), () => done(false));
+      else done(false);
     });
     head.append(label, copy);
     pre.replaceWith(box);

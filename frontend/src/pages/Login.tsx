@@ -34,6 +34,8 @@ function ssoErrorText(code: string): string {
 
 /** Only a path inside the app; "//host", "/\\host" and full URLs fall back to "/" (#43). */
 export function safePath(path: string | undefined | null): string {
+  // control characters are exactly what this refuses
+  // eslint-disable-next-line no-control-regex
   if (!path || !path.startsWith("/") || path.startsWith("//") || /[\\\u0000-\u001f]/.test(path)) return "/";
   return path;
 }
