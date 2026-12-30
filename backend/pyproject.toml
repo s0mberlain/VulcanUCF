@@ -38,6 +38,8 @@ magma = "app.cli:main"
 [project.optional-dependencies]
 dev = [
   "pytest>=8.3",
+  "pytest-xdist>=3.6",
+  "pytest-cov>=6",
   "httpx>=0.27",
   "ruff>=0.8",
 ]
@@ -64,3 +66,11 @@ extend-immutable-calls = ["fastapi.Query", "fastapi.Depends", "fastapi.File", "f
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.coverage.run]
+source = ["app"]
+branch = true
+
+[tool.coverage.report]
+skip_covered = true
+sort = "cover"

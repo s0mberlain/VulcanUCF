@@ -7,9 +7,10 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
-    "test": "node --test \"src/**/*.test.ts\"",
+    "test": "tsc -p tsconfig.test.json && node --test \"src/**/*.test.ts\"",
     "preview": "vite preview",
-    "i18n:check": "node scripts/check-i18n.mjs"
+    "i18n:check": "node scripts/check-i18n.mjs",
+    "lint": "oxlint src scripts"
   },
   "dependencies": {
     "@fontsource/inter": "5.3.1",

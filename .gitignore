@@ -12,3 +12,5 @@ backend/static/
 
 # downloaded wheels (install from the package index instead)
 *.whl
+.coverage
+.coverage.*

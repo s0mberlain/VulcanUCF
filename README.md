@@ -522,19 +522,39 @@ For local development without a strong key, start the backend with
 
 ```bash
 cd backend
-pytest && ruff check . && ruff format --check .
-# the same tests on PostgreSQL (the database is emptied before each test):
-TEST_DATABASE_URL=postgresql+psycopg://user:pw@localhost/vulcan_test pytest
+pytest -n auto && ruff check . && ruff format --check .   # -n auto: on every core (pytest-xdist)
+pytest -n auto --cov && coverage report                     # with line coverage
+# the same tests on PostgreSQL; the user needs CREATEDB (each test gets a fresh database,
+# cloned from a migrated template):
+TEST_DATABASE_URL=postgresql+psycopg://user:pw@localhost/vulcan_test pytest -n auto
 
 cd frontend
 npm run typecheck
+npm run lint        # oxlint
+npm test            # unit tests, type-checked first
 npm run i18n:check
+# against a running throwaway server (they change its data):
+VULCAN_PASSWORD=… node scripts/smoke.mjs --prepare   # every page renders without errors
+VULCAN_PASSWORD=… node scripts/flows.mjs             # a few things users do, end to end
 ```
 
-CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs ruff, the full test suite on
-SQLite and on PostgreSQL 16 (including a check that the migrations match the models), `pip-audit`,
-`npm audit`, the i18n check and the frontend build, and builds the Docker image. Version tags
-(`v*`) push the image to GHCR.
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs on every pull request, on main,
+on version tags and weekly:
+
+- **audit**: `pip-audit` and `npm audit`; an advisory ignored for lack of a fix fails the run
+  once a fix is out
+- **backend**: lock files up to date, ruff, the test suite on SQLite with a coverage report in
+  the run summary; **backend-py312** the suite on the oldest supported Python;
+  **backend-postgres** the suite on PostgreSQL 16 (including a check that the migrations match
+  the models)
+- **frontend**: oxlint, i18n check, unit tests, type check and build
+- **image**: builds the Docker image once and tests it: curl smoke test, every page in a
+  browser, the interaction flows, and an upgrade from the previous release's image with its
+  demo data
+- **publish** and **release** (version tags `v*` only): push that image to GHCR once every job
+  passed, and create the GitHub release
+
+[CodeQL](.github/workflows/codeql.yml) scans the Python, TypeScript and workflow code.
 
 Database changes need an Alembic migration in `backend/app/migrations/`.
 

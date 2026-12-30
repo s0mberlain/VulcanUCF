@@ -46,7 +46,7 @@ export function detectionLabel(d: Detection | null, level: "L2" | "L3", deleted:
   }
 }
 
-export function useCaseHref(u: { level?: string; code: string }): string {
+export function usecaseHref(u: { level?: string; code: string }): string {
   return u.level === "L3" ? `/usecases/l3/${encodeURIComponent(u.code)}` : `/usecases?l2=${encodeURIComponent(u.code)}`;
 }
 
@@ -278,7 +278,7 @@ export function RiskCoverage({
                             <span className="mono small">{u.code}</span> {u.name}
                           </span>
                         ) : (
-                          <Link to={useCaseHref(u)} className="rcov-uc-link">
+                          <Link to={usecaseHref(u)} className="rcov-uc-link">
                             <span className="mono small">{u.code}</span> {u.name}
                           </Link>
                         )}

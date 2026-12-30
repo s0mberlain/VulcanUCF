@@ -14,7 +14,7 @@ import {
   type ThreatCategory,
   type UseCaseLevel,
 } from "../api";
-import { COVERAGE_LABEL, RiskCoverage, detectionLabel, useCaseHref } from "./RiskCoverage";
+import { COVERAGE_LABEL, RiskCoverage, detectionLabel, usecaseHref } from "./RiskCoverage";
 import { StatusChip } from "./RequestStatus";
 import { ErrorNote, StatusPill } from "./ui";
 import { IMPACT_LABEL, LIKELIHOOD_LABEL } from "./RiskGrid";
@@ -505,7 +505,7 @@ export function UseCaseDetails({ u, iv, onClose }: { u: UseCaseRef; iv: Intervie
         )}
 
         <div>
-          <Link className="btn btn-sm" to={useCaseHref({ level, code: u.code })}>
+          <Link className="btn btn-sm" to={usecaseHref({ level, code: u.code })}>
             {t("Open in Use cases")}
           </Link>
         </div>

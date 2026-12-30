@@ -22,7 +22,8 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   /** HTTP status of the failed load (404 = the thing does not exist), null for a network error */
   const [status, setStatus] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // the caller's deps, passed through
+  // eslint-disable-next-line react-hooks/exhaustive-deps, react/use-memo
   const load = useCallback(fn, deps);
   // only the latest call may set the result: an older, slower answer (deps changed meanwhile)
   // must not overwrite a newer one

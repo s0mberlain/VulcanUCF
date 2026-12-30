@@ -1,0 +1,6 @@
+# Tools that CI installs next to the app (.github/workflows/ci.yml), locked with hashes like the
+# app itself: uv regenerates the lock files, pip-audit checks requirements.lock for known
+# vulnerabilities. After a change, regenerate requirements-ci.lock with the command in its second
+# line.
+uv==0.13.15
+pip-audit
