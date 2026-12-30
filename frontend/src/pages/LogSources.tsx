@@ -19,6 +19,7 @@ import { fmtDate } from "../lib/format";
 import { CHECK_HINT, CHECK_LABEL, STATE_CLASS, STATE_LABEL } from "../lib/logSources";
 import { DueWindow } from "../components/DueWindow";
 import { t } from "../i18n";
+import { ExceptionMark, useLiveExceptions } from "../components/Exceptions";
 import { PageHelp } from "../components/HelpTip";
 
 type Filter = "all" | "overdue" | "issues" | "due";
@@ -73,6 +74,7 @@ export default function LogSources() {
 export function LogSourceList({ mode }: { mode: "checks" | "catalogue" }) {
   const { can } = useAuth();
   const editor = can("admin", "analyst");
+  const live = useLiveExceptions();
   const checks = mode === "checks";
   const [params] = useSearchParams();
   const [days, setDays] = useState(30);
@@ -281,6 +283,11 @@ export function LogSourceList({ mode }: { mode: "checks" | "catalogue" }) {
                     <Link to="/verification/due?tab=log-sources" className={STATE_CLASS[x.status] + " chip-link"} title={t("Open due checks")}>
                       {STATE_LABEL[x.status]}
                     </Link>
+                  )}
+                  {(x.status === "never" || x.status === "issues") && (
+                    <div className="ex-mark">
+                      <ExceptionMark kind="log_source" id={x.id} list={live} />
+                    </div>
                   )}
                 </td>
                 {checks && (

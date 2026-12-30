@@ -634,9 +634,11 @@ def snoozes(db: Session, today: date | None = None) -> dict[str, dict]:
     today) are left out; a snooze on a revoked ID follows its replacement, one on a deprecated
     or unknown ID is ignored."""
     today = today or date.today()
+    from app import risk_exceptions as rx  # late: it reads the suggestions of this module
+
     out: dict[str, dict] = {}
     for z in db.scalars(select(SuggestionSnooze)):
-        if z.until is not None and z.until <= today:
+        if z.until is None or z.until <= today:
             continue
         tid = attack.resolve(z.technique)
         if tid is None:
@@ -647,6 +649,18 @@ def snoozes(db: Session, today: date | None = None) -> dict[str, dict]:
             "reason": z.reason,
             "by": z.created_by,
             "at": as_utc(z.created_at).isoformat(),
+            "exception": None,
+        }
+    # not applicable (PROJ-11): an exception in force sets the technique aside too
+    for (_, tid), e in rx.active(db, ("technique",)).items():
+        v = rx.current(e)
+        out[tid] = {
+            "technique": e.gap_key,
+            "until": v.end_date.isoformat(),
+            "reason": v.reason,
+            "by": v.approved_by or v.requested_by,
+            "at": as_utc(v.approved_at).isoformat(),
+            "exception": e.number,
         }
     return out
 

@@ -20,6 +20,7 @@ ACTIVE = (Lifecycle.onboarding, Lifecycle.operational, Lifecycle.maintenance)
 
 
 class GapRow(BaseModel):
+    l3_id: int
     code: str
     name: str
     l2_code: str
@@ -100,6 +101,7 @@ def gaps(
             potential = r.effectiveness - r.effectiveness * r.implementation * r.coverage
         e = priorities.effective(r, targets, potential, sys_risk.for_rule(r))
         row = GapRow(
+            l3_id=r.id,
             code=r.code,
             name=r.name,
             l2_code=r.parent.code,

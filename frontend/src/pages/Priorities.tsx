@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type DriverCoverageReport, type GapRow, type Gaps, type L1 } from "../api";
 import { CoverageCell } from "../components/Drivers";
+import { ExceptionMark, useLiveExceptions } from "../components/Exceptions";
 import { ErrorNote, StatusPill, useLoad } from "../components/ui";
 import { num, pct } from "../lib/format";
 import { t } from "../i18n";
@@ -42,6 +43,7 @@ function RiskBadge({ r }: { r: GapRow }) {
 }
 
 export default function Priorities() {
+  const live = useLiveExceptions();
   const cat = useLoad<L1[]>(() => api.l1s());
   const [l1, setL1] = useState("");
   const [minRisk, setMinRisk] = useState(1);
@@ -180,6 +182,11 @@ export default function Priorities() {
                   <td className="num">{d.l3_count}</td>
                   <td>
                     <CoverageCell d={d} />
+                    {d.source && (d.gap || d.low) && (
+                      <div className="ex-mark">
+                        <ExceptionMark kind="control" id={d.id} quiet list={live} />
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -280,6 +287,11 @@ export default function Priorities() {
                       {pct(r.implementation)} {t("of")} {pct(r.target)}
                       {r.target_source && ` · ${SOURCE_LABEL[r.target_source]}`}
                     </span>
+                    {!!r.gap && (
+                      <div className="ex-mark">
+                        <ExceptionMark kind="rule" id={r.l3_id} gap={r.implementation !== null} quiet list={live} />
+                      </div>
+                    )}
                   </td>
                   <td className="num">{r.gap ? pct(r.gap) : <span className="text-ok">reached</span>}</td>
                   <td className="num">{num(r.potential)}</td>

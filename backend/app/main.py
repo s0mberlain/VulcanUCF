@@ -26,6 +26,7 @@ from app.api import (
     configs,
     datacomponents_api,
     evidence,
+    exceptions,
     gitsync_api,
     integrations,
     lifecycle,
@@ -35,6 +36,7 @@ from app.api import (
     output,
     priorities,
     purple,
+    risk_owners,
     rounds,
     scores,
     snapshots,
@@ -247,6 +249,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         log_sources.router,
         log_source_configs.router,
         updates_api.router,
+        risk_owners.router,
+        exceptions.router,
     ):
         api.include_router(r)
     app.include_router(api)

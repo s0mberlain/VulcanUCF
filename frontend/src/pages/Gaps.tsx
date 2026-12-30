@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type TestGap } from "../api";
-import { useAuth } from "../auth";
 import { ErrorNote, useLoad } from "../components/ui";
-import { AcceptGapDialog, Technique } from "../components/TestParts";
+import { ExceptionMark, useLiveExceptions } from "../components/Exceptions";
+import { Technique } from "../components/TestParts";
 import { fmtTime } from "../lib/format";
 import { OUTCOME_LABEL, OUTCOME_PILL } from "../lib/tests";
 import EmptyState from "../components/EmptyState";
@@ -14,11 +14,9 @@ const QUICK = "quick";
 
 /** Detection gaps found by tests (logged or not detected), grouped by rule. */
 export default function Gaps() {
-  const { can } = useAuth();
-  const editor = can("admin", "analyst");
   const [accepted, setAccepted] = useState(false);
   const [campaign, setCampaign] = useState("");
-  const [accepting, setAccepting] = useState<TestGap | null>(null);
+  const live = useLiveExceptions();
   const gaps = useLoad<TestGap[]>(() => api.testGaps(accepted), [accepted]);
 
   const campaigns = useMemo(() => {
@@ -45,7 +43,7 @@ export default function Gaps() {
           <div className="subtitle">{t("Tests where the attack was only logged or not detected. A later successful test closes the finding.")}</div>
         </div>
       </header>
-      <ErrorNote error={gaps.error} />
+      <ErrorNote error={gaps.error} onRetry={() => void gaps.reload()} />
       <div className="filter-bar">
         <div className="filter-row" role="group" aria-label={t("Show")}>
           <button type="button" className={"filter-chip tap" + (!accepted ? " active" : "")} aria-pressed={!accepted} onClick={() => setAccepted(false)}>
@@ -108,15 +106,7 @@ export default function Gaps() {
                       <Link to={`/verification/tests/${g.test_id}`}>{g.test_title}</Link>
                       {g.campaign_name ? ` · ${g.campaign_name}` : ""} · {fmtTime(g.executed_at)}
                     </span>
-                    {g.accepted ? (
-                      <span className="small muted">{t("accepted by {user}: {reason}", { user: g.accepted_by ?? "", reason: g.accepted_reason ?? "" })}</span>
-                    ) : (
-                      editor && (
-                        <button type="button" className="btn btn-sm tap" onClick={() => setAccepting(g)}>
-                          {t("Accept")}
-                        </button>
-                      )
-                    )}
+                    <ExceptionMark kind="test" id={g.exception_key} list={live} />
                   </li>
                 ))}
               </ul>
@@ -124,7 +114,6 @@ export default function Gaps() {
           );
         })}
       </div>
-      {accepting && <AcceptGapDialog gap={accepting} onClose={() => setAccepting(null)} onSaved={() => void gaps.reload()} />}
     </>
   );
 }

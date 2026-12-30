@@ -5,7 +5,14 @@ import subprocess
 import pytest
 
 from app import configs
-from tests.test_gitsync import _wait_for_sync, git, git_admin, human_push, pull_admin, remote  # noqa: F401  # noqa: F401 (fixtures)
+from tests.test_gitsync import (  # noqa: F401  # noqa: F401 (fixtures)
+    _wait_for_sync,
+    git,
+    git_admin,
+    human_push,
+    pull_admin,
+    remote,
+)
 
 CHECKS = ("intake", "configuration", "filtering", "responsibilities")
 
@@ -223,7 +230,7 @@ def test_json_backup_and_excel(admin):
     commit(admin, sid, f["id"], "a: 2\n", "Two", f["head"]["sha"])
     admin.put(f"/api/log-sources/{sid}/profile", json={"details": "Notes"})
     data = admin.get("/api/export/json").json()
-    assert data["version"] == 4
+    assert data["version"] == 5
     entry = next(x for x in data["log_source_config_files"] if x["log_source"] == "Backup 118")
     assert [c["content"] for c in entry["commits"]] == ["a: 1\n", "a: 2\n"]
     assert entry["events"][0]["kind"] == "created"

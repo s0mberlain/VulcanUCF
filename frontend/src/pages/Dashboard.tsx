@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { api, type DriverCoverageReport, type OverviewRequest, type SystemRow, type DueRule, type Kpis, type RecentCommit, type Scores } from "../api";
 import { useAuth } from "../auth";
 import { CoverageCell } from "../components/Drivers";
+import { findException, useLiveExceptions } from "../components/Exceptions";
 import { ErrorNote, GapBadge, MetricBars, MetricLegend, useLoad } from "../components/ui";
 import { fmtDate, num, pct, today } from "../lib/format";
 import { matchesDue } from "../lib/verification";
@@ -159,6 +160,8 @@ function Attention({
   tasksLate,
   tasksMine,
   logSources,
+  exEnding,
+  exOpen,
   state,
   error,
   onRetry,
@@ -174,6 +177,8 @@ function Attention({
   tasksLate: number | null;
   tasksMine: number | null;
   logSources: number | null;
+  exEnding: number | null;
+  exOpen: number | null;
   /** ready: everything loaded; partial: some lists failed, the rest is shown */
   state: "loading" | "partial" | "ready";
   error: string | null;
@@ -195,6 +200,8 @@ function Attention({
     { n: interviews, label: t("interviews due"), to: "/systems?due=1", action: t("Show systems") },
     { n: testGaps, label: t("open findings from tests"), to: "/verification/findings", action: t("Show findings") },
     { n: logSources, label: t("log sources overdue or with failed checks"), to: "/verification/due?tab=log-sources", action: t("Show log sources") },
+    { n: exOpen, label: t("exceptions expired or reopened"), to: "/exceptions?f=open_again", action: t("Show exceptions") },
+    { n: exEnding, label: t("exceptions ending in the next 30 days"), to: "/exceptions?f=ending", action: t("Show exceptions") },
     { n: tasksLate, label: t("tasks past their due date"), to: "/tasks?overdue=1", action: t("Show tasks") },
     { n: tasksMine, label: t("open tasks assigned to you"), to: "/my-work?type=task", action: t("Show my work") },
     { n: soon, label: t("checks due in the next 30 days"), to: "/verification/due?f=soon", action: t("Show due checks") },
@@ -241,10 +248,12 @@ export default function Dashboard() {
   const { user } = useAuth();
   const tasks = useLoad(() => api.tasks());
   const logSources = useLoad(() => api.logSourceStatuses());
+  const exceptions = useLoad(() => api.exceptionWork());
+  const live = useLiveExceptions();
   const s = scores.data;
   const tiles = kpiTiles(s ? s.kpis : ({} as Kpis));
   // Needs attention is built from these lists; a failed one is named, never shown as "nothing"
-  const attentionLoads = [due, requests, systems, interviewsDue, testGaps, tasks, logSources];
+  const attentionLoads = [due, requests, systems, interviewsDue, testGaps, tasks, logSources, exceptions];
   const attentionFailed = attentionLoads.filter((l) => l.error !== null);
   const attentionState: "loading" | "partial" | "ready" = attentionFailed.length
     ? "partial"
@@ -294,7 +303,9 @@ export default function Dashboard() {
         testGaps={testGaps.data?.open ?? null}
         tasksLate={tasks.data ? tasks.data.filter((x) => x.overdue).length : null}
         tasksMine={tasks.data ? tasks.data.filter((x) => x.assignee === user?.username).length : null}
-        logSources={logSources.data ? logSources.data.filter((x) => x.status === "overdue" || x.status === "issues").length : null}
+        logSources={logSources.data ? logSources.data.filter((x) => x.status === "overdue" || (x.status === "issues" && !findException(live, "log_source", x.id)?.accepted)).length : null}
+        exEnding={exceptions.data?.ending ?? null}
+        exOpen={exceptions.data?.open_again ?? null}
       />
 
       <section className="stack-sm" aria-labelledby="kpih">

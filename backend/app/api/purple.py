@@ -18,13 +18,12 @@ from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
-from app import attack, audit, files, purple, tags
+from app import attack, audit, files, purple, risk_exceptions, tags
 from app.api.deps import DB, SettingsDep
 from app.db import lock_row
 from app.models import (
     Campaign,
     CampaignStatus,
-    GapAcceptance,
     L2UseCase,
     L3UseCase,
     Lifecycle,
@@ -378,14 +377,10 @@ class GapOut(BaseModel):
     accepted_reason: str | None
     accepted_by: str | None
     accepted_at: datetime | None
-
-
-class AcceptIn(BaseModel):
-    l3_code: str | None = None
-    technique: Technique = ""
-    scope: str = ""
-    test_id: int
-    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+    # the exception that covers it (PROJ-11), and the key to request one with
+    exception: int | None = None
+    accepted_until: Day | None = None
+    exception_key: str
 
 
 # ------------------------------------------------------------------ serialisation
@@ -1328,51 +1323,15 @@ def _gap_out(g: purple.Gap) -> GapOut:
         accepted_reason=g.accepted_reason,
         accepted_by=g.accepted_by,
         accepted_at=g.accepted_at,
+        exception=g.exception,
+        accepted_until=g.accepted_until,
+        exception_key=risk_exceptions.test_key(g.l3_id, g.technique, g.scope, g.test_id),
     )
 
 
 @router.get("/test-gaps", response_model=list[GapOut])
 def list_gaps(_: Reader, db: DB, accepted: bool = Query(False)) -> list[GapOut]:
     return [_gap_out(g) for g in purple.gaps(db) if accepted or not g.accepted]
-
-
-@router.post("/test-gaps/accept", status_code=204)
-def accept_gap(body: AcceptIn, user: Editor, db: DB) -> None:
-    rule = None
-    if body.l3_code:
-        rule = db.scalar(select(L3UseCase).where(L3UseCase.code == body.l3_code))
-        if rule is None:
-            raise HTTPException(404, "Rule not found")
-    match = [
-        g
-        for g in purple.gaps(db)
-        if g.test_id == body.test_id
-        and g.technique == body.technique
-        and g.scope == body.scope
-        and g.l3_id == (rule.id if rule else None)
-        and not g.accepted
-    ]
-    if not match:
-        raise HTTPException(404, "This gap is not open")
-    db.add(
-        GapAcceptance(
-            l3_id=rule.id if rule else None,
-            technique=body.technique,
-            scope=body.scope,
-            test_id=body.test_id,
-            reason=body.reason,
-            accepted_by=user.username,
-        )
-    )
-    audit.record(
-        db,
-        user,
-        "accept",
-        "test_gap",
-        f"{body.l3_code or '-'} {body.technique} {body.scope}",
-        {"reason": body.reason},
-    )
-    db.commit()
 
 
 class ScopeOut(BaseModel):

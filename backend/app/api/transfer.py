@@ -8,8 +8,9 @@ from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from app import audit, excel, interviews
+from app import audit, excel, interviews, risk_exceptions
 from app.api.deps import DB
+from app.api.risk_owners import places
 from app.models import (
     BusinessDriver,
     ComplianceSource,
@@ -24,6 +25,9 @@ from app.models import (
     OutputMetric,
     ReferenceItem,
     RefKind,
+    RiskException,
+    RiskOwner,
+    RiskOwnerDefault,
     Role,
     StrideMapping,
     SuggestionSnooze,
@@ -75,9 +79,11 @@ def export_json(_: Reader, db: DB) -> dict:
             )
         ).all()
     )
+    risk_exceptions.sync(db)  # an exception that expired meanwhile has it in its history
+    place_name = {k: label for k, _, label, _ in places(db)}
     return {
         "format": "vulcan-ucf-export",
-        "version": 4,
+        "version": 5,
         "exported_at": date.today().isoformat(),
         "references": rows(ReferenceItem, "kind", "name", "description"),
         "business_drivers": rows(BusinessDriver, "code", "name", "description"),
@@ -282,10 +288,72 @@ def export_json(_: Reader, db: DB) -> dict:
             }
             for s in db.scalars(select(System).order_by(System.name))
         ],
-        # use case suggestions set aside (#96); until null = not applicable
+        # use case suggestions set aside until a date (#96)
         "suggestion_snoozes": rows(
             SuggestionSnooze, "technique", "until", "reason", "created_by", "created_at"
         ),
+        # exceptions register (PROJ-11): proof files only as what they are, like the evidence
+        "risk_owners": [
+            {
+                "name": o.name,
+                "department": o.department,
+                "email": o.email,
+                "active": o.active,
+                "default_for": sorted(
+                    place_name.get(d.key, d.key)
+                    for d in db.scalars(
+                        select(RiskOwnerDefault).where(RiskOwnerDefault.owner_id == o.id)
+                    )
+                ),
+            }
+            for o in db.scalars(select(RiskOwner).order_by(RiskOwner.name_key))
+        ],
+        "exceptions": [
+            {
+                "number": risk_exceptions.code(e.number),
+                "status": risk_exceptions.status(e),
+            }
+            | {
+                f: getattr(e, f)
+                for f in (
+                    "kind code title ended ended_at ended_by ended_note reopened_at reopened_note "
+                    "created_at"
+                ).split()
+            }
+            | {
+                "versions": [
+                    {
+                        f: getattr(v, f)
+                        for f in (
+                            "number state origin reason controls fix_plan fix_by residual_risk "
+                            "owner_name owner_department owner_email end_date gap requested_by "
+                            "requested_at returned_note returned_by returned_at approved_by "
+                            "approved_at start_date ended_on"
+                        ).split()
+                    }
+                    | {
+                        "proof": {
+                            f: getattr(v.proof, f)
+                            for f in (
+                                "filename content_type size sha256 uploaded_by uploaded_at"
+                            ).split()
+                        }
+                        if v.proof
+                        else None
+                    }
+                    for v in e.versions
+                ],
+                "history": [
+                    {"kind": x.kind, "username": x.username, "at": x.at, "text": x.text}
+                    for x in e.events
+                ],
+            }
+            for e in db.scalars(
+                select(RiskException)
+                .options(*risk_exceptions.LOAD, selectinload(RiskException.events))
+                .order_by(RiskException.number)
+            )
+        ],
     }
 
 

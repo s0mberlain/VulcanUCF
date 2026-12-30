@@ -11,6 +11,7 @@ import {
   type TestTemplate,
 } from "../api";
 import { useAuth } from "../auth";
+import { ExceptionMark, useLiveExceptions } from "./Exceptions";
 import { confirmDialog, ErrorNote, Modal, useLoad } from "./ui";
 import { Markdown, MarkdownField } from "./Markdown";
 import { fmtTime } from "../lib/format";
@@ -491,77 +492,23 @@ export function QuickTestDialog({ ruleCode, onClose, onSaved }: { ruleCode?: str
 
 // ------------------------------------------------------------------ gaps
 
-export function AcceptGapDialog({ gap, onClose, onSaved }: { gap: TestGap; onClose: () => void; onSaved: () => void }) {
-  const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    try {
-      await api.acceptGap({ l3_code: gap.l3_code, technique: gap.technique, scope: gap.scope, test_id: gap.test_id, reason });
-      onSaved();
-      onClose();
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  }
+/** Outcome, scope, technique and test of every gap, with its exception or the way to one. */
+export function GapList({ gaps }: { gaps: TestGap[] }) {
+  const live = useLiveExceptions();
   return (
-    <Modal title={t("Accept this gap")} open onClose={onClose}>
-      <form className="stack" onSubmit={submit}>
-        <ErrorNote error={error} />
-        <p className="muted small" style={{ margin: 0 }}>
-          {t("An accepted gap no longer counts as open. It stays in the history with your reason, and a later test starts the question again.")}
-        </p>
-        <label className="field">
-          {t("Reason")} *
-          <textarea className="input textarea" rows={3} required maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} />
-        </label>
-        <div className="row-actions">
-          <button type="button" className="btn" onClick={onClose}>{t("Cancel")}</button>
-          <button type="submit" className="btn btn-primary">{t("Accept gap")}</button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
-export function GapList({ gaps, editor, onChanged }: { gaps: TestGap[]; editor: boolean; onChanged: () => void }) {
-  const [accepting, setAccepting] = useState<TestGap | null>(null);
-  if (!gaps.length) return null;
-  return (
-    <>
-      <ul className="plain-list gap-test-list">
-        {gaps.map((g) => (
-          <li key={`${g.test_id}-${g.l3_code}-${g.scope}`}>
-            <span className={`pill ${OUTCOME_PILL[g.outcome]}`}>{OUTCOME_LABEL[g.outcome]}</span>{" "}
-            {g.l3_code ? (
-              <Link to={`/usecases/l3/${g.l3_code}`}>
-                <span className="mono">{g.l3_code}</span> {g.rule_name}
-              </Link>
-            ) : (
-              <span>{t("No rule covers technique {id}", { id: g.technique })}</span>
-            )}
-            {g.scope && <span className="chip chip-neutral">{g.scope}</span>} <Technique id={g.technique} name={g.technique_name} />
-            <span className="small muted">
-              {" "}
-              · <Link to={`/verification/tests/${g.test_id}`}>{g.test_title}</Link> · {fmtTime(g.executed_at)}
-            </span>
-            {g.accepted ? (
-              <span className="small muted">
-                {" "}
-                · {t("accepted by {user}: {reason}", { user: g.accepted_by ?? "", reason: g.accepted_reason ?? "" })}
-              </span>
-            ) : (
-              editor && (
-                <button type="button" className="link-btn small" style={{ marginLeft: 8 }} onClick={() => setAccepting(g)}>
-                  {t("Accept")}
-                </button>
-              )
-            )}
-          </li>
-        ))}
-      </ul>
-      {accepting && <AcceptGapDialog gap={accepting} onClose={() => setAccepting(null)} onSaved={onChanged} />}
-    </>
+    <ul className="plain-list gap-list">
+      {gaps.map((g) => (
+        <li key={`${g.test_id}-${g.l3_code}-${g.scope}`}>
+          <OutcomePill outcome={g.outcome} />{" "}
+          {g.scope && <span className="chip chip-neutral">{g.scope}</span>} <Technique id={g.technique} name={g.technique_name} />
+          <span className="small muted">
+            {" "}
+            · <Link to={`/verification/tests/${g.test_id}`}>{g.test_title}</Link> · {fmtTime(g.executed_at)}
+          </span>{" "}
+          <ExceptionMark kind="test" id={g.exception_key} list={live} />
+        </li>
+      ))}
+    </ul>
   );
 }
 

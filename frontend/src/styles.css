@@ -852,7 +852,7 @@ th.num .sort-btn { text-align: right; }
 
 /* Markdown text (descriptions, comments) */
 .md-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.md-tabs { display: inline-flex; border: 1px solid var(--c-border); border-radius: var(--radius); overflow: hidden; }
+.md-tabs { display: inline-flex; flex: none; border: 1px solid var(--c-border); border-radius: var(--radius); overflow: hidden; }
 .md-tab { border: 0; background: transparent; color: var(--c-muted); font: inherit; font-size: 12px; font-weight: 500; padding: 3px 10px; cursor: pointer; }
 .md-tab + .md-tab { border-left: 1px solid var(--c-border); }
 .md-tab.active { background: var(--c-subtle); color: var(--c-ink); }
@@ -2323,3 +2323,21 @@ th .help-i { margin-left: 4px; }
   .kpi-strip > div:nth-child(n + 3) { border-top: 1px solid var(--c-border); }
 }
 .notice-bar.notice-compact { padding: 8px 12px; }
+
+/* ---------------------------------------------------------------- exceptions register (PROJ-11) */
+/* striped, not plain green: an accepted gap is still a gap */
+.pill-accepted { color: var(--c-ink-2); background: repeating-linear-gradient(135deg, var(--c-subtle) 0 6px, var(--c-surface) 6px 12px); border: 1px solid var(--c-border-strong); padding: 3px 10px; }
+.ex-form { max-width: 860px; }
+.ex-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.ex-kind { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--c-border-strong); border-radius: var(--radius); cursor: pointer; }
+.ex-kind > span { display: grid; gap: 2px; }
+.ex-kind.is-on { background: var(--c-selected); border-color: var(--c-selected-edge); }
+.ex-kind:focus-within { outline: 2px solid var(--c-focus); outline-offset: 1px; }
+.ex-gaps > li { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--c-track); }
+.ex-gaps .grow { min-width: 0; overflow-wrap: anywhere; }
+.ex-sha, .ex-event-text { overflow-wrap: anywhere; }
+.ex-decide { padding: 12px; border: 1px solid var(--c-border-strong); border-radius: var(--radius); }
+.ex-defaults { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.ex-mark { margin-top: 6px; }
+.tech-na { font-size: 11px; color: var(--c-muted); font-style: italic; }
+.table td.ex-no, .sg-table td.rank { min-width: 0; }

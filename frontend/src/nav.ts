@@ -28,6 +28,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: t("My work"), path: "/my-work", icon: "tasks", also: ["/tasks"], group: "start" },
   { label: t("Threat modelling"), path: "/systems", icon: "threat", also: ["/interviews"], group: "plan" },
   { label: t("Priorities"), path: "/priorities", icon: "priorities", group: "plan" },
+  { label: t("Exceptions"), path: "/exceptions", icon: "exceptions", group: "plan" },
   { label: t("ATT&CK coverage"), path: "/attack", icon: "attack", group: "plan" },
   { label: t("Use cases"), path: "/usecases", icon: "usecases", group: "build" },
   { label: t("Detection requests"), path: "/requests", icon: "requests", group: "build" },
@@ -88,6 +89,7 @@ export const SETTINGS_GROUPS: { label: string; sections: SettingsSection[] }[] =
     label: t("Framework"),
     sections: [
       { key: "drivers", icon: "drivers", label: t("Business drivers") },
+      { key: "risk-owners", icon: "owners", label: t("Risk owners") },
       { key: "stride", icon: "stride", label: t("STRIDE mapping") },
       { key: "references", icon: "references", label: t("Reference lists") },
     ],

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { api, ApiError, changeCount, type User } from "../api";
+import { api, ApiError, changeCount, type ExceptionWorkItem, type User } from "../api";
+import { exceptionHref, gapTitle } from "./exceptions";
+import { fmtDate } from "./format";
 import { taskOwnerLink } from "../components/Tasks";
 import { isOverdue } from "./verification";
 import { t } from "../i18n";
@@ -7,7 +9,7 @@ import { t } from "../i18n";
 /** One open piece of work, whatever page it comes from (My work, menu badges). */
 export interface WorkItem {
   id: string;
-  kind: "rule" | "log_source" | "task" | "request" | "finding";
+  kind: "rule" | "log_source" | "task" | "request" | "finding" | "exception";
   /** rule code, system name … */
   code: string;
   title: string;
@@ -34,6 +36,16 @@ export interface Work {
   failed: WorkItem["kind"][];
 }
 
+const EXCEPTION_TASK: Record<ExceptionWorkItem["task"], { text: (x: ExceptionWorkItem) => string; action: string }> = {
+  review: { text: () => t("Exception · needs review"), action: t("Review") },
+  proof: { text: () => t("Exception · proof missing"), action: t("Attach proof") },
+  returned: { text: () => t("Exception · sent back"), action: t("Open") },
+  approve: { text: (x) => t("Exception · {user} asks for approval", { user: x.requested_by }), action: t("Review") },
+  expired: { text: (x) => t("Exception · expired on {date}", { date: fmtDate(x.due) }), action: t("Open") },
+  reopened: { text: () => t("Exception · reopened"), action: t("Open") },
+  ending: { text: (x) => t("Exception · ends on {date}", { date: fmtDate(x.due) }), action: t("Open") },
+};
+
 const MAX_AGE = 5 * 60 * 1000;
 let cache: { user: string; changes: number; at: number; work: Promise<Work> } | null = null;
 
@@ -52,7 +64,12 @@ export function loadWork(user: Pick<User, "username">, force = false): Promise<W
     api.tasks({ status: "open" }),
     api.detectionRequests(),
     api.testGaps(false),
-  ]).then(([due, ls, tasks, reqs, gaps]) => {
+    api.exceptionWork(),
+    api.exceptionsLive(),
+  ]).then(([due, ls, tasks, reqs, gaps, exceptions, live]) => {
+    const accepted = new Set(
+      live.status === "fulfilled" ? live.value.filter((e) => e.accepted && e.kind === "log_source").map((e) => e.key) : [],
+    );
     const items: WorkItem[] = [];
     if (due.status === "fulfilled")
       for (const d of due.value) {
@@ -75,6 +92,8 @@ export function loadWork(user: Pick<User, "username">, force = false): Promise<W
     if (ls.status === "fulfilled")
       for (const x of ls.value) {
         if (x.status === "ok") continue;
+        // accepted: no open work (AK-36); a check that is only due or overdue still is
+        if ((x.status === "never" || x.status === "issues") && accepted.has(String(x.id))) continue;
         items.push({
           id: `ls:${x.id}`,
           kind: "log_source",
@@ -145,6 +164,22 @@ export function loadWork(user: Pick<User, "username">, force = false): Promise<W
           action: t("Review finding"),
         });
       }
+    if (exceptions.status === "fulfilled")
+      for (const x of exceptions.value.items) {
+        items.push({
+          id: `ex:${x.number}:${x.task}`,
+          kind: "exception",
+          code: x.code,
+          title: gapTitle(x.kind, x.title),
+          context: EXCEPTION_TASK[x.task].text(x),
+          due: x.due,
+          urgency: x.task === "reopened" || x.task === "expired" ? 1 : x.urgent ? 1 : 2,
+          late: x.task === "expired",
+          mine: x.mine,
+          to: exceptionHref(x.number),
+          action: EXCEPTION_TASK[x.task].action,
+        });
+      }
     items.sort((a, b) => a.urgency - b.urgency || (a.due ?? "9999").localeCompare(b.due ?? "9999") || a.title.localeCompare(b.title));
     const sources: [PromiseSettledResult<unknown>, WorkItem["kind"]][] = [
       [due, "rule"],
@@ -152,6 +187,7 @@ export function loadWork(user: Pick<User, "username">, force = false): Promise<W
       [tasks, "task"],
       [reqs, "request"],
       [gaps, "finding"],
+      [exceptions, "exception"],
     ];
     const failed = sources
       .filter(([r]) => r.status === "rejected" && !(r.reason instanceof ApiError && r.reason.status === 403))

@@ -61,8 +61,8 @@ export function RuleTestsSection({ code, onChanged }: { code: string; onChanged?
           )}
           {d.gaps.length > 0 && (
             <div>
-              <h3 className="small strong">{t("Open findings")}</h3>
-              <GapList gaps={d.gaps.filter((g) => !g.accepted)} editor={editor} onChanged={reload} />
+              <h3 className="small strong">{t("Findings")}</h3>
+              <GapList gaps={d.gaps} />
             </div>
           )}
           {!d.tests.length ? (

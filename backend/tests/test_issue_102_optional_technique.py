@@ -43,7 +43,7 @@ def test_technique_is_still_checked(admin):
     assert ok.json()["technique"] == "T1003"
 
 
-def test_each_failed_test_without_technique_and_rule_is_its_own_gap(admin):
+def test_each_failed_test_without_technique_and_rule_is_its_own_gap(admin, make_user):
     a = no_tech_quick(admin, title="A", days_ago=2)
     b = no_tech_quick(admin, title="B", days_ago=1)
     gaps = admin.get("/api/test-gaps").json()
@@ -52,11 +52,11 @@ def test_each_failed_test_without_technique_and_rule_is_its_own_gap(admin):
     no_tech_quick(admin, title="C", outcome="alerted", detected_at=iso(0, 11), days_ago=0)
     assert admin.get("/api/test-gaps/count").json() == {"open": 2}
 
-    r = admin.post(
-        "/api/test-gaps/accept",
-        json={"technique": "", "scope": "", "test_id": a["id"], "reason": "lab only"},
+    from tests.test_proj11_exceptions import accept_finding
+
+    accept_finding(
+        admin, make_user("admin", "boss"), next(g for g in gaps if g["test_id"] == a["id"])
     )
-    assert r.status_code == 204, r.text
     open_ = [g["test_id"] for g in admin.get("/api/test-gaps").json()]
     assert open_ == [b["id"]]
     assert admin.get(f"/api/tests/{b['id']}").json()["open_gaps"] == 1

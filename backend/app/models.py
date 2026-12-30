@@ -611,8 +611,9 @@ class LogSourceConfigEvent(Base):
 
 class SuggestionSnooze(Base):
     """A use case suggestion (ATT&CK technique) set aside for the whole team (issue #96): until a
-    date (postponed, it comes back by itself) or, without a date, as not applicable. An expired
-    row is ignored when read."""
+    date (postponed, it comes back by itself). An expired row is ignored when read. A technique
+    that is not applicable has an exception instead (PROJ-11); old rows without a date become
+    one at the first start."""
 
     __tablename__ = "suggestion_snoozes"
 
@@ -1204,7 +1205,8 @@ class TestAttachment(Base):
 
 
 class GapAcceptance(Base):
-    """A gap from a test that an analyst accepted with a reason (it stays in the history)."""
+    """A gap from a test accepted before the exceptions register existed (PROJ-11). Only read
+    once, by risk_exceptions.import_old; new acceptances are RiskException rows."""
 
     __tablename__ = "gap_acceptances"
 
@@ -1307,3 +1309,185 @@ class TestEvent(Base):
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     test: Mapped[TestCase] = relationship(back_populates="events")
+
+
+# ---------------------------------------------------------------- exceptions register (PROJ-11)
+
+
+class RiskOwner(Base):
+    """Who carries a risk: a contact, not a user account. Exceptions keep a copy of it."""
+
+    __tablename__ = "risk_owners"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(255))
+    # lower-case name: names are unique regardless of case
+    name_key: Mapped[str] = mapped_column(String(255), unique=True)
+    department: Mapped[str] = mapped_column(String(255), default="")
+    email: Mapped[str | None] = mapped_column(String(254))
+    # an owner used by an exception is only deactivated, never deleted
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class RiskOwnerDefault(Base):
+    """The owner a new exception starts with: per L1 use case, per compliance source, or for
+    everything else. `key` ("l1:3", "source:1", "other") allows one default each."""
+
+    __tablename__ = "risk_owner_defaults"
+
+    key: Mapped[str] = mapped_column(String(32), primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("risk_owners.id", ondelete="CASCADE"))
+    l1_id: Mapped[int | None] = mapped_column(ForeignKey("l1_use_cases.id", ondelete="CASCADE"))
+    source_id: Mapped[int | None] = mapped_column(
+        ForeignKey("compliance_sources.id", ondelete="CASCADE")
+    )
+
+
+class RiskException(Base):
+    """A detection gap accepted for a limited time (app/risk_exceptions.py). The row holds the
+    gap and a copy of it, so it survives the deletion of what it is about; the decisions are
+    its versions. Exceptions are never deleted."""
+
+    __tablename__ = "risk_exceptions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    number: Mapped[int] = mapped_column(Integer, unique=True)  # EX-001
+    kind: Mapped[str] = mapped_column(String(16), index=True)
+    # what identifies the gap within its kind (built from row ids or the technique)
+    gap_key: Mapped[str] = mapped_column(String(400))
+    # "kind:gap_key" while the exception is not closed, revoked or withdrawn, else NULL: the
+    # unique constraint is what allows only one live exception per gap
+    live_key: Mapped[str | None] = mapped_column(String(420), unique=True)
+    # what the gap is about; empty once that was deleted
+    l3_id: Mapped[int | None] = mapped_column(
+        ForeignKey("l3_use_cases.id", ondelete="SET NULL"), index=True
+    )
+    test_id: Mapped[int | None] = mapped_column(
+        ForeignKey("test_cases.id", ondelete="SET NULL"), index=True
+    )
+    item_id: Mapped[int | None] = mapped_column(
+        ForeignKey("reference_items.id", ondelete="SET NULL"), index=True
+    )
+    system_id: Mapped[int | None] = mapped_column(
+        ForeignKey("systems.id", ondelete="SET NULL"), index=True
+    )
+    driver_id: Mapped[int | None] = mapped_column(
+        ForeignKey("compliance_drivers.id", ondelete="SET NULL"), index=True
+    )
+    # the columns above that were set when the exception was created
+    refs: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # copy of the gap's name for the register
+    code: Mapped[str] = mapped_column(String(400), default="")
+    title: Mapped[str] = mapped_column(String(500), default="")
+    # closed | revoked | withdrawn
+    ended: Mapped[str | None] = mapped_column(String(16))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ended_by: Mapped[str | None] = mapped_column(String(64))
+    ended_note: Mapped[str] = mapped_column(Text, default="")
+    # set when something new made the accepted gap open again; cleared by the next approval
+    reopened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reopened_note: Mapped[str] = mapped_column(Text, default="")
+    # counted up by every change: takes the write lock before the state is read
+    lock: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    versions: Mapped[list["RiskExceptionVersion"]] = relationship(
+        back_populates="exception", order_by="RiskExceptionVersion.id"
+    )
+    events: Mapped[list["RiskExceptionEvent"]] = relationship(
+        back_populates="exception", order_by="RiskExceptionEvent.id"
+    )
+
+
+class RiskExceptionVersion(Base):
+    """One decision on an exception: a request until it is approved, then a fixed record.
+
+    state: request (waits for proof or approval) | returned (sent back with a note) |
+    approved | dropped (withdrawn) | import (accepted before the register existed)."""
+
+    __tablename__ = "risk_exception_versions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    exception_id: Mapped[int] = mapped_column(
+        ForeignKey("risk_exceptions.id", ondelete="CASCADE"), index=True
+    )
+    number: Mapped[int | None] = mapped_column(Integer)  # counts the approved versions
+    state: Mapped[str] = mapped_column(String(16))
+    # first | renewal | import (the unchanged request made for an imported technique)
+    origin: Mapped[str] = mapped_column(String(16), default="first")
+    # counted up by every change of the request, so an outdated page cannot approve it
+    revision: Mapped[int] = mapped_column(Integer, default=1)
+    reason: Mapped[str] = mapped_column(Text, default="")
+    controls: Mapped[str] = mapped_column(Text, default="")
+    fix_plan: Mapped[str] = mapped_column(Text, default="")
+    fix_by: Mapped[date | None] = mapped_column(Date)
+    residual_risk: Mapped[int | None] = mapped_column(Integer)
+    # copy of the risk owner; owner_id only says which entry it came from
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("risk_owners.id", ondelete="SET NULL"))
+    owner_name: Mapped[str] = mapped_column(String(255), default="")
+    owner_department: Mapped[str] = mapped_column(String(255), default="")
+    owner_email: Mapped[str | None] = mapped_column(String(254))
+    months: Mapped[int | None] = mapped_column(Integer)
+    # last day it is valid (asked for, then approved)
+    end_date: Mapped[date] = mapped_column(Date)
+    # the gap when the request was sent, and what a later change is compared with
+    gap: Mapped[dict] = mapped_column(JSON, default=dict)
+    base: Mapped[dict] = mapped_column(JSON, default=dict)
+    requested_by: Mapped[str] = mapped_column(String(64))
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    returned_note: Mapped[str] = mapped_column(Text, default="")
+    returned_by: Mapped[str | None] = mapped_column(String(64))
+    returned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    approved_by: Mapped[str | None] = mapped_column(String(64))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    start_date: Mapped[date | None] = mapped_column(Date)
+    # last day it was in force when it ended before end_date (renewed, reopened, closed ...)
+    ended_on: Mapped[date | None] = mapped_column(Date)
+    # expiry is worked out when read; this only says that it is in the history
+    expiry_logged: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    exception: Mapped[RiskException] = relationship(back_populates="versions")
+    proof: Mapped["RiskExceptionProof | None"] = relationship(
+        back_populates="version", cascade="all, delete-orphan"
+    )
+
+
+class RiskExceptionProof(Base):
+    """The file that shows the risk owner's consent to one version (PDF or image)."""
+
+    __tablename__ = "risk_exception_proofs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    version_id: Mapped[int] = mapped_column(
+        ForeignKey("risk_exception_versions.id", ondelete="CASCADE"), unique=True
+    )
+    filename: Mapped[str] = mapped_column(String(255))
+    content_type: Mapped[str] = mapped_column(String(100))
+    size: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(String(64))
+    data: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+    uploaded_by: Mapped[str] = mapped_column(String(64))
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    version: Mapped[RiskExceptionVersion] = relationship(back_populates="proof")
+
+
+class RiskExceptionEvent(Base):
+    """The history of an exception; `username` is "Vulcan UCF" for what the app did itself."""
+
+    __tablename__ = "risk_exception_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    exception_id: Mapped[int] = mapped_column(
+        ForeignKey("risk_exceptions.id", ondelete="CASCADE"), index=True
+    )
+    # requested | changed | proof_added | proof_removed | returned | taken_over | approved |
+    # renewal_requested | renewal_withdrawn | withdrawn | closed | revoked | expired |
+    # reopened | imported
+    kind: Mapped[str] = mapped_column(String(32))
+    username: Mapped[str] = mapped_column(String(64))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    text: Mapped[str] = mapped_column(Text, default="")
+
+    exception: Mapped[RiskException] = relationship(back_populates="events")
