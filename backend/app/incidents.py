@@ -18,7 +18,7 @@ updated classifications corrects the earlier numbers.
 
 Matching an incident name to a rule, first hit wins:
 1. the whole name is a rule's L3 code, one of its SIEM rule ids or its SIEM name (issue #50);
-2. a part of the name is a rule's L3 code or SIEM rule id: `FESTO:IA-LNX-01:Password Spray`
+2. a part of the name is a rule's L3 code or SIEM rule id: `ACME:IA-LNX-01:Password Spray`
    or `ion:AO-IMP-AZ-01: Suspicious ...` match IA-LNX-01 and AO-IMP-AZ-01 (numbers shorter than
    five digits only as a whole `:` part, not inside the text);
 3. the name starts with a rule's SIEM name (Sentinel appends "involving one user" and the like).

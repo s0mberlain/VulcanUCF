@@ -129,7 +129,7 @@ def test_matching_by_siem_id_and_siem_name(admin):
     admin.put("/api/settings/rule-name", json={"format": "$ucName", "variables": []})
     text = HEAD + "".join(
         [
-            row("FESTO:CC-CK:ClickFix - PowerShell download", 1, d),
+            row("ACME:CC-CK:ClickFix - PowerShell download", 1, d),
             row("Detect Brute Force Attack involving one user", 2, d),
             row("Detect Brute Force Attacks everywhere", 3, d),  # not the whole word: ignored
             row("cc-ck", 4, d),
